@@ -1,0 +1,42 @@
+# Local working notes, not published
+docs/research/
+docs/01-plan-review.md
+FINDINGS.md
+LINK_CHECK.md
+task.md
+*.bak
+
+# Secrets and personal files
+.env
+.env.*
+!.env.example
+profile.yaml
+companies.yaml
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+htmlcov/
+dist/
+build/
+*.egg-info/
+
+# Node
+node_modules/
+web/dist/
+playwright-report/
+test-results/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Claude Code local settings
+.claude/settings.local.json
