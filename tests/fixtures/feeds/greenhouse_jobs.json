@@ -1,0 +1,76 @@
+{
+  "jobs": [
+    {
+      "absolute_url": "https://boards.example.com/examplelabs/jobs/1001",
+      "data_compliance": [
+        {
+          "type": "gdpr",
+          "requires_consent": false,
+          "requires_processing_consent": false,
+          "requires_retention_consent": false,
+          "retention_period": null,
+          "demographic_data_consent_applies": false
+        }
+      ],
+      "internal_job_id": 9001,
+      "location": {"name": "Tel Aviv, Israel"},
+      "metadata": null,
+      "id": 1001,
+      "updated_at": "2026-11-13T09:46:21-05:00",
+      "requisition_id": "EX-1",
+      "title": "Junior Backend Engineer",
+      "company_name": "Example Labs",
+      "first_published": "2026-07-06T12:59:11-04:00",
+      "language": "en",
+      "application_deadline": null,
+      "content": "&lt;div class=&quot;intro&quot;&gt;&lt;p&gt;Join &lt;strong&gt;Example Labs&lt;/strong&gt; &amp;amp; build things.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Write Python&lt;/li&gt;&lt;li&gt;Review code&lt;/li&gt;&lt;/ul&gt;&lt;/div&gt;",
+      "departments": [{"id": 11, "name": "Engineering", "child_ids": [], "parent_id": null}],
+      "offices": [{"id": 21, "name": "Israel", "location": null, "child_ids": [], "parent_id": null}],
+      "ai_disclaimer": null,
+      "include_ai_disclaimer": null,
+      "ai_opt_out_request_url": null
+    },
+    {
+      "absolute_url": "https://boards.example.com/examplelabs/jobs/1002",
+      "internal_job_id": 9002,
+      "location": {"name": "London, United Kingdom"},
+      "metadata": null,
+      "id": 1002,
+      "updated_at": "2026-11-10T08:00:00-05:00",
+      "requisition_id": "EX-2",
+      "title": "Account Executive",
+      "company_name": "Example Labs",
+      "first_published": "2026-09-01T10:00:00+00:00",
+      "language": "en",
+      "content": "&lt;p&gt;Sell example products.&lt;/p&gt;",
+      "departments": [],
+      "offices": []
+    },
+    {
+      "absolute_url": "https://boards.example.com/examplelabs/jobs/1003",
+      "internal_job_id": 9003,
+      "location": {"name": "Remote, Israel"},
+      "metadata": null,
+      "title": "Job With No Id",
+      "company_name": "Example Labs",
+      "first_published": "2026-10-01T10:00:00+00:00",
+      "content": "&lt;p&gt;This job has no id and must be skipped.&lt;/p&gt;",
+      "departments": [{"id": 12, "name": "Support", "child_ids": [], "parent_id": null}]
+    },
+    {
+      "absolute_url": "https://boards.example.com/examplelabs/jobs/1004",
+      "internal_job_id": 9004,
+      "location": {"name": "Herzliya"},
+      "metadata": null,
+      "id": 1004,
+      "updated_at": "2026-11-20T08:00:00-05:00",
+      "requisition_id": "EX-4",
+      "title": "Data Analyst",
+      "company_name": "Example Labs",
+      "first_published": "2026-11-15T07:30:00-05:00",
+      "content": "&lt;p&gt;Analyse example data.&lt;br&gt;Report weekly.&lt;/p&gt;",
+      "departments": [{"id": 13, "name": "Data", "child_ids": [], "parent_id": null}]
+    }
+  ],
+  "meta": {"total": 4}
+}
