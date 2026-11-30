@@ -1,0 +1,75 @@
+[
+  {
+    "name": "Junior Software Engineer",
+    "department": "Software Engineering",
+    "email": "jobs.EX.001@example.invalid",
+    "email_alias": null,
+    "url_comeet_hosted_page": "https://www.comeet.example/jobs/examplelabs/00.001/junior-software-engineer/EX.001",
+    "url_recruit_hosted_page": "https://www.comeet.example/jobs/examplelabs/00.001/junior-software-engineer/EX.001?recruit=1",
+    "url_active_page": "https://examplelabs.example/open-positions/EX.001",
+    "employment_type": null,
+    "experience_level": null,
+    "uid": "EX.001",
+    "location": {
+      "name": "Israel",
+      "country": "IL",
+      "city": "Tel Aviv",
+      "state": "",
+      "postal_code": "",
+      "street_name": "1 Example St.",
+      "arrival_instructions": "<p>Park nearby.</p>",
+      "street_number": null,
+      "timezone": "Asia/Jerusalem",
+      "location_uid": "00.001",
+      "is_remote": false
+    },
+    "internal_use_custom_id": "P-1",
+    "is_consent_needed": true,
+    "time_updated": "2026-11-30T21:37:03Z",
+    "company_name": "Example Labs",
+    "is_internal": false,
+    "workplace_type": "Hybrid",
+    "details": [
+      {"name": "Description", "value": "<p>We build <b>example</b> software &amp; tools.</p>", "order": 1},
+      {"name": "Requirements", "value": "<ul><li>Python</li><li>SQL</li></ul>", "order": 2}
+    ],
+    "categories": [{"name": "Region", "value": "Tel Aviv", "order": 1}]
+  },
+  {
+    "name": "Sales Representative",
+    "department": "Sales",
+    "url_comeet_hosted_page": "https://www.comeet.example/jobs/examplelabs/00.001/sales-representative/EX.002",
+    "uid": "EX.002",
+    "location": {
+      "name": "Poland",
+      "country": "PL",
+      "city": null,
+      "state": null,
+      "timezone": "Europe/Warsaw",
+      "location_uid": "00.002",
+      "is_remote": true
+    },
+    "time_updated": "2026-11-29T10:00:00Z",
+    "company_name": "Example Labs",
+    "details": [{"name": "Description", "value": "<p>Sell things.</p>", "order": 1}],
+    "categories": []
+  },
+  {
+    "name": "Position With No Uid",
+    "department": "Support",
+    "url_comeet_hosted_page": "https://www.comeet.example/jobs/examplelabs/00.001/no-uid/",
+    "location": {"name": "Israel", "country": "IL", "city": "Haifa"},
+    "time_updated": "2026-11-28T10:00:00Z",
+    "details": []
+  },
+  {
+    "name": "Product Designer",
+    "department": null,
+    "url_comeet_hosted_page": "https://www.comeet.example/jobs/examplelabs/00.001/product-designer/EX.004",
+    "url_active_page": "https://examplelabs.example/open-positions/EX.004",
+    "uid": "EX.004",
+    "location": {"name": "Herzliya", "country": "IL", "city": "Herzliya"},
+    "time_updated": "2026-11-27T10:00:00Z",
+    "details": [{"name": "Description", "value": "<div>Design <i>example</i> screens.</div>", "order": 1}]
+  }
+]

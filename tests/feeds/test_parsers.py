@@ -55,3 +55,40 @@ def test_greenhouse_skips_job_without_id_and_logs(caplog: pytest.LogCaptureFixtu
 def test_greenhouse_wrong_shape_raises(payload: bytes) -> None:
     with pytest.raises(FeedParseError):
         PARSERS[Ats.GREENHOUSE].parse("examplelabs", payload)
+
+
+def test_comeet_parses_fixture() -> None:
+    postings = _parse(Ats.COMEET, "comeet_positions.json")
+    assert [p.external_id for p in postings] == ["EX.001", "EX.002", "EX.004"]
+    first = postings[0]
+    assert first.ats is Ats.COMEET
+    assert first.title == "Junior Software Engineer"
+    assert first.location == "Israel, Tel Aviv, IL"
+    assert first.url.endswith("/EX.001")
+    assert first.apply_url == "https://examplelabs.example/open-positions/EX.001"
+    assert first.department == "Software Engineering"
+    assert first.body_text == (
+        "Description\nWe build example software & tools.\n\nRequirements\nPython\nSQL"
+    )
+    assert postings[1].apply_url is None
+    assert postings[1].location == "Poland, PL"
+    assert postings[2].location == "Herzliya, IL"
+    assert postings[2].department is None
+
+
+def test_comeet_published_at_is_always_none() -> None:
+    postings = _parse(Ats.COMEET, "comeet_positions.json")
+    assert all(p.published_at is None for p in postings)
+
+
+def test_comeet_skips_job_without_uid_and_logs(caplog: pytest.LogCaptureFixture) -> None:
+    with caplog.at_level(logging.WARNING):
+        postings = _parse(Ats.COMEET, "comeet_positions.json")
+    assert "Position With No Uid" not in [p.title for p in postings]
+    assert sum("skipped" in r.getMessage() for r in caplog.records) == 1
+
+
+@pytest.mark.parametrize("payload", [b'{"jobs": []}', b"null", b"not json"])
+def test_comeet_wrong_shape_raises(payload: bytes) -> None:
+    with pytest.raises(FeedParseError):
+        PARSERS[Ats.COMEET].parse("examplelabs", payload)
