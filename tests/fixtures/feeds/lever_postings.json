@@ -1,0 +1,63 @@
+[
+  {
+    "additional": "",
+    "additionalPlain": "",
+    "categories": {
+      "commitment": "Full-time",
+      "location": "Tel Aviv, Israel",
+      "team": "Engineering",
+      "allLocations": ["Tel Aviv, Israel"]
+    },
+    "createdAt": 1790000000000,
+    "descriptionPlain": "Build example services.",
+    "description": "<div><p>Build example services.</p></div>",
+    "id": "00000000-0000-4000-8000-000000000001",
+    "lists": [
+      {"text": "What you will do:", "content": "<li>Write code</li><li>Fix bugs</li>"},
+      {"text": "What we need:", "content": "<li>Curiosity</li>"}
+    ],
+    "text": "Junior Platform Engineer",
+    "country": "IL",
+    "workplaceType": "hybrid",
+    "opening": "",
+    "openingPlain": "",
+    "descriptionBody": "<div><p>Build example services.</p></div>",
+    "descriptionBodyPlain": "Build example services.",
+    "hostedUrl": "https://jobs.example.com/examplelabs/00000000-0000-4000-8000-000000000001",
+    "applyUrl": "https://jobs.example.com/examplelabs/00000000-0000-4000-8000-000000000001/apply"
+  },
+  {
+    "additional": "",
+    "additionalPlain": "",
+    "categories": {"commitment": "Full-time", "location": "London", "team": "Sales", "allLocations": ["London"]},
+    "createdAt": 1790100000000,
+    "descriptionPlain": "Sell example products.",
+    "description": "<div>Sell example products.</div>",
+    "id": "00000000-0000-4000-8000-000000000002",
+    "lists": [],
+    "text": "Account Manager",
+    "country": "GB",
+    "workplaceType": "onsite",
+    "hostedUrl": "https://jobs.example.com/examplelabs/00000000-0000-4000-8000-000000000002",
+    "applyUrl": "https://jobs.example.com/examplelabs/00000000-0000-4000-8000-000000000002/apply"
+  },
+  {
+    "additional": "",
+    "categories": {"location": "Remote, Israel", "team": "Support"},
+    "createdAt": 1790200000000,
+    "descriptionPlain": "This posting has no id and must be skipped.",
+    "lists": [],
+    "text": "Posting With No Id",
+    "hostedUrl": "https://jobs.example.com/examplelabs/none"
+  },
+  {
+    "categories": {"location": "Rosh HaAyin"},
+    "createdAt": 1790300000000,
+    "descriptionPlain": "Test example hardware.",
+    "id": "00000000-0000-4000-8000-000000000004",
+    "lists": [],
+    "text": "QA Engineer",
+    "hostedUrl": "https://jobs.example.com/examplelabs/00000000-0000-4000-8000-000000000004",
+    "applyUrl": "https://jobs.example.com/examplelabs/00000000-0000-4000-8000-000000000004/apply"
+  }
+]

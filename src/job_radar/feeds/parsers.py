@@ -163,7 +163,52 @@ class ComeetParser:
         return "\n\n".join(sections)
 
 
+class LeverParser:
+    """``/v0/postings/{slug}?mode=json`` returns a list of postings."""
+
+    ats = Ats.LEVER
+
+    def parse(self, board: str, payload: bytes) -> Iterator[Posting]:
+        data = _load(payload)
+        if not isinstance(data, list):
+            raise FeedParseError("Lever payload is not a list of postings")
+        return self._postings(board, data)
+
+    def _postings(self, board: str, jobs: list[Any]) -> Iterator[Posting]:
+        for raw in jobs:
+            job = _dict(raw)
+            external_id = _text(job.get("id"))
+            title = _text(job.get("text"))
+            if external_id is None or title is None:
+                log.warning("skipped %s job without id or title: %s", self.ats, external_id)
+                continue
+            categories = _dict(job.get("categories"))
+            yield Posting(
+                ats=self.ats,
+                board=board,
+                external_id=external_id,
+                title=title,
+                location=_text(categories.get("location")) or "",
+                url=_text(job.get("hostedUrl")) or "",
+                apply_url=_text(job.get("applyUrl")),
+                body_text=self._body(job),
+                department=_text(categories.get("team")),
+                published_at=_millis_to_utc(job.get("createdAt")),
+            )
+
+    @staticmethod
+    def _body(job: Mapping[str, Any]) -> str:
+        parts = [_text(job.get("descriptionPlain")) or ""]
+        for raw in _list(job.get("lists")):
+            item = _dict(raw)
+            heading = _text(item.get("text")) or ""
+            content = html_to_text(_text(item.get("content")) or "")
+            parts.append("\n".join(part for part in (heading, content) if part))
+        return "\n\n".join(part for part in parts if part)
+
+
 PARSERS: Mapping[Ats, JobFeedParser] = {
     Ats.GREENHOUSE: GreenhouseParser(),
     Ats.COMEET: ComeetParser(),
+    Ats.LEVER: LeverParser(),
 }
