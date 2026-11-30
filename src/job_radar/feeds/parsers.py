@@ -105,6 +105,65 @@ class GreenhouseParser:
             )
 
 
+class ComeetParser:
+    """``careers-api/2.0/company/{uid}/positions?details=true`` returns a list of positions."""
+
+    ats = Ats.COMEET
+
+    def parse(self, board: str, payload: bytes) -> Iterator[Posting]:
+        data = _load(payload)
+        if not isinstance(data, list):
+            raise FeedParseError("Comeet payload is not a list of positions")
+        return self._postings(board, data)
+
+    def _postings(self, board: str, jobs: list[Any]) -> Iterator[Posting]:
+        for raw in jobs:
+            job = _dict(raw)
+            external_id = _text(job.get("uid"))
+            title = _text(job.get("name"))
+            if external_id is None or title is None:
+                log.warning("skipped %s job without id or title: %s", self.ats, external_id)
+                continue
+            yield Posting(
+                ats=self.ats,
+                board=board,
+                external_id=external_id,
+                title=title,
+                location=self._location(_dict(job.get("location"))),
+                url=_text(job.get("url_comeet_hosted_page")) or "",
+                apply_url=_text(job.get("url_active_page")),
+                body_text=self._body(job.get("details")),
+                department=_text(job.get("department")),
+                # Always None on purpose: Comeet's "time_updated" changes on every edit,
+                # so reading it as a creation date would make edited jobs look new (D-015).
+                published_at=None,
+            )
+
+    @staticmethod
+    def _location(location: Mapping[str, Any]) -> str:
+        parts: list[str] = []
+        seen: set[str] = set()
+        for key in ("name", "city", "country"):
+            part = _text(location.get(key))
+            if part is not None and part.casefold() not in seen:
+                seen.add(part.casefold())
+                parts.append(part)
+        return ", ".join(parts)
+
+    @staticmethod
+    def _body(details: object) -> str:
+        sections: list[str] = []
+        for raw in _list(details):
+            section = _dict(raw)
+            name = _text(section.get("name"))
+            value = html_to_text(_text(section.get("value")) or "")
+            text = "\n".join(part for part in (name, value) if part)
+            if text:
+                sections.append(text)
+        return "\n\n".join(sections)
+
+
 PARSERS: Mapping[Ats, JobFeedParser] = {
     Ats.GREENHOUSE: GreenhouseParser(),
+    Ats.COMEET: ComeetParser(),
 }
