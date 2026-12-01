@@ -26,7 +26,12 @@ jobs:
       - run: uv run ruff check --output-format=github .
       - run: uv run ruff format --check .
       - run: uv run mypy src tests
+      # Integration tests start Postgres and SeaweedFS with Testcontainers.
+      # A missing Docker must fail here, not skip. The migration drift test
+      # (models vs migrated database) is the `alembic check`.
       - run: uv run pytest -q
+        env:
+          RADAR_REQUIRE_DOCKER: "1"
 
   secrets:
     runs-on: ubuntu-latest
