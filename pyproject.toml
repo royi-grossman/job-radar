@@ -6,7 +6,12 @@ readme = "README.md"
 requires-python = ">=3.12"
 license = "MIT"
 license-files = ["LICENSE"]
-dependencies = []
+dependencies = [
+    "alembic>=1.20.1",
+    "boto3>=1.44.17",
+    "psycopg[binary]>=3.3.9",
+    "sqlalchemy>=2",
+]
 
 [dependency-groups]
 dev = [
@@ -14,6 +19,8 @@ dev = [
     "mypy",
     "pytest",
     "pre-commit",
+    "testcontainers[postgres]>=4.15.0",
+    "boto3-stubs[s3]>=1.44.16",
 ]
 
 [build-system]
