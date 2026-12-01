@@ -1,3 +1,11 @@
+# Settings come from .env (copy .env.example first). Values must not contain
+# '#' or '$', which make reads as special.
+ENV_FILE ?= .env
+-include $(ENV_FILE)
+export
+
+COMPOSE = docker compose --env-file $(ENV_FILE)
+
 install:
 	uv sync
 
@@ -17,4 +25,20 @@ test:
 
 check: lint type test
 
-.PHONY: install lint format type test check
+# Start the stack, wait until it is healthy, then migrate and create the bucket.
+# Safe to run again: nothing changes the second time.
+up:
+	$(COMPOSE) up -d --wait
+	$(MAKE) migrate init-storage
+
+# Stop the stack. Volumes (the data) are kept.
+down:
+	$(COMPOSE) down
+
+migrate:
+	uv run alembic upgrade head
+
+init-storage:
+	uv run python -m job_radar.rawstore.setup
+
+.PHONY: install lint format type test check up down migrate init-storage
