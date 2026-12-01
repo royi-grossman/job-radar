@@ -37,6 +37,9 @@ target-version = "py312"
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM", "PERF", "C4", "SLOT", "FURB", "PIE", "G", "RUF"]
 
+[tool.ruff.lint.isort]
+known-first-party = ["job_radar"]
+
 [tool.mypy]
 strict = true
 files = ["src", "tests"]
