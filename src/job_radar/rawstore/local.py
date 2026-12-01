@@ -1,5 +1,6 @@
 """RawStore on the local disk (tests, and running without S3)."""
 
+import contextlib
 import logging
 import os
 from collections.abc import Iterator
@@ -73,13 +74,17 @@ class LocalRawStore:
             return 0
         removed = 0
         for source in root.iterdir():
-            if not source.is_dir():
+            if source.is_symlink() or not source.is_dir():
                 continue
             for folder in source.iterdir():
-                if folder.is_dir() and _is_older(folder.name, day):
-                    for file in folder.iterdir():
-                        file.unlink()
-                        removed += 1
+                if folder.is_symlink() or not folder.is_dir() or not _is_older(folder.name, day):
+                    continue
+                for file in folder.iterdir():
+                    if file.is_symlink() or not file.is_file():
+                        continue  # never follow links; the folder then stays
+                    file.unlink()
+                    removed += 1
+                with contextlib.suppress(OSError):  # not empty: something was skipped
                     folder.rmdir()
         log.info("purged %s files older than %s", removed, day)
         return removed
