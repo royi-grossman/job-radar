@@ -115,12 +115,26 @@ ALIASES: frozenset[str] = frozenset(
         "dimona",
         "misgav",
         "tefen",
+        # revision 3: short forms
+        "tlv",
         # Hebrew spellings that the official list writes differently
         "תל אביב",
         "תל-אביב",
         "תל אביב-יפו",
+        'ת"א',
     }
 )
+
+# A leading-words match is dropped when the next word marks a street or a company
+# ("Jaffa Road", "Ariel Corp"), revision 3.
+_STREET_OR_COMPANY_WORDS: frozenset[str] = frozenset(
+    {
+        "road", "rd", "street", "st", "avenue", "ave", "boulevard", "blvd", "lane", "hill",
+        "way", "square", "corp", "corporation", "inc", "ltd", "llc", "plc", "gmbh", "group",
+        "labs", "technologies",
+    }
+)  # fmt: skip
+_MAX_LEADING_WORDS = 5
 
 
 # English locality names that are also common places or words abroad. They are weak: they
@@ -130,7 +144,8 @@ AMBIGUOUS_NAMES: frozenset[str] = frozenset({"arad", "nazareth", "carmel", "eden
 
 _IL = "il"
 
-# US states and DC: names, and two-letter codes (not "IL", which is also Israel's code).
+# US states and DC: names, and two-letter codes. Not "IL" (also Israel's code), and not "ME" or
+# "DE" (also the Middle East and Germany), revision 3.
 _US_NAMES: frozenset[str] = frozenset(
     {
         "alabama", "alaska", "arizona", "arkansas", "california", "colorado", "connecticut",
@@ -146,8 +161,8 @@ _US_NAMES: frozenset[str] = frozenset(
 )  # fmt: skip
 _US_CODES: frozenset[str] = frozenset(
     {
-         "AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "FL", "GA", "HI", "ID", "IN", "IA",
-         "KS", "KY", "LA", "ME", "MD", "MA", "MI", "MN", "MS", "MO", "MT", "NE", "NV", "NH",
+         "AL", "AK", "AZ", "AR", "CA", "CO", "CT", "FL", "GA", "HI", "ID", "IN", "IA",
+         "KS", "KY", "LA", "MD", "MA", "MI", "MN", "MS", "MO", "MT", "NE", "NV", "NH",
          "NJ", "NM", "NY", "NC", "ND", "OH", "OK", "OR", "PA", "RI", "SC", "SD", "TN", "TX",
          "UT", "VT", "VA", "WA", "WV", "WI", "WY", "DC",
     }
@@ -160,12 +175,15 @@ _PART_SPLIT = re.compile(r"\s*[,()]\s*")
 _HYPHEN_SPLIT = re.compile(r"\s*[-–—]\s*")
 _SPACES = re.compile(r"\s+")
 _HEBREW = re.compile("[א-ת]")
+# Niqqud and cantillation marks, but not maqaf (U+05BE), which is a hyphen.
+_HEBREW_MARKS = re.compile("[֑-ֽֿ-ׇ]")
 
 
 @lru_cache(maxsize=8192)
 def normalise_place(text: str) -> str:
-    """Casefold, trim, collapse whitespace and turn curly quotes and backticks into ``'``."""
-    cleaned = text.replace("’", "'").replace("׳", "'").replace("`", "'").strip(" .\t\n")
+    """Casefold, trim and collapse whitespace; unify quote marks; drop Hebrew vowel marks."""
+    cleaned = _HEBREW_MARKS.sub("", text).replace("־", "-").replace("״", '"')
+    cleaned = cleaned.replace("’", "'").replace("׳", "'").replace("`", "'").strip(" .\t\n")
     return _SPACES.sub(" ", cleaned).casefold()
 
 
@@ -205,12 +223,18 @@ def _exact(name: str) -> _Hit | None:
 
 
 def _leading(name: str) -> _Hit | None:
-    """The whole name, else its leading words, longest first, down to one word."""
+    """The whole name, else up to 5 leading words, longest first, down to one word.
+
+    A leading-words match followed by a street or company word ("Jaffa Road") is dropped.
+    """
+    hit = _exact(name)
+    if hit is not None:
+        return hit
     words = name.split(" ")
-    for count in range(len(words), 0, -1):
+    for count in range(min(len(words) - 1, _MAX_LEADING_WORDS), 0, -1):
         hit = _exact(" ".join(words[:count]))
         if hit is not None:
-            return hit
+            return None if words[count] in _STREET_OR_COMPANY_WORDS else hit
     return None
 
 
@@ -225,7 +249,12 @@ def _hits(name: str) -> tuple[_Hit, ...]:
 
 
 def _has_us_marker(parts: list[str]) -> bool:
-    return any(part.strip() in _US_CODES or normalise_place(part) in _US_NAMES for part in parts)
+    """A US state, state code, "USA" or "United States" in any part or hyphen piece."""
+    return any(
+        piece.strip() in _US_CODES or normalise_place(piece) in _US_NAMES
+        for part in parts
+        for piece in _HYPHEN_SPLIT.split(part)
+    )
 
 
 def is_in_israel(location: str, *, company_is_israeli: bool = False) -> bool:
@@ -233,13 +262,14 @@ def is_in_israel(location: str, *, company_is_israeli: bool = False) -> bool:
 
     A country name, a Hebrew locality or an alias is enough. A weak name ("IL", an ambiguous
     name such as "Arad", or an English name from the official list such as "Dalton") needs
-    other context: a sure name, a different weak name, or ``company_is_israeli``. A US state,
-    state code, "USA" or "United States" in the same location removes English-script names.
+    other context in the same location: a sure name, a different weak name, or
+    ``company_is_israeli``. A US state, state code, "USA" or "United States" in the same
+    location removes English-script names.
     """
-    weak: set[str] = set()
     for one_location in _LOCATION_SPLIT.split(location):
         parts = _PART_SPLIT.split(one_location)
         vetoed = _has_us_marker(parts)
+        weak: set[str] = set()
         for part in parts:
             for hit in _hits(normalise_place(part)):
                 if vetoed and not hit.immune:
@@ -247,4 +277,6 @@ def is_in_israel(location: str, *, company_is_israeli: bool = False) -> bool:
                 if hit.sure:
                     return True
                 weak.add(hit.name)
-    return bool(weak) and (len(weak) > 1 or company_is_israeli)
+        if weak and (len(weak) > 1 or company_is_israeli):
+            return True
+    return False
