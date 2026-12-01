@@ -60,9 +60,8 @@ class LocalRawStore:
             prefix = day_prefix(source_key, day)
             folder = self._base / prefix
             if folder.is_dir():
-                yield from (
-                    f"{prefix}{name}" for name in sorted(os.listdir(folder)) if name.endswith(SUFFIX)
-                )
+                names = sorted(os.listdir(folder))
+                yield from (f"{prefix}{name}" for name in names if name.endswith(SUFFIX))
 
     def purge_before(self, day: date) -> int:
         """Delete the day folders older than ``day``; return how many files were removed.
