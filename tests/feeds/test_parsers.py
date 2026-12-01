@@ -74,7 +74,7 @@ def test_comeet_parses_fixture() -> None:
     )
     assert postings[1].apply_url is None
     assert postings[1].location == "Poland, PL"
-    assert postings[2].location == "Herzliya, IL"
+    assert postings[2].location == "Herzliya, IL, Israel"
     assert postings[2].department is None
 
 
