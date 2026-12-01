@@ -39,7 +39,7 @@ services:
       - -ip=s3
       - -s3
       - -master.volumeSizeLimitMB=1024
-      - -volume.max=20
+      - -volume.max=0
     environment:
       AWS_ACCESS_KEY_ID: ${RADAR_S3_ACCESS_KEY:?set RADAR_S3_ACCESS_KEY in .env}
       AWS_SECRET_ACCESS_KEY: ${RADAR_S3_SECRET_KEY:?set RADAR_S3_SECRET_KEY in .env}
