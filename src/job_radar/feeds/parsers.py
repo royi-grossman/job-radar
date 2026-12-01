@@ -41,6 +41,14 @@ def _text(value: object) -> str | None:
     return None
 
 
+def _with_israel(location: str, country_code: object) -> str:
+    """Append "Israel" when the ATS gave country code IL and the text doesn't say it already."""
+    code = _text(country_code)
+    if code is None or code.upper() != "IL" or "israel" in location.casefold():
+        return location
+    return f"{location}, Israel" if location else "Israel"
+
+
 def _dict(value: object) -> Mapping[str, Any]:
     return value if isinstance(value, dict) else {}
 
@@ -148,7 +156,7 @@ class ComeetParser:
             if part is not None and part.casefold() not in seen:
                 seen.add(part.casefold())
                 parts.append(part)
-        return ", ".join(parts)
+        return _with_israel(", ".join(parts), location.get("country"))
 
     @staticmethod
     def _body(details: object) -> str:
@@ -188,7 +196,7 @@ class LeverParser:
                 board=board,
                 external_id=external_id,
                 title=title,
-                location=_text(categories.get("location")) or "",
+                location=_with_israel(_text(categories.get("location")) or "", job.get("country")),
                 url=_text(job.get("hostedUrl")) or "",
                 apply_url=_text(job.get("applyUrl")),
                 body_text=self._body(job),
