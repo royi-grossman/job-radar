@@ -46,6 +46,39 @@ def test_core_role_cannot_read_pii(migrated_db: MigratedDb) -> None:
     assert isinstance(info.value.orig, errors.InsufficientPrivilege)
 
 
+@pytest.mark.usefixtures("pii_probe")
+def test_pii_table_privileges_are_only_for_the_api_role(migrated_db: MigratedDb) -> None:
+    with migrated_db.owner.connect() as conn:
+
+        def has(role: str, privilege: str) -> bool:
+            return bool(
+                conn.execute(
+                    text("SELECT has_table_privilege(:role, 'pii.fence_probe', :privilege)"),
+                    {"role": role, "privilege": privilege},
+                ).scalar_one()
+            )
+
+        for privilege in ("SELECT", "INSERT", "UPDATE", "DELETE"):
+            assert not has("app_core", privilege)
+        assert has("app_api", "SELECT")
+
+
+def test_default_privileges_on_pii_never_name_the_core_role(migrated_db: MigratedDb) -> None:
+    with migrated_db.owner.connect() as conn:
+        grantees = {
+            row[0]
+            for row in conn.execute(
+                text(
+                    "SELECT DISTINCT pg_get_userbyid(a.grantee) FROM pg_default_acl d "
+                    "JOIN pg_namespace n ON n.oid = d.defaclnamespace "
+                    "CROSS JOIN LATERAL aclexplode(d.defaclacl) a "
+                    "WHERE n.nspname = 'pii' AND a.grantee <> d.defaclrole"
+                )
+            )
+        }
+    assert grantees == {"app_api"}
+
+
 def test_core_role_cannot_create_tables_in_pii(migrated_db: MigratedDb) -> None:
     with pytest.raises(ProgrammingError) as info, migrated_db.core.begin() as conn:
         conn.execute(text("CREATE TABLE pii.x (id int)"))
