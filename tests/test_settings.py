@@ -61,3 +61,10 @@ def test_expire_days_defaults_to_30() -> None:
 def test_bad_expire_days_is_rejected(bad: str) -> None:
     with pytest.raises(SettingsError, match="RADAR_RAW_EXPIRE_DAYS"):
         RawStoreSettings.from_env(S3_ENV | {"RADAR_RAW_EXPIRE_DAYS": bad})
+
+
+def test_repr_of_settings_hides_passwords_and_secrets() -> None:
+    shown = repr(DbSettings.from_env(DB_ENV)) + repr(RawStoreSettings.from_env(S3_ENV))
+    assert "postgresql" not in shown
+    assert "secret" not in shown
+    assert "radar" in shown  # the bucket name is still shown

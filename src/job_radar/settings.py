@@ -6,7 +6,7 @@ load ``.env`` into the environment before the program starts.
 
 import os
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Self
 
 DEFAULT_RAW_EXPIRE_DAYS = 30
@@ -28,9 +28,9 @@ def _require(env: Mapping[str, str], names: tuple[str, ...]) -> tuple[str, ...]:
 class DbSettings:
     """Connection URLs, one per database role."""
 
-    owner_url: str
-    core_url: str
-    api_url: str
+    owner_url: str = field(repr=False)
+    core_url: str = field(repr=False)
+    api_url: str = field(repr=False)
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> Self:
@@ -47,7 +47,7 @@ class RawStoreSettings:
 
     endpoint: str
     access_key: str
-    secret_key: str
+    secret_key: str = field(repr=False)
     bucket: str
     expire_days: int = DEFAULT_RAW_EXPIRE_DAYS
 
