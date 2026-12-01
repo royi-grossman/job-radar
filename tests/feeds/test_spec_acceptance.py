@@ -595,3 +595,11 @@ def test_rev3_long_input_is_fast() -> None:
     start = time.perf_counter()
     assert is_in_israel(text) is False
     assert time.perf_counter() - start < 2.0
+
+
+@pytest.mark.parametrize("filler", (" ", "\t", " - ", " , "))
+def test_rev3_long_separator_runs_are_fast(filler: str) -> None:
+    text = "a" + filler * 50_000 + "b"
+    start = time.perf_counter()
+    assert is_in_israel(text) is False
+    assert time.perf_counter() - start < 2.0
