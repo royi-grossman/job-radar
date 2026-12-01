@@ -5,7 +5,8 @@ from job_radar.feeds.israel import (
     ALIASES,
     AMBIGUOUS_NAMES,
     COUNTRY_NAMES,
-    ISRAELI_LOCALITIES,
+    ENGLISH_LOCALITIES,
+    HEBREW_LOCALITIES,
     is_in_israel,
     normalise_place,
 )
@@ -74,14 +75,35 @@ def test_other_locations(location: str) -> None:
 
 
 def test_places_are_normalised() -> None:
-    for names in (COUNTRY_NAMES, ALIASES, AMBIGUOUS_NAMES, ISRAELI_LOCALITIES):
+    for names in (COUNTRY_NAMES, ALIASES, AMBIGUOUS_NAMES, HEBREW_LOCALITIES, ENGLISH_LOCALITIES):
         assert all(place == normalise_place(place) for place in names)
 
 
-def test_locality_list_is_loaded_from_the_data_file() -> None:
-    assert len(ISRAELI_LOCALITIES) > 2000
-    assert {"אשדוד", "tel aviv yafo", "קריית גת"} <= ISRAELI_LOCALITIES
-    assert not any(name.startswith("#") for name in ISRAELI_LOCALITIES)
+def test_locality_lists_are_loaded_from_the_data_files() -> None:
+    assert len(HEBREW_LOCALITIES) > 1000
+    assert len(ENGLISH_LOCALITIES) > 1000
+    assert {"אשדוד", "קריית גת"} <= HEBREW_LOCALITIES
+    assert {"tel aviv yafo", "kiryat gat"} <= ENGLISH_LOCALITIES
+    assert not any(name.startswith("#") for name in HEBREW_LOCALITIES | ENGLISH_LOCALITIES)
+
+
+def test_scripts_are_kept_apart() -> None:
+    assert not any("a" <= char <= "z" for name in HEBREW_LOCALITIES for char in name)
+    assert not any("א" <= char <= "ת" for name in ENGLISH_LOCALITIES for char in name)
+
+
+@pytest.mark.parametrize(
+    "location", ["Nov", "Dalton", "Nesher", "Ofra", "Jerusalem, Ohio", "Dalton, GA"]
+)
+def test_weak_or_vetoed_english_names(location: str) -> None:
+    assert is_in_israel(location) is False
+
+
+@pytest.mark.parametrize(
+    "location", ["Dalton, Israel", "Remote (Israel)", "Ramat-Gan", "Herzliya Pituach", "חיפה, NY"]
+)
+def test_revision_2_true(location: str) -> None:
+    assert is_in_israel(location) is True
 
 
 def test_company_is_israeli_upgrades_only_weak_parts() -> None:

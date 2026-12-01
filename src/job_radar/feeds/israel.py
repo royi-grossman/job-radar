@@ -1,11 +1,14 @@
 # ruff: noqa: RUF001  # Hebrew letters and quote marks are intended here
 """Decide whether a raw location text is in Israel (yes or no only; nothing is dropped).
 
-Revision 1: "IL" alone is not a place ("Chicago, IL" is Illinois). Place names come from the
-country names, the official list of Israeli localities and a few hand-kept English spellings.
+"IL" alone is not a place ("Chicago, IL" is Illinois). Place names come from the country names,
+the official list of Israeli localities (Hebrew names are sure, English names are weak) and
+hand-kept English aliases. A US state, state code, "USA" or "United States" in the same
+location vetoes English-script names there (revision 2).
 """
 
 import re
+from dataclasses import dataclass
 from functools import lru_cache
 from importlib.resources import files
 
@@ -62,6 +65,56 @@ ALIASES: frozenset[str] = frozenset(
         "kiryat malachi",
         "kiryat tivon",
         "safed",
+        # revision 2: the cities where tech jobs are, in common spellings
+        "jerusalem",
+        "haifa",
+        "ashdod",
+        "netanya",
+        "rehovot",
+        "rehovoth",
+        "ness ziona",
+        "sderot",
+        "zichron yaakov",
+        "zikhron yaakov",
+        "zikhron ya'akov",
+        "zichron ya'akov",
+        "rosh pina",
+        "rosh pinna",
+        "mevaseret zion",
+        "tzfat",
+        "jaffa",
+        "yafo",
+        "hertzliya",
+        "yehud",
+        "lod",
+        "ramla",
+        "kiryat gat",
+        "kiryat ono",
+        "kiryat bialik",
+        "kiryat motzkin",
+        "nof hagalil",
+        "nof ha'galil",
+        "nazareth illit",
+        "karmiel",
+        "akko",
+        "acre",
+        "tiberias",
+        "afula",
+        "hadera",
+        "kfar yona",
+        "even yehuda",
+        "kadima",
+        "yavne",
+        "gedera",
+        "ramat hasharon",
+        "ramat ha'sharon",
+        "shoham",
+        "ariel",
+        "ma'alot",
+        "maalot",
+        "dimona",
+        "misgav",
+        "tefen",
         # Hebrew spellings that the official list writes differently
         "תל אביב",
         "תל-אביב",
@@ -69,44 +122,44 @@ ALIASES: frozenset[str] = frozenset(
     }
 )
 
-# English locality names that are also common places or words abroad. They count only with
-# other Israeli context. Hebrew-script names are never ambiguous.
-AMBIGUOUS_NAMES: frozenset[str] = frozenset(
+
+# English locality names that are also common places or words abroad. They are weak: they
+# count only with other Israeli context. (Every English name from the official list is weak
+# anyway; these are the ones that are not in the list under that spelling.)
+AMBIGUOUS_NAMES: frozenset[str] = frozenset({"arad", "nazareth", "carmel", "eden", "omer"})
+
+_IL = "il"
+
+# US states and DC: names, and two-letter codes (not "IL", which is also Israel's code).
+_US_NAMES: frozenset[str] = frozenset(
     {
-        "arad",
-        "nazareth",
-        "carmel",
-        "eden",
-        "omer",
-        # short official English names that are also words or places abroad
-        "adi",
-        "alma",
-        "amir",
-        "dan",
-        "dor",
-        "eli",
-        "elon",
-        "mazor",
-        "metal",
-        "meron",
-        "nave",
-        "nein",
-        "ofer",
-        "ora",
-        "sasa",
-        "tire",
-        "tomer",
-        "usha",
+        "alabama", "alaska", "arizona", "arkansas", "california", "colorado", "connecticut",
+        "delaware", "florida", "georgia", "hawaii", "idaho", "illinois", "indiana", "iowa",
+        "kansas", "kentucky", "louisiana", "maine", "maryland", "massachusetts", "michigan",
+        "minnesota", "mississippi", "missouri", "montana", "nebraska", "nevada",
+        "new hampshire", "new jersey", "new mexico", "new york", "north carolina",
+        "north dakota", "ohio", "oklahoma", "oregon", "pennsylvania", "rhode island",
+        "south carolina", "south dakota", "tennessee", "texas", "utah", "vermont", "virginia",
+        "washington", "west virginia", "wisconsin", "wyoming", "district of columbia",
+        "usa", "us", "u.s.", "u.s.a.", "united states", "united states of america",
     }
-)
+)  # fmt: skip
+_US_CODES: frozenset[str] = frozenset(
+    {
+         "AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "FL", "GA", "HI", "ID", "IN", "IA",
+         "KS", "KY", "LA", "ME", "MD", "MA", "MI", "MN", "MS", "MO", "MT", "NE", "NV", "NH",
+         "NJ", "NM", "NY", "NC", "ND", "OH", "OK", "OR", "PA", "RI", "SC", "SD", "TN", "TX",
+         "UT", "VT", "VA", "WA", "WV", "WI", "WY", "DC",
+    }
+)  # fmt: skip
 
-_WEAK_ONLY: frozenset[str] = frozenset({"il"})
-
-# First split: commas, slashes, semicolons, pipes and the word "or".
-_PART_SPLIT = re.compile(r"\s*[,/;|]\s*|\s+or\s+", re.IGNORECASE)
-# Second split, only when a whole part is not a known place: hyphens ("Tel Aviv - Israel").
+# Locations are separated by slashes, semicolons, pipes and " or "; commas and parentheses
+# separate the parts of one location.
+_LOCATION_SPLIT = re.compile(r"\s*[/;|]\s*|\s+or\s+", re.IGNORECASE)
+_PART_SPLIT = re.compile(r"\s*[,()]\s*")
 _HYPHEN_SPLIT = re.compile(r"\s*[-–—]\s*")
 _SPACES = re.compile(r"\s+")
+_HEBREW = re.compile("[א-ת]")
 
 
 @lru_cache(maxsize=8192)
@@ -116,42 +169,82 @@ def normalise_place(text: str) -> str:
     return _SPACES.sub(" ", cleaned).casefold()
 
 
-def _load_localities() -> frozenset[str]:
-    resource = files("job_radar.feeds").joinpath("israeli_localities.txt")
+def _load_localities(filename: str) -> frozenset[str]:
+    resource = files("job_radar.feeds").joinpath(filename)
     lines = resource.read_text(encoding="utf-8").splitlines()
     return frozenset(line for line in lines if line and not line.startswith("#"))
 
 
-ISRAELI_LOCALITIES: frozenset[str] = _load_localities()
-_SURE_PLACES: frozenset[str] = (ISRAELI_LOCALITIES | ALIASES) - AMBIGUOUS_NAMES
-_WEAK_NAMES: frozenset[str] = AMBIGUOUS_NAMES | _WEAK_ONLY
+# Hebrew names are sure; English names (including generated spelling variants) are weak.
+HEBREW_LOCALITIES: frozenset[str] = _load_localities("israeli_localities_he.txt")
+ENGLISH_LOCALITIES: frozenset[str] = _load_localities("israeli_localities_en.txt")
 
 
-def _names(location: str) -> list[str]:
-    """Normalised names of each part; unknown parts are also split on hyphens."""
-    names: list[str] = []
-    for part in _PART_SPLIT.split(location):
-        name = normalise_place(part)
-        if not name:
-            continue
-        if name in _SURE_PLACES or name in _WEAK_NAMES or name in COUNTRY_NAMES:
-            names.append(name)
-        else:
-            names.extend(filter(None, map(normalise_place, _HYPHEN_SPLIT.split(part))))
-    return names
+@dataclass(slots=True, frozen=True)
+class _Hit:
+    """A known place name found in a location part."""
+
+    name: str
+    sure: bool
+    immune: bool  # Hebrew names and country names are not vetoed by a US marker
+
+
+@lru_cache(maxsize=8192)
+def _exact(name: str) -> _Hit | None:
+    if name in COUNTRY_NAMES:
+        return _Hit(name, sure=True, immune=True)
+    if name == _IL or name in AMBIGUOUS_NAMES:
+        return _Hit(name, sure=False, immune=False)
+    if name in ALIASES:
+        return _Hit(name, sure=True, immune=_HEBREW.search(name) is not None)
+    if name in HEBREW_LOCALITIES:
+        return _Hit(name, sure=True, immune=True)
+    if name in ENGLISH_LOCALITIES:
+        return _Hit(name, sure=False, immune=False)
+    return None
+
+
+def _leading(name: str) -> _Hit | None:
+    """The whole name, else its leading words, longest first, down to one word."""
+    words = name.split(" ")
+    for count in range(len(words), 0, -1):
+        hit = _exact(" ".join(words[:count]))
+        if hit is not None:
+            return hit
+    return None
+
+
+@lru_cache(maxsize=8192)
+def _hits(name: str) -> tuple[_Hit, ...]:
+    """Known places in one normalised part: whole (hyphens as spaces) first, then hyphen pieces."""
+    hit = _exact(name) or _exact(_HYPHEN_SPLIT.sub(" ", name))
+    if hit is not None:
+        return (hit,)
+    pieces = _HYPHEN_SPLIT.split(name)
+    return tuple(hit for hit in map(_leading, pieces) if hit is not None)
+
+
+def _has_us_marker(parts: list[str]) -> bool:
+    return any(part.strip() in _US_CODES or normalise_place(part) in _US_NAMES for part in parts)
 
 
 def is_in_israel(location: str, *, company_is_israeli: bool = False) -> bool:
     """True if the location text names Israel or an Israeli place.
 
-    A part that is a country name or a plain locality is enough. A weak part ("IL" or an
-    ambiguous name such as "Arad") needs other context: a sure part, a different weak name,
-    or ``company_is_israeli``.
+    A country name, a Hebrew locality or an alias is enough. A weak name ("IL", an ambiguous
+    name such as "Arad", or an English name from the official list such as "Dalton") needs
+    other context: a sure name, a different weak name, or ``company_is_israeli``. A US state,
+    state code, "USA" or "United States" in the same location removes English-script names.
     """
     weak: set[str] = set()
-    for name in _names(location):
-        if name in COUNTRY_NAMES or name in _SURE_PLACES:
-            return True
-        if name in _WEAK_NAMES:
-            weak.add(name)
+    for one_location in _LOCATION_SPLIT.split(location):
+        parts = _PART_SPLIT.split(one_location)
+        vetoed = _has_us_marker(parts)
+        for part in parts:
+            for hit in _hits(normalise_place(part)):
+                if vetoed and not hit.immune:
+                    continue
+                if hit.sure:
+                    return True
+                weak.add(hit.name)
     return bool(weak) and (len(weak) > 1 or company_is_israeli)
