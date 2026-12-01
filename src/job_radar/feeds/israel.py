@@ -266,7 +266,8 @@ def is_in_israel(location: str, *, company_is_israeli: bool = False) -> bool:
     ``company_is_israeli``. A US state, state code, "USA" or "United States" in the same
     location removes English-script names.
     """
-    for one_location in _LOCATION_SPLIT.split(location):
+    # Collapse whitespace first: the split regexes backtrack on long whitespace runs.
+    for one_location in _LOCATION_SPLIT.split(_SPACES.sub(" ", location)):
         parts = _PART_SPLIT.split(one_location)
         vetoed = _has_us_marker(parts)
         weak: set[str] = set()
