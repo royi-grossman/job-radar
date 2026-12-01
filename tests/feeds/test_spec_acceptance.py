@@ -3,6 +3,7 @@
 import dataclasses
 import inspect
 import json
+import time
 from collections.abc import Callable, Iterator
 from typing import Any
 
@@ -142,7 +143,14 @@ def test_company_is_israeli_is_keyword_only() -> None:
 
 def test_two_weak_parts_support_each_other() -> None:
     assert is_in_israel("Arad, IL") is True
-    assert is_in_israel("Arad / Nazareth") is True
+    assert is_in_israel("Arad, Nazareth") is True
+
+
+def test_weak_names_do_not_pool_across_locations() -> None:
+    # revision 3: "/" separates locations; weak rules apply within one location
+    assert is_in_israel("Arad / Nazareth") is False
+    assert is_in_israel("Nov / Dalton") is False
+    assert is_in_israel("Dalton / Nov / Haifa, NY") is False
 
 
 def test_repeated_weak_part_does_not_support_itself() -> None:
@@ -547,3 +555,43 @@ def test_rev2_company_context_upgrades_weak_names(location: str) -> None:
 @pytest.mark.parametrize("location", ("Jerusalem, Ohio", "Dalton, GA"))
 def test_rev2_us_veto_beats_company_context(location: str) -> None:
     assert is_in_israel(location, company_is_israeli=True) is False
+
+
+# ---------------------------------------------------------------- revision 3
+
+REV3_TRUE_CASES = (
+    "Herzliya Pituach",
+    "Tel Aviv, ME",
+    "Haifa, DE",
+    "תֵּל אָבִיב",
+    'ת"א',
+    "ת״א",
+    "TLV",
+    "Tel Aviv, Israel or Remote",
+)
+
+REV3_FALSE_CASES = (
+    "Ariel Corp, London",
+    "Jaffa Road, London",
+    "Acre Street, Brazil",
+    "Lod Hill, UK",
+    "Tel Aviv - NY",
+    "Tel Aviv (NY)",
+)
+
+
+@pytest.mark.parametrize("location", REV3_TRUE_CASES)
+def test_rev3_true(location: str) -> None:
+    assert is_in_israel(location) is True
+
+
+@pytest.mark.parametrize("location", REV3_FALSE_CASES)
+def test_rev3_false(location: str) -> None:
+    assert is_in_israel(location) is False
+
+
+def test_rev3_long_input_is_fast() -> None:
+    text = " ".join(f"word{i}" for i in range(100_000))
+    start = time.perf_counter()
+    assert is_in_israel(text) is False
+    assert time.perf_counter() - start < 2.0
