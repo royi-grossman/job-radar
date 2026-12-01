@@ -454,3 +454,96 @@ def test_reconcile_result_is_frozen_and_slotted() -> None:
 def test_reconcile_accepts_frozenset_fetched() -> None:
     result = reconcile({"a": 1}, frozenset({"a"}))
     assert result.misses == {"a": 0}
+
+
+# ---------------------------------------------------------------- revision 2
+
+REV2_TRUE_CASES = (
+    # parentheses split parts
+    "Remote (Israel)",
+    "Israel (Remote)",
+    "Tel Aviv (Israel)",
+    "Haifa (Hybrid)",
+    "Tel Aviv (Hybrid)",
+    "תל אביב (היברידי)",
+    # hyphenated names looked up whole
+    "Ramat-Gan",
+    "Be'er-Sheva",
+    # leading-words fallback
+    "Herzliya Pituach",
+    "Tel Aviv District",
+    "Haifa Bay",
+    # expanded aliases
+    "Jerusalem",
+    "Sderot",
+    "Ness Ziona",
+    "Nes Ziona",
+    "Zichron Yaakov",
+    "Rosh Pina",
+    "Mevaseret Zion",
+    "Tzfat",
+    "Jaffa",
+    "Yafo",
+    "Hertzliya",
+    "Rehovoth",
+    "Yehud",
+    "Nazareth Illit",
+    "Nof HaGalil",
+    "Kiryat Gat",
+    "Yavne",
+    "Karmiel",
+    # weak official English names with Israeli context
+    "Nesher, Israel",
+    "Dalton, Israel",
+    # separate locations; the US veto applies per location
+    "Tel Aviv / New York, NY",
+    "New York, NY or Haifa",
+    # country names survive the US veto
+    "Haifa, Israel, NY",
+    # Hebrew names survive the US veto
+    "חיפה, NY",
+    # IL is not a veto
+    "Haifa, IL",
+)
+
+REV2_FALSE_CASES = (
+    # official English names alone are weak
+    "Nov",
+    "Hadid",
+    "Natur",
+    "Dalton",
+    "Nesher",
+    "Ofra",
+    # US veto
+    "Jerusalem, Ohio",
+    "Jerusalem, NJ",
+    "Nesher, Missouri",
+    "Dalton, GA",
+    "Ofra, FL",
+    "Haifa, United States",
+    "Haifa, USA",
+    "Herzliya, CA",
+    # parentheses alone do not make a place
+    "Remote (Hybrid)",
+    "(IL)",
+)
+
+
+@pytest.mark.parametrize("location", REV2_TRUE_CASES)
+def test_rev2_true(location: str) -> None:
+    assert is_in_israel(location) is True
+
+
+@pytest.mark.parametrize("location", REV2_FALSE_CASES)
+def test_rev2_false(location: str) -> None:
+    assert is_in_israel(location) is False
+
+
+@pytest.mark.parametrize("location", ("Nov", "Dalton", "Nesher", "Remote (IL)"))
+def test_rev2_company_context_upgrades_weak_names(location: str) -> None:
+    assert is_in_israel(location, company_is_israeli=True) is True
+
+
+@pytest.mark.parametrize("location", ("Jerusalem, Ohio", "Dalton, GA"))
+def test_rev2_us_veto_beats_company_context(location: str) -> None:
+    assert is_in_israel(location, company_is_israeli=True) is False
