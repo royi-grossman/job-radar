@@ -165,7 +165,7 @@ def s3_endpoint(docker_ready: None) -> Iterator[str]:
     """A throwaway SeaweedFS (same image tag as compose.yaml) with S3 on."""
     container = (
         DockerContainer(compose_image("chrislusf/seaweedfs"))
-        .with_command("server -dir=/data -s3 -master.volumeSizeLimitMB=64 -volume.max=20")
+        .with_command("server -dir=/data -s3 -master.volumeSizeLimitMB=64 -volume.max=0")
         .with_env("AWS_ACCESS_KEY_ID", S3_ACCESS_KEY)
         .with_env("AWS_SECRET_ACCESS_KEY", S3_SECRET_KEY)
         .with_exposed_ports(8333)
