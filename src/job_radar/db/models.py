@@ -194,14 +194,7 @@ class Posting(Base):
     """The golden posting, filled by a later merge task."""
 
     __tablename__ = "posting"
-    __table_args__ = (
-        Index(
-            "ix_posting_open_first_seen_at",
-            text("first_seen_at DESC"),
-            postgresql_where=text("closed_at IS NULL"),
-        ),
-        {"schema": "core"},
-    )
+    __table_args__ = ({"schema": "core"},)
 
     id: Mapped[int] = _id_column()
     company_id: Mapped[int | None] = mapped_column(ForeignKey("core.company.id"))
@@ -270,7 +263,6 @@ class SourceRun(Base):
     __tablename__ = "source_run"
     __table_args__ = (
         CheckConstraint(_in_values("status", RunStatus), name="status"),
-        Index("ix_source_run_board_id_started_at", "board_id", text("started_at DESC")),
         {"schema": "ops"},
     )
 
@@ -287,3 +279,13 @@ class SourceRun(Base):
     items_closed: Mapped[int] = mapped_column(Integer, server_default=text("0"))
     raw_key: Mapped[str | None] = mapped_column(Text)
     error: Mapped[str | None] = mapped_column(Text)
+
+
+# Indexes with a descending column are attached after the classes, so they use
+# real column objects (Alembic can compare these, but not raw SQL text).
+Index(
+    "ix_posting_open_first_seen_at",
+    Posting.first_seen_at.desc(),
+    postgresql_where=text("closed_at IS NULL"),
+)
+Index("ix_source_run_board_id_started_at", SourceRun.board_id, SourceRun.started_at.desc())
