@@ -1,0 +1,1507 @@
+# Israeli localities, English names, normalised (casefolded; hyphen forms added).
+# Source: Population and Immigration Authority, list of localities, data.gov.il.
+# Resource id: 8f714b6f-c35c-4b40-a0e7-547b675eee0e
+# API URL: https://data.gov.il/api/3/action/datastore_search?resource_id=8f714b6f-c35c-4b40-a0e7-547b675eee0e&limit=5000
+# Data date: 2026-11-08
+# Fetched: 2026-12-01
+# Built by scripts/build_israeli_localities.py; do not edit by hand.
+a'sam
+abbirim
+abu abdun
+abu ammar
+abu amre
+abu ghosh
+abu juwei'id
+abu qureinat
+abu rubei'a
+abu ruqayyeq
+abu sinan
+abu sureihan
+abu tulul
+adamit
+adanim
+adderet
+addirim
+ade ad
+adi
+adora
+adorayim
+afeinish
+afeq
+afiq
+afiqim
+afula
+agur
+ahawa
+ahi'ezer
+ahihud
+ahisamakh
+ahituv
+ahiya
+ahuzzam
+ahuzzat baraq
+akko
+al aryan
+al azy
+al sayyid
+al-aryan
+al-azy
+ale zahav
+alfe menashe
+allon
+allon hagalil
+allon shevut
+allone abba
+allone habashan
+allone yizhaq
+allonim
+alma
+almagor
+almog
+almon
+alumim
+alumma
+alummot
+amazya
+amir
+amirim
+ammi'ad
+ammi'oz
+ammihay
+amminadav
+ammiqam
+amnun
+amqa
+amuqqa
+ani'am
+ar'ara
+ar'ara banegev
+ar'ara-banegev
+arad
+aramsha
+arbel
+argaman
+ari'el
+arrab al naim
+arrabe
+arsuf
+arugot
+asa'el
+asad
+asefar
+aseret
+ashalim
+ashdod
+ashdot ya'aqov(ihud)
+ashdot ya'aqov(me'uh
+asherat
+ashqelon
+asif
+atawne
+ateret
+atlit
+atrash
+atsmon segev
+atsmon-segev
+avdon
+avi'el
+avi'ezer
+avigayil
+avigedor
+avihayil
+avital
+avivim
+aviya
+avne etan
+avne hefez
+avshalom
+avtalyon
+ayanot
+ayyelet hashahar
+azarya
+azor
+azri'el
+azriqam
+bahan
+balfuriyya
+baqa al gharbiyye
+baqa al-gharbiyye
+bar giyyora
+bar kokhva
+bar yohay
+bar'am
+baraq
+bareqet
+barqan
+barqay
+basma
+basmat tab'un
+bat ayin
+bat hadar
+bat hefer
+bat hen
+bat shelomo
+bat yam
+bazra
+be'er milka
+be'er ora
+be'er sheva
+be'er tuveya
+be'er ya'aqov
+be'eri
+be'erot yizhaq
+be'erotayim
+beer gannim
+beit alfa
+beit arif
+beit arye
+beit berl
+beit dagan
+beit el
+beit el'azari
+beit ezra
+beit gamli'el
+beit guvrin
+beit haarava
+beit haemeq
+beit hagaddi
+beit halevi
+beit hanan
+beit hananya
+beit hashitta
+beit hashmonay
+beit herut
+beit hillel
+beit hilqiyya
+beit hogla
+beit horon
+beit jann
+beit lehem hagelilit
+beit me'ir
+beit nehemya
+beit neqofa
+beit nir
+beit oren
+beit oved
+beit qama
+beit qeshet
+beit rabban
+beit rimmon
+beit she'an
+beit she'arim
+beit shemesh
+beit shiqma
+beit uzzi'el
+beit yannay
+beit yattir
+beit yehoshua
+beit yizhaq sh. hefer
+beit yizhaq-sh. hefer
+beit yosef
+beit zayit
+beit zeid
+beit zera
+beit zevi
+ben ammi
+ben shemen (moshav)
+ben shemen(k.no'ar)
+ben zakkay
+benaya
+bene atarot
+bene ayish
+bene beraq
+bene darom
+bene deror
+bene nezarim
+bene re'em
+bene yehuda
+bene ziyyon
+beqa'ot
+beqoa
+berakha
+berekhya
+beror hayil
+berosh
+bet alfa
+bet arif
+bet arye
+bet berl
+bet dagan
+bet el
+bet el'azari
+bet ezra
+bet gamli'el
+bet guvrin
+bet haarava
+bet haemeq
+bet hagaddi
+bet halevi
+bet hanan
+bet hananya
+bet hashitta
+bet hashmonay
+bet herut
+bet hillel
+bet hilqiyya
+bet hogla
+bet horon
+bet lehem hagelilit
+bet me'ir
+bet nehemya
+bet neqofa
+bet nir
+bet oren
+bet oved
+bet qama
+bet qeshet
+bet rabban
+bet rimmon
+bet she'an
+bet she'arim
+bet shemesh
+bet shiqma
+bet uzzi'el
+bet yannay
+bet yattir
+bet yehoshua
+bet yizhaq sh. hefer
+bet yizhaq-sh. hefer
+bet yosef
+bet zayit
+bet zeid
+bet zera
+bet zevi
+betar illit
+bezet
+bi ne
+binyamina
+bir el maksur
+bir el-maksur
+bir hadage
+biriyya
+bitan aharon
+bitha
+bitron
+bizzaron
+bne dkalim
+brosh habik'a
+brukhin
+bu'eine nujeidat
+bu'eine-nujeidat
+buq'ata
+burgeta
+bustan hagalil
+dabburye
+dafna
+dahi
+daliyat al karmel
+daliyat al-karmel
+daliyya
+dalton
+dan
+daverat
+deganya alef
+deganya bet
+deir al asad
+deir al-asad
+deir hanna
+deir rafat
+demeide
+deqel
+derig'at
+devora
+dimona
+dishon
+dolev
+dor
+dorot
+dovev
+dvir
+efrat
+eilabun
+ein al asad
+ein al-asad
+ein hod
+ein mahel
+ein naqquba
+ein qiniyye
+ein rafa
+el rom
+el'ad
+el'azar
+el-rom
+elat
+eli
+eli ad
+eli-ad
+eliav
+elifaz
+elifelet
+elishama
+elon
+elon more
+elot
+elqana
+elqosh
+elyakhin
+elyaqim
+elyashiv
+emunim
+en ayyala
+en dor
+en gedi
+en gev
+en habesor
+en haemeq
+en hahoresh
+en hamifraz
+en hanaziv
+en harod (ihud)
+en harod(me'uhad)
+en hashelosha
+en hashofet
+en hazeva
+en hod
+en iron
+en karem b.s.haqla'i
+en karem-b.s.haqla'i
+en karmel
+en sarid
+en shemer
+en tamar
+en wered
+en ya'aqov
+en yahav
+en yitav
+en ziwan
+en zurim
+enat
+enav
+erez
+eshbol
+eshel hanasi
+eshhar
+eshkolot
+eshta'ol
+etan
+etanim
+etgar
+eval
+even menahem
+even sappir
+even shemu'el
+even yehuda
+even yizhaq(gal'ed)
+evron
+eyal
+ezer
+ezuz
+fassuta
+fureidis
+ga'ash
+ga'ton
+gadish
+gadot
+gal'on
+gan hadarom
+gan hashomeron
+gan hayyim
+gan ner
+gan shelomo
+gan shemu'el
+gan soreq
+gan yavne
+gan yoshiyya
+ganne am
+ganne hadar
+ganne modiin
+ganne tal
+ganne tiqwa
+ganne yohanan
+gannim
+gannot
+gannot hadar
+gat rimmon
+gat(qibbuz)
+gazit
+ge'a
+ge'alya
+ge'ule teman
+ge'ulim
+gedera
+gefen
+gelil yam
+gerofit
+gesher
+gesher haziw
+geshur
+geva
+geva binyamin
+geva karmel
+geva'ot bar
+gevar'am
+gevat
+gevim
+gevulot
+gezer
+ghajar
+gibbeton
+gid'ona
+gilat
+gilgal
+gilon
+gimzo
+ginnaton
+ginnegar
+ginnosar
+gitta
+gittit
+giv'at avni
+giv'at brenner
+giv'at ela
+giv'at hashelosha
+giv'at hayyim (ihud)
+giv'at hayyim(me'uha
+giv'at hen
+giv'at koah
+giv'at nili
+giv'at oz
+giv'at shappira
+giv'at shemesh
+giv'at shemu'el
+giv'at ye'arim
+giv'at yesha'yahu
+giv'at yo'av
+giv'at ze'ev
+giv'atayim
+giv'ati
+giv'olim
+giv'on hahadasha
+giv'ot eden
+giv'ot haro'e
+gizo
+goder
+gonen
+goren
+gornot hagalil
+gva'ot
+habonim
+had nes
+had-nes
+hadar am
+hadera
+hadid
+hafez hayyim
+haggai
+hagor
+hagosherim
+hahoterim
+haifa
+haluz
+hama'pil
+hamadya
+hamam
+hamra
+hanita
+hannaton
+hanni'el
+haogen
+haon
+har adar
+har amasa
+har bezek
+har gillo
+har'el
+hararit
+harashim
+harduf
+haresha
+harish
+haruzim
+hashmona'im
+hasolelim
+haspin
+havazzelet hasharon
+hawashla
+hayogev
+hazav
+hazerim
+hazeva
+hazon
+hazor ashdod
+hazor hagelilit
+hazor-ashdod
+hazore'im
+hazorea
+hefzi bah
+hefzi-bah
+helez
+hemed
+herev le'et
+hermesh
+herut
+herzeliyya
+hever
+hibbat ziyyon
+hilla
+hinnanit
+hod hasharon
+hodayot
+hodiyya
+hofit
+hogla
+holit
+holon
+homesh
+horeshim
+hosen
+hosha'aya
+hujeirat (dahra)
+hulata
+hulda
+huqoq
+hura
+hurfeish
+hussniyya
+huzayyel
+i'billin
+ibbe hanahal
+ibbim
+ibtin
+iddan
+iksal
+ilaniyya
+ilut
+immanu'el
+ir ovot
+irus
+isifya
+itamar
+jaat
+jaljulye
+jerusalem
+jish(gush halav)
+jisr az zarqa
+jisr az-zarqa
+judeide maker
+judeide-maker
+julis
+junnabib
+ka'abiyye tabbash ha
+ka'abiyye-tabbash-ha
+kabri
+kabul
+kaddim
+kaddita
+kadoorie
+kafar bara
+kafar kama
+kafar kanna
+kafar manda
+kafar misr
+kafar qara
+kafar qasem
+kafar yasif
+kahal
+kallanit
+kammon
+kanaf
+kanfe shahar
+kannot
+kaokab abu al hija
+kaokab abu al-hija
+karkom
+karme oz
+karme qatif
+karme yosef
+karme zur
+karmel
+karmi'el
+karmiyya
+kedem arava
+kefar adummim
+kefar ahim
+kefar aviv
+kefar avoda
+kefar azza
+kefar barukh
+kefar bialik
+kefar bilu
+kefar bin nun
+kefar blum
+kefar daniyyel
+kefar ezyon
+kefar gallim
+kefar gid'on
+kefar gil'adi
+kefar glikson
+kefar habad
+kefar hahoresh
+kefar hamakkabi
+kefar hanagid
+kefar hananya
+kefar hanasi
+kefar hano'ar hadati
+kefar haoranim
+kefar harif
+kefar haro'e
+kefar haruv
+kefar hasidim alef
+kefar hasidim bet
+kefar hayyim
+kefar hess
+kefar hittim
+kefar hoshen
+kefar kish
+kefar malal
+kefar masaryk
+kefar maymon
+kefar menahem
+kefar monash
+kefar mordekhay
+kefar netter
+kefar pines
+kefar rosh haniqra
+kefar rozenwald(zar
+kefar ruppin
+kefar rut
+kefar sava
+kefar shammay
+kefar shemaryahu
+kefar shemu'el
+kefar silver
+kefar sirkin
+kefar szold
+kefar tappuah
+kefar tavor
+kefar truman
+kefar uriyya
+kefar vitkin
+kefar warburg
+kefar weradim
+kefar ya'bez
+kefar yehezqel
+kefar yehoshua
+kefar yona
+kefar zetim
+kefar zoharim
+kelil
+kemehin
+keramim
+kerem ben shemen
+kerem ben zimra
+kerem beyavne
+kerem maharal
+kerem re'im
+kerem shalom
+keren ya'ar
+kesalon
+kfar adummim
+kfar ahim
+kfar aviv
+kfar avoda
+kfar azza
+kfar barukh
+kfar bialik
+kfar bilu
+kfar bin nun
+kfar blum
+kfar daniyyel
+kfar ezyon
+kfar gallim
+kfar gid'on
+kfar gil'adi
+kfar glikson
+kfar habad
+kfar hahoresh
+kfar hamakkabi
+kfar hanagid
+kfar hananya
+kfar hanasi
+kfar hano'ar hadati
+kfar haoranim
+kfar harif
+kfar haro'e
+kfar haruv
+kfar hasidim alef
+kfar hasidim bet
+kfar hayyim
+kfar hess
+kfar hittim
+kfar hoshen
+kfar kish
+kfar malal
+kfar masaryk
+kfar maymon
+kfar menahem
+kfar monash
+kfar mordekhay
+kfar netter
+kfar pines
+kfar rosh haniqra
+kfar rozenwald(zar
+kfar ruppin
+kfar rut
+kfar sava
+kfar shammay
+kfar shemaryahu
+kfar shemu'el
+kfar silver
+kfar sirkin
+kfar szold
+kfar tappuah
+kfar tavor
+kfar truman
+kfar uriyya
+kfar vitkin
+kfar warburg
+kfar weradim
+kfar ya'bez
+kfar yehezqel
+kfar yehoshua
+kfar yona
+kfar zetim
+kfar zoharim
+khawaled
+kinneret(moshava)
+kinneret(qevuza)
+kiriat anavim
+kiriat arba
+kiriat atta
+kiriat bialik
+kiriat eqron
+kiriat gat
+kiriat mal'akhi
+kiriat motzkin
+kiriat netafim
+kiriat ono
+kiriat shelomo
+kiriat shemona
+kiriat tiv'on
+kiriat yam
+kiriat ye'arim
+kiriat ye'arim(insti
+kiryat anavim
+kiryat arba
+kiryat atta
+kiryat bialik
+kiryat eqron
+kiryat gat
+kiryat mal'akhi
+kiryat motzkin
+kiryat netafim
+kiryat ono
+kiryat shelomo
+kiryat shemona
+kiryat tiv'on
+kiryat yam
+kiryat ye'arim
+kiryat ye'arim(insti
+kishor
+kisra sumei
+kisra-sumei
+kissufim
+kochav yair tsur yi
+kochlea
+kokhav hashahar
+kokhav mikha'el
+kokhav ya'aqov
+korazim
+kuseife
+lahav
+lahavot habashan
+lahavot haviva
+lakhish
+lappid
+lappidot
+laqye
+lavi
+lavon
+lehavim
+lehi
+leshem
+li on
+li-on
+liman
+livnim
+lod
+lohame hageta'ot
+lotan
+lotem
+luzit
+ma'agan
+ma'agan mikha'el
+ma'ale adummim
+ma'ale amos
+ma'ale efrayim
+ma'ale gamla
+ma'ale gilboa
+ma'ale hahamisha
+ma'ale iron
+ma'ale levona
+ma'ale mikhmas
+ma'alot tarshiha
+ma'alot-tarshiha
+ma'anit
+ma'as
+ma'barot
+ma'galim
+ma'on
+ma'or
+ma'oz
+ma'oz hayyim
+ma'yan barukh
+ma'yan zevi
+mabbu'im
+magen
+magen sha'ul
+maggal
+magshimim
+mahanayim
+mahane bildad
+mahane hilla
+mahane miryam
+mahane tali
+mahane tel nof
+mahane yafa
+mahane yattir
+mahane yehudit
+mahane yokhved
+mahseya
+majd al kurum
+majd al-kurum
+majdal shams
+makchul
+mal'akhe hashlom
+malkiyya
+manof
+manot
+manshiyyet zabda
+margaliyyot
+mas'ade
+mas'udin al 'azazme
+mas'udin al-'azazme
+mash'abbe sade
+mash'en
+maskiyyot
+maslul
+massad
+massada
+massu'a
+massuot yizhaq
+matta
+mattan
+mattat
+mattityahu
+mavqi'im
+mazkeret batya
+mazliah
+mazor
+mazra'a
+mazzuva
+me ammi
+me'ir shefeya
+me'ona
+mefallesim
+megadim
+megiddo
+mehola
+meiser
+mekhora
+mele'a
+melilot
+menahemya
+mennara
+menuha
+merav
+merhav am
+merhavya(moshav)
+merhavya(qibbuz)
+merkaz shappira
+merom golan
+meron
+meshar
+meshhed
+mesillat ziyyon
+mesillot
+metal
+metar
+metav
+metsuke erets
+metula
+mevasseret ziyyon
+mevo betar
+mevo dotan
+mevo hamma
+mevo horon
+mevo modi'im
+mevo'ot yam
+mevo'ot yeriho
+mezar
+mezer
+mi'elya
+midrakh oz
+midreshet ben gurion
+midreshet ruppin
+migdal
+migdal haemeq
+migdal oz
+migdalim
+migron
+mikhmannim
+mikhmoret
+miqwe yisra'el
+misgav am
+misgav dov
+mishmar ayyalon
+mishmar dawid
+mishmar haemeq
+mishmar hanegev
+mishmar hasharon
+mishmar hashiv'a
+mishmar hayarden
+mishmar yehuda
+mishmarot
+mishmeret
+mitspe ilan
+mitspe zif
+mivtahim
+mizpa
+mizpe aviv
+mizpe netofa
+mizpe ramon
+mizpe shalem
+mizpe yeriho
+mizra
+modi'in illit
+modi'in makkabbim re
+modi'in-makkabbim-re
+moledet
+moran
+moreshet
+moza illit
+mughar
+muqeible
+na'ale
+na'an
+na'aran
+na'ura
+naama
+nahal eshbal
+nahal hemdat
+nahal oz
+nahal shittim
+nahala
+nahalal
+nahali'el
+naham
+nahariyya
+nahef
+nahsholim
+nahshon
+nahshonim
+nasasra
+nataf
+natur
+nave
+nazareth
+ne'ot golan
+ne'ot hakikkar
+ne'ot mordekhay
+ne'urim
+negba
+negohot
+nehalim
+nehora
+nehusha
+nein
+neriya
+nes ammim
+nes harim
+nes ziyyona
+nesher
+neta
+neta'im
+netanya
+netiv haasara
+netiv hagedud
+netiv halamed he
+netiv halamed-he
+netiv hashayyara
+netivot
+netu'a
+nevatim
+neve gadid
+neve tsuf
+newe ativ
+newe avot
+newe daniyyel
+newe etan
+newe harif
+newe ilan
+newe mikha'el
+newe mivtah
+newe shalom
+newe ur
+newe yam
+newe yamin
+newe yaraq
+newe ziv
+newe zohar
+nezer hazzani
+nezer sereni
+nezer shomron
+nili
+nimrod
+nir am
+nir aqiva
+nir banim
+nir dawid (tel amal)
+nir eliyyahu
+nir ezyon
+nir gallim
+nir hen
+nir moshe
+nir oz
+nir yafe
+nir yisra'el
+nir yizhaq
+nir zevi
+nirim
+nirit
+nizzan
+nizzan b
+nizzana (qehilat hin
+nizzane oz
+nizzane sinay
+nizzanim
+no'am
+nof ayyalon
+nof hagalil
+nofe prat
+nofekh
+nofim
+nofit
+nogah
+noqedim
+nordiyya
+nov
+nurit
+odem
+ofaqim
+ofer
+ofra
+ohad
+olesh
+omen
+omer
+omez
+or aqiva
+or haganuz
+or haner
+or yehuda
+ora
+oranim
+oranit
+orot
+ortal
+otni'el
+ovnat
+ozem
+pa'ame tashaz
+palmahim
+paran
+parashim
+pardes hanna karkur
+pardes hanna-karkur
+pardesiyya
+parod
+pattish
+pedaya
+pedu'el
+peduyim
+pelekh
+pene hever
+peqi'in (buqei'a)
+peqi'in hadasha
+perazon
+peri gan
+pesagot
+petah tiqwa
+petahya
+peza'el
+pne kedem
+porat
+poriyya illit
+poriyya kefar avoda
+poriyya newe oved
+poriyya-kefar avoda
+poriyya-newe oved
+president trump hei
+qabbo'a
+qaddarim
+qadima zoran
+qadima-zoran
+qalansawe
+qalya
+qarne shomeron
+qawa'in
+qazir
+qazrin
+qedar
+qedma
+qedumim
+qela
+qelahim
+qesariyya
+qeshet
+qetura
+qevuzat yavne
+qidmat zevi
+qidron
+qiryat anavim
+qiryat arba
+qiryat atta
+qiryat bialik
+qiryat eqron
+qiryat gat
+qiryat mal'akhi
+qiryat motzkin
+qiryat netafim
+qiryat ono
+qiryat shelomo
+qiryat shemona
+qiryat tiv'on
+qiryat yam
+qiryat ye'arim
+qiryat ye'arim(insti
+qomemiyyut
+qoranit
+qudeirat as sani
+qudeirat as-sani
+ra'anana
+rahat
+ram on
+ram-on
+ramat dawid
+ramat gan
+ramat hakovesh
+ramat hasharon
+ramat hashofet
+ramat magshimim
+ramat rahel
+ramat razi'el
+ramat yishay
+ramat yohanan
+ramat zevi
+rame
+ramla
+ramot
+ramot hashavim
+ramot me'ir
+ramot menashe
+ramot naftali
+rannen
+raqefet
+ras al ein
+ras al-ein
+ras ali
+ravid
+re'im
+regavim
+regba
+rehan
+rehelim
+rehov
+rehovot
+reihaniyye
+reine
+rekhasim
+reshafim
+retamim
+revadim
+revava
+revivim
+rewaha
+rewaya
+rimmonim
+rinnatya
+rishon leziyyon
+rishpon
+ro'i
+rosh haayin
+rosh pinna
+rosh zurim
+rotem
+ruah midbar
+ruhama
+rumat heib
+rummane
+sa nur
+sa'ad
+sa'ar
+sa'wa
+sa-nur
+sahlav
+sajur
+sakhnin
+sal'it
+sallama
+samar
+sandala
+sappir
+sarid
+sasa
+savyon
+sawa'id (humayra)
+sawa'id (kamane)
+sayyid
+sede avraham
+sede boqer
+sede dawid
+sede eli'ezer
+sede eliyyahu
+sede hemed
+sede ilan
+sede moshe
+sede nahum
+sede nehemya
+sede nizzan
+sede terumot
+sede uzziyyahu
+sede warburg
+sede ya'aqov
+sede yizhaq
+sede yo'av
+sede zevi
+sederot
+sedot mikha
+sedot yam
+segev shalom
+segev-shalom
+segula
+senir
+sha'ab
+sha'al
+sha'alvim
+sha'ar efrayim
+sha'ar haamaqim
+sha'ar hagolan
+sha'ar menashe
+sha'ar shomron
+shadmot devora
+shadmot mehola
+shafir
+shahar
+shaharit
+shaharut
+shalva bamidbar
+shalwa
+shamerat
+shamir
+shani
+shaqed
+sharona
+sharsheret
+shave darom
+shave shomeron
+shave ziyyon
+she'ar yashuv
+shedema
+shefar'am
+shefayim
+shefer
+sheikh dannun
+shekhanya
+shelomi
+sheluhot
+sheqef
+shetula
+shetulim
+shezaf
+shezor
+shibbolim
+shibli
+shilat
+shilo
+shim'a
+shimshit
+shira
+shizzafon
+shlomit
+sho'eva
+shoham
+shomera
+shomeriyya
+shoqeda
+shorashim
+shoresh
+shoshannat haamaqim
+shoshannat haamaqim(
+shoval
+shuva
+shvut rahel
+sitriyya
+sufa
+sulam
+suseya
+ta'oz
+tal el
+tal menashe
+tal shahar
+tal-el
+talme bilu
+talme el'azar
+talme eliyyahu
+talme yafe
+talme yehi'el
+talme yosef
+talmon
+tamra
+tamra (yizre'el)
+tarabin as sani
+tarabin as-sani
+tarum
+tayibe
+tayibe(baemeq)
+te'ashur
+tefahot
+tel adashim
+tel aviv - yafo
+tel aviv yafo
+tel mond
+tel qazir
+tel sheva
+tel te'omim
+tel tsiyon
+tel yizhaq
+tel yosef
+telalim
+telamim
+telem
+tene
+tenuvot
+teqoa
+tequma
+tiberias
+tidhar
+tifrah
+timmorim
+timrat
+tirat karmel
+tirat yehuda
+tirat zevi
+tire
+tirosh
+tmara
+tomer
+tuba zangariyye
+tuba-zangariyye
+tur'an
+tushiyya
+tuval
+udim
+umm al fahm
+umm al qutuf
+umm al-fahm
+umm al-qutuf
+umm batin
+uqbi (banu uqba)
+urim
+usha
+uza
+uzeir
+wardon
+wered yeriho
+ya'ad
+ya'ara
+ya'el
+yad binyamin
+yad hanna
+yad hashemona
+yad mordekhay
+yad natan
+yad rambam
+yafi
+yafit
+yagel
+yagur
+yahel
+yakhini
+yanuh jat
+yanuh-jat
+yanuv
+yaqir
+yaqum
+yardena
+yarhiv
+yarqona
+yas'ur
+yashresh
+yated
+yavne
+yavne'el
+yaziz
+ye'af
+yedida
+yedidya
+yehi'am
+yehud monoson
+yehud-monoson
+yeroham
+yesha
+yesodot
+yesud hama'ala
+yevul
+yif'at
+yiftah
+yinnon
+yir'on
+yirka
+yish'i
+yitav
+yizhar
+yizre'el
+yodefat
+yonadav
+yonatan
+yoqne'am illit
+yoqne'am(moshava)
+yoshivya
+yotvata
+yuval
+yuvalim
+zabarga
+zafririm
+zafriyya
+zanoah
+zarzir
+zavdi'el
+ze'elim
+zefat
+zekharya
+zelafon
+zemer
+zerahya
+zeru'a
+zerufa
+zetan
+zikhron ya'aqov
+zimrat
+zippori
+ziqim
+ziv'on
+zofar
+zofit
+zofiyya
+zohar
+zor'a
+zova
+zufin
+zur hadassa
+zur moshe
+zur natan
+zur yizhaq
+zuri'el
+zurit
+zviyya
