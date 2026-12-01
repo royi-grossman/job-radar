@@ -76,3 +76,20 @@ def test_iter_keys_skips_temporary_files(tmp_path: Path) -> None:
     (tmp_path / (key + ".tmp")).write_bytes(b"partial")
     assert list(store.iter_keys("greenhouse", date(2026, 12, 1), date(2026, 12, 1))) == [key]
 
+
+def test_purge_before_does_not_follow_symlinks(tmp_path: Path) -> None:
+    base = tmp_path / "store"
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "x.json.gz").write_bytes(b"outside")
+    source_dir = base / "raw" / "greenhouse"
+    source_dir.mkdir(parents=True)
+    try:
+        (source_dir / "2026-10-01").symlink_to(outside, target_is_directory=True)
+        real = source_dir / "2026-10-02"
+        real.mkdir()
+        (real / "link.json.gz").symlink_to(outside / "x.json.gz")
+    except OSError:
+        pytest.skip("symlinks are not available here")
+    assert LocalRawStore(base).purge_before(date(2026, 12, 1)) == 0
+    assert (outside / "x.json.gz").read_bytes() == b"outside"
