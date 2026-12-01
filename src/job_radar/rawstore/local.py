@@ -16,6 +16,8 @@ from job_radar.rawstore.base import (
     make_key,
 )
 
+SUFFIX = ".json.gz"  # a finished object; temporary files end in .tmp
+
 log = logging.getLogger(__name__)
 
 
@@ -57,7 +59,9 @@ class LocalRawStore:
             prefix = day_prefix(source_key, day)
             folder = self._base / prefix
             if folder.is_dir():
-                yield from (f"{prefix}{name}" for name in sorted(os.listdir(folder)))
+                yield from (
+                    f"{prefix}{name}" for name in sorted(os.listdir(folder)) if name.endswith(SUFFIX)
+                )
 
     def purge_before(self, day: date) -> int:
         """Delete the day folders older than ``day``; return how many files were removed.

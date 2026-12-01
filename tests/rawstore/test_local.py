@@ -68,3 +68,11 @@ def test_a_symlink_pointing_outside_is_refused(tmp_path: Path) -> None:
         pytest.skip("symlinks are not available here")
     with pytest.raises(ValueError, match="outside"):
         LocalRawStore(base).get("raw/greenhouse/2026-12-01/x.json.gz")
+
+
+def test_iter_keys_skips_temporary_files(tmp_path: Path) -> None:
+    store = LocalRawStore(tmp_path)
+    key = _put(store, "greenhouse", "a", date(2026, 12, 1))
+    (tmp_path / (key + ".tmp")).write_bytes(b"partial")
+    assert list(store.iter_keys("greenhouse", date(2026, 12, 1), date(2026, 12, 1))) == [key]
+
