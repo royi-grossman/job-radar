@@ -1,8 +1,12 @@
+import re
+from enum import StrEnum
+
 import pytest
 from alembic.util.exc import CommandError
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
+from job_radar.db.models import Ats, BoardStatus, BoardTier, RunStatus
 from tests.conftest import MigratedDb, run_alembic
 
 pytestmark = pytest.mark.integration
@@ -150,3 +154,27 @@ def test_source_run_check_constraint_rejects_unknown_status(migrated_db: Migrate
         conn.execute(
             text("INSERT INTO ops.source_run (source_key, status) VALUES ('greenhouse', 'weird')")
         )
+
+
+@pytest.mark.parametrize(
+    ("table", "constraint", "enum"),
+    [
+        ("core.ats_board", "ck_ats_board_ats", Ats),
+        ("core.ats_board", "ck_ats_board_tier", BoardTier),
+        ("core.ats_board", "ck_ats_board_status", BoardStatus),
+        ("ops.source_run", "ck_source_run_status", RunStatus),
+    ],
+)
+def test_check_constraint_values_match_the_enum(
+    migrated_db: MigratedDb, table: str, constraint: str, enum: type[StrEnum]
+) -> None:
+    with migrated_db.owner.connect() as conn:
+        definition = conn.execute(
+            text(
+                "SELECT pg_get_constraintdef(oid) FROM pg_constraint "
+                "WHERE conrelid = CAST(:table AS regclass) AND conname = :name"
+            ),
+            {"table": table, "name": constraint},
+        ).scalar_one()
+    allowed = set(re.findall(r"'([^']*)'", definition))
+    assert allowed == {member.value for member in enum}

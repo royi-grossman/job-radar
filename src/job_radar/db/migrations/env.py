@@ -37,6 +37,7 @@ def run_migrations_offline() -> None:
         literal_binds=True,
         include_schemas=True,
         include_name=include_name,
+        compare_server_default=True,
     )
     with context.begin_transaction():
         context.run_migrations()
@@ -51,6 +52,7 @@ def run_migrations_online() -> None:
                 target_metadata=metadata,
                 include_schemas=True,
                 include_name=include_name,
+                compare_server_default=True,
             )
             with context.begin_transaction():
                 context.run_migrations()
