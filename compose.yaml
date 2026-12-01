@@ -1,0 +1,82 @@
+# Local development stack. Every port binds to 127.0.0.1 only.
+# Secrets come from .env (copy .env.example and change the passwords).
+#
+# Scale note: in production the same SeaweedFS parts run as separate services
+# (several volume servers, filers and S3 gateways), or RADAR_S3_ENDPOINT points
+# at AWS S3. The application code only uses the S3 API and does not change.
+
+services:
+  db:
+    image: pgvector/pgvector:0.8.7-pg18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env}
+      APP_CORE_PASSWORD: ${APP_CORE_PASSWORD:?set APP_CORE_PASSWORD in .env}
+      APP_API_PASSWORD: ${APP_API_PASSWORD:?set APP_API_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+      # Runs only on a fresh volume.
+      - ./deploy/postgres/init:/docker-entrypoint-initdb.d:ro
+      - ./deploy/postgres/roles.sql:/etc/radar/roles.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # SeaweedFS in single-machine mode: master, volume server, filer and S3
+  # gateway in one process. Credentials come from the two variables below.
+  s3:
+    image: chrislusf/seaweedfs:4.56
+    restart: unless-stopped
+    command:
+      - server
+      - -dir=/data
+      - -ip=s3
+      - -s3
+      - -master.volumeSizeLimitMB=1024
+      - -volume.max=20
+    environment:
+      AWS_ACCESS_KEY_ID: ${RADAR_S3_ACCESS_KEY:?set RADAR_S3_ACCESS_KEY in .env}
+      AWS_SECRET_ACCESS_KEY: ${RADAR_S3_SECRET_KEY:?set RADAR_S3_SECRET_KEY in .env}
+    ports:
+      - "127.0.0.1:8333:8333"
+    volumes:
+      - s3data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8333/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Enforces the bucket lifecycle rules (30-day expiry of raw/). SeaweedFS runs
+  # lifecycle as a scheduled job (once a day by default): the admin server
+  # schedules it and a worker of type s3_lifecycle executes it.
+  s3-admin:
+    image: chrislusf/seaweedfs:4.56
+    restart: unless-stopped
+    command: [admin, -master=s3:9333, -dataDir=/data]
+    depends_on:
+      s3:
+        condition: service_healthy
+    volumes:
+      - s3admin:/data
+
+  s3-lifecycle:
+    image: chrislusf/seaweedfs:4.56
+    restart: unless-stopped
+    # Shares the admin's network namespace: the worker control port is only
+    # open to local clients, so it is never exposed.
+    network_mode: "service:s3-admin"
+    command: [worker, -admin=127.0.0.1:12535, -jobType=s3_lifecycle]
+    depends_on:
+      - s3-admin
+
+volumes:
+  pgdata:
+  s3data:
+  s3admin:
