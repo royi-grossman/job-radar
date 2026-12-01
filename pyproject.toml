@@ -43,3 +43,6 @@ files = ["src", "tests"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = [
+    "integration: needs Docker (Postgres and SeaweedFS containers); skipped when Docker is not reachable",
+]
