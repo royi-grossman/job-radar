@@ -6,7 +6,8 @@ from alembic.util.exc import CommandError
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
-from job_radar.db.models import Ats, BoardStatus, BoardTier, RunStatus
+from job_radar.db.models import BoardStatus, BoardTier, RunStatus
+from job_radar.feeds.api import Ats
 from tests.conftest import MigratedDb, run_alembic
 
 pytestmark = pytest.mark.integration
