@@ -50,7 +50,12 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from sqlalchemy import text
+from sqlalchemy.engine import Engine, make_url
+from sqlalchemy.exc import DBAPIError, IntegrityError
+
 from job_radar.db.api import make_engine
+from job_radar.feeds.api import Ats
 from job_radar.rawstore.api import (
     LocalRawStore,
     RawStore,
@@ -59,11 +64,6 @@ from job_radar.rawstore.api import (
     make_s3_client,
 )
 from job_radar.settings import DbSettings, RawStoreSettings
-from sqlalchemy import text
-from sqlalchemy.engine import Engine, make_url
-from sqlalchemy.exc import DBAPIError, IntegrityError
-
-from job_radar.feeds.api import Ats
 
 ROOT = Path(__file__).resolve().parents[1]
 PG_IMAGE = os.environ.get("RADAR_TEST_PG_IMAGE", "pgvector/pgvector:pg18")
