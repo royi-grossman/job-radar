@@ -14,11 +14,11 @@ These tests exercise the Kafka consumer-group offset reset (the replay
 trigger) against a real broker, plus the spec-declared Postgres behaviour
 where the implementation exists.
 
-Assumptions (spec is silent):
-* Replay clears or bypasses ops.processed_event for the replaying consumer,
-  otherwise idempotency marks would block re-classification — see the open
-  question in the issues list. This file marks that interaction as an open
-  spec question rather than asserting an un-specified behaviour.
+Decided behaviour (§3.11 5b, ADR 0003):
+* During replay the idempotency check is bypassed for the replaying consumer
+  group only. Old verdicts remain as history; other groups still skip
+  already-processed ids. The bypass is decided; this test asserts the
+  re-classification behaviour declared in §5.7.
 """
 
 from __future__ import annotations
@@ -82,14 +82,11 @@ def test_replay_re_classifies_every_posting(migrated_db, kafka_bootstrap, kafka_
     and write fresh classification rows (one row per stage that ran).
     """
     pytest.skip(
-        "Open spec question: replay resets the Kafka offset, but "
-        "ops.processed_event already contains the event ids under §3.11 5b's "
-        "plain idempotency rule ('if the event id is already present, the "
-        "consumer skips the work'), so replay would do nothing — "
-        "contradicting §5.7 ('Every posting is classified again'). The "
-        "replay × processed_event interaction must be decided before this "
-        "test can assert behaviour; see "
-        "test_replay_must_deal_with_processed_event_marks."
+        "Decided (§3.11 5b, ADR 0003): replay bypasses ops.processed_event "
+        "for the replaying consumer group only, so every re-delivered posting "
+        "is re-classified. Implementation still not landed, so this test "
+        "remains skipped; once implemented it asserts that each posting gets "
+        "a fresh classification row."
     )
 
 
@@ -101,14 +98,12 @@ def test_replay_keeps_old_verdicts_as_history(migrated_db) -> None:
     earlier ones.
     """
     pytest.skip(
-        "Open spec question: replay resets the Kafka offset, but "
-        "ops.processed_event already contains the event ids under §3.11 5b's "
-        "plain idempotency rule ('if the event id is already present, the "
-        "consumer skips the work'), so replay would do nothing — "
-        "contradicting §5.7 ('Every posting is classified again'). The "
-        "replay × processed_event interaction must be decided before this "
-        "test can assert behaviour; see "
-        "test_replay_must_deal_with_processed_event_marks."
+        "Decided (§3.11 5b, ADR 0003): replay bypasses ops.processed_event "
+        "for the replaying consumer group only; old verdicts remain as "
+        "history while fresh classification rows are inserted beside them. "
+        "Implementation still not landed, so this test remains skipped; once "
+        "implemented it asserts replay never deletes or overwrites earlier "
+        "verdicts."
     )
 
 
@@ -126,11 +121,9 @@ def test_replay_must_deal_with_processed_event_marks(migrated_db) -> None:
     list.
     """
     pytest.skip(
-        "Open spec question: replay resets the Kafka offset to re-deliver "
-        "events, but ops.processed_event already contains those event ids "
-        "under §3.11 5b's plain idempotency rule ('if the event id is "
-        "already present, the consumer skips the work'), so replay would do "
-        "nothing — contradicting §5.7 ('Every posting is classified again'). "
-        "The replay × processed_event interaction is undecided; see the "
-        "issues list."
+        "Decided (§3.11 5b, ADR 0003): during replay the idempotency check "
+        "is bypassed for the replaying consumer group only — the processed_event "
+        "mark is cleared or ignored for that group — so every posting is "
+        "re-classified. Other groups still skip already-processed ids, and old "
+        "verdicts remain as history. Implementation still not landed."
     )
