@@ -109,16 +109,16 @@ def test_replay_keeps_old_verdicts_as_history(migrated_db) -> None:
 
 @requires_consumer
 def test_replay_must_deal_with_processed_event_marks(migrated_db) -> None:
-    """OPEN SPEC QUESTION (not asserted).
+    """Decided behaviour (§3.11 5b, ADR 0003).
 
-    Replay resets the Kafka offset, but ops.processed_event still contains the
-    event ids of the original run. Under the plain idempotency rule
-    ("if the event id is already present, the consumer skips the work"),
-    replay would do nothing. The spec says "Every posting is classified
-    again" (§5.7), so either replay clears processed_event for the replaying
-    consumer, or consumers re-process regardless of the mark during replay.
-    This must be decided before the consumer is implemented; see the issues
-    list.
+    During replay the idempotency check is bypassed for the replaying consumer
+    group only, so re-delivered events are processed again even though their
+    ids are already in ops.processed_event. Old verdicts remain as history;
+    fresh verdicts are added beside them. Other consumer groups still skip
+    already-processed ids.
+
+    NOTE (pytest.skip): the job_radar.events implementation does not exist
+    yet, so this test cannot run until part 5 lands.
     """
     pytest.skip(
         "Decided (§3.11 5b, ADR 0003): during replay the idempotency check "
