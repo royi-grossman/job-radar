@@ -19,11 +19,20 @@ from collections import defaultdict
 
 import pytest
 
-from confluent_kafka import NewTopic
+try:
+    from confluent_kafka import NewTopic
+except ImportError:  # confluent-kafka not installed
+    NewTopic = None
+
+requires_kafka = pytest.mark.skipif(
+    NewTopic is None,
+    reason="confluent-kafka not installed",
+)
 
 from .conftest import consume_records, produce_records  # noqa: PLC0415
 
 
+@requires_kafka
 def test_same_key_always_lands_on_the_same_partition(
     kafka_bootstrap, kafka_admin
 ) -> None:
@@ -50,6 +59,7 @@ def test_same_key_always_lands_on_the_same_partition(
     assert seqs == list(range(20))
 
 
+@requires_kafka
 def test_different_keys_can_use_different_partitions(kafka_bootstrap, kafka_admin) -> None:
     """Keys are the partitioning unit; different keys may go to different partitions."""
     topic = "test-order-spread"
@@ -72,6 +82,7 @@ def test_different_keys_can_use_different_partitions(kafka_bootstrap, kafka_admi
     assert all(len(partitions) == 1 for partitions in per_key.values())
 
 
+@requires_kafka
 def test_events_for_one_entity_stay_in_order_across_stages(
     kafka_bootstrap, kafka_admin
 ) -> None:

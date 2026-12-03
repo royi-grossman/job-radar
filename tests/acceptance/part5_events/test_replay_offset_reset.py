@@ -81,7 +81,16 @@ def test_replay_re_classifies_every_posting(migrated_db, kafka_bootstrap, kafka_
     The implementation must process the re-delivered posting.discovered events
     and write fresh classification rows (one row per stage that ran).
     """
-    pass  # implemented when job_radar.events.consumer exists
+    pytest.skip(
+        "Open spec question: replay resets the Kafka offset, but "
+        "ops.processed_event already contains the event ids under §3.11 5b's "
+        "plain idempotency rule ('if the event id is already present, the "
+        "consumer skips the work'), so replay would do nothing — "
+        "contradicting §5.7 ('Every posting is classified again'). The "
+        "replay × processed_event interaction must be decided before this "
+        "test can assert behaviour; see "
+        "test_replay_must_deal_with_processed_event_marks."
+    )
 
 
 @requires_consumer
@@ -91,7 +100,16 @@ def test_replay_keeps_old_verdicts_as_history(migrated_db) -> None:
     Replay inserts new classification rows; it never deletes or overwrites
     earlier ones.
     """
-    pass  # implemented when job_radar.events.consumer exists
+    pytest.skip(
+        "Open spec question: replay resets the Kafka offset, but "
+        "ops.processed_event already contains the event ids under §3.11 5b's "
+        "plain idempotency rule ('if the event id is already present, the "
+        "consumer skips the work'), so replay would do nothing — "
+        "contradicting §5.7 ('Every posting is classified again'). The "
+        "replay × processed_event interaction must be decided before this "
+        "test can assert behaviour; see "
+        "test_replay_must_deal_with_processed_event_marks."
+    )
 
 
 @requires_consumer
@@ -107,4 +125,12 @@ def test_replay_must_deal_with_processed_event_marks(migrated_db) -> None:
     This must be decided before the consumer is implemented; see the issues
     list.
     """
-    pass
+    pytest.skip(
+        "Open spec question: replay resets the Kafka offset to re-deliver "
+        "events, but ops.processed_event already contains those event ids "
+        "under §3.11 5b's plain idempotency rule ('if the event id is "
+        "already present, the consumer skips the work'), so replay would do "
+        "nothing — contradicting §5.7 ('Every posting is classified again'). "
+        "The replay × processed_event interaction is undecided; see the "
+        "issues list."
+    )

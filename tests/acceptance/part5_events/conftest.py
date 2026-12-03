@@ -20,8 +20,20 @@ from collections.abc import Iterator, Mapping
 from typing import Any
 
 import pytest
-from confluent_kafka import AdminClient, Consumer, NewTopic, Producer, TopicPartition
-from testcontainers.core.container import DockerContainer
+
+try:
+    from confluent_kafka import AdminClient, Consumer, NewTopic, Producer, TopicPartition
+except ImportError:  # confluent-kafka not installed
+    AdminClient = None
+    Consumer = None
+    NewTopic = None
+    Producer = None
+    TopicPartition = None
+
+try:
+    from testcontainers.core.container import DockerContainer
+except ImportError:  # testcontainers not installed
+    DockerContainer = None
 
 KAFKA_IMAGE = "apache/kafka:4.0.0"
 KAFKA_PORT = 9092
@@ -36,6 +48,15 @@ _KAFKA_ENV: Mapping[str, str] = {
     "KAFKA_CFG_INTER_BROKER_LISTENER_NAME": "PLAINTEXT",
     "KAFKA_CFG_CONTROLLER_LISTENER_NAMES": "CONTROLLER",
 }
+
+requires_kafka = pytest.mark.skipif(
+    DockerContainer is None
+    or AdminClient is None
+    or Consumer is None
+    or Producer is None
+    or NewTopic is None,
+    reason="confluent-kafka or testcontainers not installed",
+)
 
 
 def _wait_for_kafka(bootstrap: str, timeout: float = 90.0) -> None:
@@ -52,6 +73,7 @@ def _wait_for_kafka(bootstrap: str, timeout: float = 90.0) -> None:
     raise TimeoutError(f"Kafka at {bootstrap} did not become ready: {last_error}")
 
 
+@requires_kafka
 @pytest.fixture(scope="session")
 def kafka_bootstrap(docker_ready: None) -> Iterator[str]:
     """A single-node Kafka KRaft broker in a throwaway container.
@@ -72,11 +94,13 @@ def kafka_bootstrap(docker_ready: None) -> Iterator[str]:
         yield bootstrap
 
 
+@requires_kafka
 @pytest.fixture
 def kafka_admin(kafka_bootstrap: str) -> AdminClient:
     return AdminClient({"bootstrap.servers": kafka_bootstrap})
 
 
+@requires_kafka
 @pytest.fixture
 def kafka_topic(kafka_admin: AdminClient) -> str:
     """Create a one-partition dev topic and return its name."""
