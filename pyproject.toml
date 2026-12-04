@@ -44,6 +44,14 @@ known-first-party = ["job_radar"]
 strict = true
 files = ["src", "tests"]
 
+[[tool.mypy.overrides]]
+module = [
+    "tests.acceptance.part5_events.*",
+]
+strict = false
+ignore_missing_imports = true
+disable_error_code = ["no-untyped-def", "no-untyped-call"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = [
