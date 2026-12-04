@@ -97,6 +97,7 @@ def test_sse_fan_out_has_no_group_and_reads_latest_only() -> None:
 
 # ---------------------------------------------------------------- keys
 
+
 @requires_topics
 def test_event_keys_are_entity_ids(kafka_bootstrap, kafka_topic) -> None:
     """§3.11 5b: an event's key is the company id or posting id — a real
@@ -104,10 +105,8 @@ def test_event_keys_are_entity_ids(kafka_bootstrap, kafka_topic) -> None:
     events ordered (Q9)."""
     from .conftest import consume_records, produce_records
 
-    produce_records(kafka_bootstrap, kafka_topic, [("posting-key-1", '{}')])
-    messages = consume_records(
-        kafka_bootstrap, kafka_topic, "test-key-check", expected=1
-    )
+    produce_records(kafka_bootstrap, kafka_topic, [("posting-key-1", "{}")])
+    messages = consume_records(kafka_bootstrap, kafka_topic, "test-key-check", expected=1)
     assert messages[0].key() is not None
     assert messages[0].key().decode() == "posting-key-1"
 

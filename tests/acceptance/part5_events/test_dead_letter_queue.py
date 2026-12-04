@@ -90,9 +90,7 @@ def test_event_failing_three_times_goes_to_dlq(
     producer.flush(timeout=30)
 
     # The dead-lettered message is on the dlq topic with the original payload.
-    messages = consume_records(
-        kafka_bootstrap, dlq_topic, "test-dlq-1", expected=1, timeout=30.0
-    )
+    messages = consume_records(kafka_bootstrap, dlq_topic, "test-dlq-1", expected=1, timeout=30.0)
     import json
 
     envelope = json.loads(messages[0].value().decode())
@@ -128,7 +126,7 @@ def test_dead_lettered_event_is_not_retried_automatically(
             event_id=event_id,
             topic=topic,
             key="p-2002",
-            payload='{}',
+            payload="{}",
             work=always_failing,
         )
     # A second delivery of the same event id (replay or restart): no work at
@@ -140,7 +138,7 @@ def test_dead_lettered_event_is_not_retried_automatically(
             event_id=event_id,
             topic=topic,
             key="p-2002",
-            payload='{}',
+            payload="{}",
             work=always_failing,
         )
     producer.flush(timeout=30)

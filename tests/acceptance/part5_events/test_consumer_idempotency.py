@@ -72,8 +72,7 @@ def test_processed_event_is_written_in_same_transaction_as_consumer_work(
     def work(conn):
         conn.execute(
             text(
-                "INSERT INTO test_consumer_work (event_id, consumer) "
-                "VALUES (:event_id, :consumer)"
+                "INSERT INTO test_consumer_work (event_id, consumer) VALUES (:event_id, :consumer)"
             ),
             {"event_id": event_id, "consumer": consumer},
         )
@@ -114,8 +113,7 @@ def test_consumer_work_rolls_back_without_processed_event_mark(migrated_db, ops_
     def failing_work(conn):
         conn.execute(
             text(
-                "INSERT INTO test_consumer_work (event_id, consumer) "
-                "VALUES (:event_id, :consumer)"
+                "INSERT INTO test_consumer_work (event_id, consumer) VALUES (:event_id, :consumer)"
             ),
             {"event_id": event_id, "consumer": consumer},
         )
@@ -157,8 +155,7 @@ def test_duplicate_event_is_skipped(migrated_db, ops_schema) -> None:
     def work(conn):
         conn.execute(
             text(
-                "INSERT INTO test_consumer_work (event_id, consumer) "
-                "VALUES (:event_id, :consumer)"
+                "INSERT INTO test_consumer_work (event_id, consumer) VALUES (:event_id, :consumer)"
             ),
             {"event_id": event_id, "consumer": consumer},
         )
@@ -180,9 +177,7 @@ def test_duplicate_event_is_skipped(migrated_db, ops_schema) -> None:
 
 
 @requires_consumer
-def test_different_consumers_each_process_the_same_event_id(
-    migrated_db, ops_schema
-) -> None:
+def test_different_consumers_each_process_the_same_event_id(migrated_db, ops_schema) -> None:
     """§3.11 5b: classifier and embedder are independent — both may process
     posting.discovered event 1003, each recording its own mark."""
     engine = migrated_db.core
@@ -222,10 +217,7 @@ def test_different_consumers_each_process_the_same_event_id(
         marks = {
             row[0]
             for row in conn.execute(
-                text(
-                    "SELECT DISTINCT consumer FROM ops.processed_event "
-                    "WHERE event_id = :eid"
-                ),
+                text("SELECT DISTINCT consumer FROM ops.processed_event WHERE event_id = :eid"),
                 {"eid": event_id},
             )
         }

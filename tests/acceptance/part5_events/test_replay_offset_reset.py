@@ -42,9 +42,7 @@ requires_consumer = pytest.mark.skipif(
 )
 
 
-def test_reset_group_offset_to_start_redelivers_history(
-    kafka_bootstrap, kafka_topic
-) -> None:
+def test_reset_group_offset_to_start_redelivers_history(kafka_bootstrap, kafka_topic) -> None:
     """Q3/Q8: moving a group's offset back to the start re-delivers past events.
 
     This is what makes replay possible without a one-off script: the broker
@@ -57,18 +55,14 @@ def test_reset_group_offset_to_start_redelivers_history(
     produce_records(kafka_bootstrap, kafka_topic, events)
 
     # Consume once to the end and commit.
-    first = consume_records(
-        kafka_bootstrap, kafka_topic, group, expected=5, from_beginning=True
-    )
+    first = consume_records(kafka_bootstrap, kafka_topic, group, expected=5, from_beginning=True)
     assert [m.key().decode() for m in first] == [f"posting-{i}" for i in range(5)]
 
     # Replay: reset the group to the start of the topic.
     reset_group_to_beginning(kafka_bootstrap, kafka_topic, group)
 
     # The same events are delivered again, in order.
-    second = consume_records(
-        kafka_bootstrap, kafka_topic, group, expected=5, from_beginning=False
-    )
+    second = consume_records(kafka_bootstrap, kafka_topic, group, expected=5, from_beginning=False)
     assert [m.key().decode() for m in second] == [f"posting-{i}" for i in range(5)]
 
 

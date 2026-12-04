@@ -55,9 +55,7 @@ def ops_schema(migrated_db) -> None:
 
 
 @requires_outbox
-def test_outbox_row_is_committed_together_with_business_data(
-    migrated_db, ops_schema
-) -> None:
+def test_outbox_row_is_committed_together_with_business_data(migrated_db, ops_schema) -> None:
     """Q5: "posting saved" and "event sent" happen in one Postgres transaction.
 
     The caller opens one transaction, writes business data, enqueues the
@@ -66,10 +64,7 @@ def test_outbox_row_is_committed_together_with_business_data(
     engine = migrated_db.core
     with engine.begin() as conn:  # one transaction: business data + outbox
         conn.execute(
-            text(
-                "INSERT INTO ops.outbox (topic, key, payload) "
-                "VALUES (:topic, :key, :payload)"
-            ),
+            text("INSERT INTO ops.outbox (topic, key, payload) VALUES (:topic, :key, :payload)"),
             {
                 "topic": "posting.discovered",
                 "key": "posting-42",
@@ -79,10 +74,7 @@ def test_outbox_row_is_committed_together_with_business_data(
     # After commit: row is visible and not yet published.
     with engine.connect() as conn:
         row = conn.execute(
-            text(
-                "SELECT topic, key, payload, published_at "
-                "FROM ops.outbox WHERE key = :key"
-            ),
+            text("SELECT topic, key, payload, published_at FROM ops.outbox WHERE key = :key"),
             {"key": "posting-42"},
         ).one()
         assert row.topic == "posting.discovered"
@@ -103,8 +95,7 @@ def test_rollback_removes_business_data_and_outbox_row(migrated_db, ops_schema) 
         with engine.begin() as conn:
             conn.execute(
                 text(
-                    "INSERT INTO ops.outbox (topic, key, payload) "
-                    "VALUES (:topic, :key, :payload)"
+                    "INSERT INTO ops.outbox (topic, key, payload) VALUES (:topic, :key, :payload)"
                 ),
                 {
                     "topic": "posting.discovered",
@@ -129,10 +120,7 @@ def test_outbox_key_and_payload_match_spec(migrated_db, ops_schema) -> None:
     engine = migrated_db.core
     with engine.begin() as conn:
         conn.execute(
-            text(
-                "INSERT INTO ops.outbox (topic, key, payload) "
-                "VALUES (:topic, :key, :payload)"
-            ),
+            text("INSERT INTO ops.outbox (topic, key, payload) VALUES (:topic, :key, :payload)"),
             {
                 "topic": "company.changed",
                 "key": "company-9",
@@ -146,4 +134,3 @@ def test_outbox_key_and_payload_match_spec(migrated_db, ops_schema) -> None:
         ).one()
         assert row.key == "company-9"
         assert row.payload["company_id"] == "company-9"
-

@@ -75,8 +75,7 @@ def test_relay_publishes_pending_rows_in_insertion_order(
         for position, key in enumerate(keys, start=1):
             conn.execute(
                 text(
-                    "INSERT INTO ops.outbox (topic, key, payload) "
-                    "VALUES (:topic, :key, :payload)"
+                    "INSERT INTO ops.outbox (topic, key, payload) VALUES (:topic, :key, :payload)"
                 ),
                 {
                     "topic": kafka_topic,
@@ -92,19 +91,14 @@ def test_relay_publishes_pending_rows_in_insertion_order(
     # All rows are now marked published.
     with migrated_db.owner.connect() as conn:
         rows = conn.execute(
-            text(
-                "SELECT key, published_at FROM ops.outbox "
-                "WHERE topic = :topic ORDER BY id"
-            ),
+            text("SELECT key, published_at FROM ops.outbox WHERE topic = :topic ORDER BY id"),
             {"topic": kafka_topic},
         ).all()
     assert [row[0] for row in rows] == keys
     assert all(row[1] is not None for row in rows)
 
     # The messages arrived on the topic, in insertion order, with the same keys.
-    messages = consume_records(
-        kafka_bootstrap, kafka_topic, "test-relay-order", expected=3
-    )
+    messages = consume_records(kafka_bootstrap, kafka_topic, "test-relay-order", expected=3)
     assert [m.key().decode() for m in messages] == keys
 
 
@@ -114,14 +108,11 @@ def test_broker_down_leaves_rows_unpublished(migrated_db, ops_schema) -> None:
     engine = migrated_db.core
     with engine.begin() as conn:
         conn.execute(
-            text(
-                "INSERT INTO ops.outbox (topic, key, payload) "
-                "VALUES (:topic, :key, :payload)"
-            ),
+            text("INSERT INTO ops.outbox (topic, key, payload) VALUES (:topic, :key, :payload)"),
             {
                 "topic": "posting.discovered",
                 "key": "p-while-down",
-                "payload": '{}',
+                "payload": "{}",
             },
         )
 
@@ -137,9 +128,7 @@ def test_broker_down_leaves_rows_unpublished(migrated_db, ops_schema) -> None:
 
     with migrated_db.owner.connect() as conn:
         pending = conn.execute(
-            text(
-                "SELECT count(*) FROM ops.outbox WHERE published_at IS NULL"
-            )
+            text("SELECT count(*) FROM ops.outbox WHERE published_at IS NULL")
         ).scalar()
     assert pending == 1
 
@@ -158,10 +147,7 @@ def test_unmarked_row_is_republished_after_restart(
     engine = migrated_db.core
     with engine.begin() as conn:
         conn.execute(
-            text(
-                "INSERT INTO ops.outbox (topic, key, payload) "
-                "VALUES (:topic, :key, :payload)"
-            ),
+            text("INSERT INTO ops.outbox (topic, key, payload) VALUES (:topic, :key, :payload)"),
             {
                 "topic": kafka_topic,
                 "key": "p-dup",
@@ -180,15 +166,10 @@ def test_unmarked_row_is_republished_after_restart(
 
     with migrated_db.owner.connect() as conn:
         marked = conn.execute(
-            text(
-                "SELECT count(*) FROM ops.outbox "
-                "WHERE key = :key AND published_at IS NOT NULL"
-            ),
+            text("SELECT count(*) FROM ops.outbox WHERE key = :key AND published_at IS NOT NULL"),
             {"key": "p-dup"},
         ).scalar()
     assert marked == 1
 
-    messages = consume_records(
-        kafka_bootstrap, kafka_topic, "test-relay-dup", expected=2
-    )
+    messages = consume_records(kafka_bootstrap, kafka_topic, "test-relay-dup", expected=2)
     assert len(messages) == 2  # same event delivered twice (at-least-once)

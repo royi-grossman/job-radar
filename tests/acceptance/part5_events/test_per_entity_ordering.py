@@ -33,14 +33,10 @@ requires_kafka = pytest.mark.skipif(
 
 
 @requires_kafka
-def test_same_key_always_lands_on_the_same_partition(
-    kafka_bootstrap, kafka_admin
-) -> None:
+def test_same_key_always_lands_on_the_same_partition(kafka_bootstrap, kafka_admin) -> None:
     """Q9: key-based partitioning keeps one entity's events in order."""
     topic = "test-order-multi-partition"
-    futures = kafka_admin.create_topics(
-        [NewTopic(topic, num_partitions=3, replication_factor=1)]
-    )
+    futures = kafka_admin.create_topics([NewTopic(topic, num_partitions=3, replication_factor=1)])
     for future in futures.values():
         future.result()
 
@@ -48,9 +44,7 @@ def test_same_key_always_lands_on_the_same_partition(
     records = [(key, f'{{"seq": {i}}}') for i in range(20)]
     produce_records(kafka_bootstrap, topic, records)
 
-    messages = consume_records(
-        kafka_bootstrap, topic, "test-order-group", expected=20
-    )
+    messages = consume_records(kafka_bootstrap, topic, "test-order-group", expected=20)
     partitions = {m.partition() for m in messages}
     assert len(partitions) == 1, f"same key landed on {partitions}"
 
@@ -63,18 +57,14 @@ def test_same_key_always_lands_on_the_same_partition(
 def test_different_keys_can_use_different_partitions(kafka_bootstrap, kafka_admin) -> None:
     """Keys are the partitioning unit; different keys may go to different partitions."""
     topic = "test-order-spread"
-    futures = kafka_admin.create_topics(
-        [NewTopic(topic, num_partitions=3, replication_factor=1)]
-    )
+    futures = kafka_admin.create_topics([NewTopic(topic, num_partitions=3, replication_factor=1)])
     for future in futures.values():
         future.result()
 
     records = [(f"key-{i}", f'{{"i": {i}}}') for i in range(60)]
     produce_records(kafka_bootstrap, topic, records)
 
-    messages = consume_records(
-        kafka_bootstrap, topic, "test-order-spread-group", expected=60
-    )
+    messages = consume_records(kafka_bootstrap, topic, "test-order-spread-group", expected=60)
     per_key: dict[str, set[int]] = defaultdict(set)
     for m in messages:
         per_key[m.key().decode()].add(m.partition())
@@ -83,18 +73,14 @@ def test_different_keys_can_use_different_partitions(kafka_bootstrap, kafka_admi
 
 
 @requires_kafka
-def test_events_for_one_entity_stay_in_order_across_stages(
-    kafka_bootstrap, kafka_admin
-) -> None:
+def test_events_for_one_entity_stay_in_order_across_stages(kafka_bootstrap, kafka_admin) -> None:
     """§3.11 5b: discovered → classified → ranked for one posting stay ordered.
 
     All three events carry the posting id as key, so a single consumer group
     reading one partition observes them in production order.
     """
     topic = "posting.discovered"
-    futures = kafka_admin.create_topics(
-        [NewTopic(topic, num_partitions=1, replication_factor=1)]
-    )
+    futures = kafka_admin.create_topics([NewTopic(topic, num_partitions=1, replication_factor=1)])
     for future in futures.values():
         future.result()
 
@@ -106,9 +92,7 @@ def test_events_for_one_entity_stay_in_order_across_stages(
     ]
     produce_records(kafka_bootstrap, topic, events)
 
-    messages = consume_records(
-        kafka_bootstrap, topic, "test-order-stage-group", expected=3
-    )
+    messages = consume_records(kafka_bootstrap, topic, "test-order-stage-group", expected=3)
     payloads = [m.value().decode() for m in messages]
     assert '"event": "discovered"' in payloads[0]
     assert '"event": "classified"' in payloads[1]

@@ -104,17 +104,13 @@ def kafka_admin(kafka_bootstrap: str) -> AdminClient:
 def kafka_topic(kafka_admin: AdminClient) -> str:
     """Create a one-partition dev topic and return its name."""
     topic = f"test-topic-{uuid.uuid4().hex[:8]}"
-    futures = kafka_admin.create_topics(
-        [NewTopic(topic, num_partitions=1, replication_factor=1)]
-    )
+    futures = kafka_admin.create_topics([NewTopic(topic, num_partitions=1, replication_factor=1)])
     for future in futures.values():
         future.result()  # raise if creation failed
     return topic
 
 
-def produce_records(
-    bootstrap: str, topic: str, records: list[tuple[str, str]]
-) -> None:
+def produce_records(bootstrap: str, topic: str, records: list[tuple[str, str]]) -> None:
     """Produce ``[(key, value), ...]`` to ``topic`` and wait for delivery."""
     producer = Producer({"bootstrap.servers": bootstrap})
     for key, value in records:
@@ -176,8 +172,7 @@ def reset_group_to_beginning(bootstrap: str, topic: str, group: str) -> None:
         if not assignment:
             consumer.poll(1.0)
     offsets = [
-        TopicPartition(tp.topic, tp.partition, TopicPartition.OFFSET_BEGINNING)
-        for tp in assignment
+        TopicPartition(tp.topic, tp.partition, TopicPartition.OFFSET_BEGINNING) for tp in assignment
     ]
     if offsets:
         consumer.commit(offsets=offsets)

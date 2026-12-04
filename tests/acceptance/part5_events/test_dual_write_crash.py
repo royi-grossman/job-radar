@@ -62,14 +62,11 @@ def test_committed_outbox_row_waits_for_the_broker(migrated_db, ops_schema) -> N
     engine = migrated_db.core
     with engine.begin() as conn:
         conn.execute(
-            text(
-                "INSERT INTO ops.outbox (topic, key, payload) "
-                "VALUES (:topic, :key, :payload)"
-            ),
+            text("INSERT INTO ops.outbox (topic, key, payload) VALUES (:topic, :key, :payload)"),
             {
                 "topic": "posting.discovered",
                 "key": "posting-crash-1",
-                "payload": '{}',
+                "payload": "{}",
             },
         )
 
@@ -102,13 +99,12 @@ def test_rollback_leaves_no_outbox_row_and_no_event(migrated_db, ops_schema) -> 
         with engine.begin() as conn:
             conn.execute(
                 text(
-                    "INSERT INTO ops.outbox (topic, key, payload) "
-                    "VALUES (:topic, :key, :payload)"
+                    "INSERT INTO ops.outbox (topic, key, payload) VALUES (:topic, :key, :payload)"
                 ),
                 {
                     "topic": "posting.discovered",
                     "key": "posting-crash-2",
-                    "payload": '{}',
+                    "payload": "{}",
                 },
             )
             raise RuntimeError("poller crashed before commit")
