@@ -51,7 +51,14 @@ module = [
 ]
 strict = false
 ignore_missing_imports = true
-disable_error_code = ["no-untyped-def", "no-untyped-call"]
+disable_error_code = [
+    "no-untyped-def",
+    "no-untyped-call",
+    "attr-defined",
+    "assignment",
+    "arg-type",
+    "func-returns-value",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

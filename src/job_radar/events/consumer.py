@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import os
 from collections.abc import Callable
+from typing import Any
 
 from confluent_kafka import Producer
 from sqlalchemy import text
@@ -27,7 +28,7 @@ def _bootstrap_servers() -> str:
 def _produce_dlq(
     topic: str,
     key: str,
-    payload: str | dict,
+    payload: str | dict[str, Any],
     failure_reason: str,
     producer: Producer | None = None,
 ) -> None:
@@ -57,13 +58,13 @@ def _produce_dlq(
 
 
 def handle_event(
-    conn,
+    conn: Any,
     consumer: str,
     event_id: int,
     topic: str,
     key: str,
-    payload: str | dict,
-    work: Callable,
+    payload: str | dict[str, Any],
+    work: Callable[[Any], None],
     bypass_idempotency: bool = False,
     producer: Producer | None = None,
 ) -> None:

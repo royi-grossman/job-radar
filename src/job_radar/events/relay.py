@@ -9,11 +9,13 @@ run (at-least-once delivery).
 
 from __future__ import annotations
 
+from typing import Any
+
 from confluent_kafka import Producer
 from sqlalchemy import text
 
 
-def publish_pending(bind, producer: Producer) -> None:
+def publish_pending(bind: Any, producer: Producer) -> None:
     """Publish all unpublished outbox rows to Kafka and mark them published_at.
 
     ``bind`` is a SQLAlchemy engine or connection. All produces happen inside a

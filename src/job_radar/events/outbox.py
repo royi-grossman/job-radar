@@ -7,10 +7,12 @@ other.
 
 from __future__ import annotations
 
+from typing import Any
+
 from sqlalchemy import text
 
 
-def enqueue(conn, topic: str, key: str, payload: dict | str) -> int:
+def enqueue(conn: Any, topic: str, key: str, payload: dict[str, Any] | str) -> int:
     """Insert an outbox row and return its id.
 
     The row is written inside ``conn``'s open transaction. ``published_at`` is
@@ -24,4 +26,4 @@ def enqueue(conn, topic: str, key: str, payload: dict | str) -> int:
         ),
         {"topic": topic, "key": key, "payload": payload},
     )
-    return result.scalar_one()
+    return int(result.scalar_one())
