@@ -5,10 +5,14 @@ insertion order, publishes each to Kafka, and marks ``published_at`` only after
 a successful produce. If the broker is down, ``flush()`` raises and the
 transaction rolls back — no rows are marked, so they are retried on the next
 run (at-least-once delivery).
+
+Payloads stored as JSONB may come back from psycopg as ``dict``; they are
+serialized to JSON before being handed to the Kafka producer.
 """
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 from confluent_kafka import Producer
@@ -31,7 +35,10 @@ def publish_pending(bind: Any, producer: Producer) -> None:
         ).all()
 
         for row in rows:
-            producer.produce(row.topic, key=row.key, value=row.payload)
+            value: str = (
+                json.dumps(row.payload) if isinstance(row.payload, dict) else str(row.payload)
+            )
+            producer.produce(row.topic, key=row.key, value=value)
 
         producer.flush(timeout=30)
 

@@ -83,7 +83,7 @@ def kafka_bootstrap(docker_ready: None) -> Iterator[str]:
     container = DockerContainer(KAFKA_IMAGE)
     for key, value in _KAFKA_ENV.items():
         container = container.with_env(key, value)
-    container = container.with_bind_ports({9092: 9092, 9093: 9093})
+    container = container.with_exposed_ports(KAFKA_PORT, CONTROLLER_PORT)
 
     with container:
         host = container.get_container_host_ip()
