@@ -46,7 +46,12 @@ def ops_schema(migrated_db) -> None:
             )
         )
         conn.execute(text("GRANT USAGE ON SCHEMA ops TO app_core"))
-        conn.execute(text("GRANT SELECT, INSERT, UPDATE, DELETE ON ops.processed_event TO app_core"))
+        conn.execute(
+            text(
+                "GRANT SELECT, INSERT, UPDATE, DELETE ON ops.processed_event "
+                "TO app_core"
+            )
+        )
 
 
 def test_event_failing_three_times_goes_to_dlq(
