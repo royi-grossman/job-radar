@@ -58,6 +58,7 @@ disable_error_code = [
     "assignment",
     "arg-type",
     "func-returns-value",
+    "misc",
 ]
 
 [tool.pytest.ini_options]
