@@ -13,7 +13,6 @@ outside the container can reach it through Docker Desktop port forwarding.
 
 from __future__ import annotations
 
-import socket
 import time
 import uuid
 from collections.abc import Iterator, Mapping
@@ -108,7 +107,7 @@ def kafka_topic(kafka_admin: AdminClient) -> str:
     futures = kafka_admin.create_topics(
         [NewTopic(topic, num_partitions=1, replication_factor=1)]
     )
-    for _, future in futures.items():
+    for future in futures.values():
         future.result()  # raise if creation failed
     return topic
 

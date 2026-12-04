@@ -24,9 +24,8 @@ Assumptions (spec is silent):
 
 from __future__ import annotations
 
-from sqlalchemy import text
-
 import pytest
+from sqlalchemy import text
 
 try:
     from confluent_kafka import Producer
@@ -38,7 +37,7 @@ try:
 except ImportError:  # part 5 not implemented yet
     events_relay = None
 
-from .conftest import consume_records  # noqa: PLC0415
+from .conftest import consume_records
 
 requires_relay = pytest.mark.skipif(
     events_relay is None or Producer is None,

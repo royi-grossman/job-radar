@@ -20,9 +20,8 @@ Assumptions (spec is silent):
 
 from __future__ import annotations
 
-from sqlalchemy import text
-
 import pytest
+from sqlalchemy import text
 
 try:
     from job_radar.events import outbox as events_outbox

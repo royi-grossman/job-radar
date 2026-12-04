@@ -24,12 +24,12 @@ try:
 except ImportError:  # confluent-kafka not installed
     NewTopic = None
 
+from .conftest import consume_records, produce_records
+
 requires_kafka = pytest.mark.skipif(
     NewTopic is None,
     reason="confluent-kafka not installed",
 )
-
-from .conftest import consume_records, produce_records  # noqa: PLC0415
 
 
 @requires_kafka
@@ -41,7 +41,7 @@ def test_same_key_always_lands_on_the_same_partition(
     futures = kafka_admin.create_topics(
         [NewTopic(topic, num_partitions=3, replication_factor=1)]
     )
-    for _, future in futures.items():
+    for future in futures.values():
         future.result()
 
     key = "posting-42"
@@ -66,7 +66,7 @@ def test_different_keys_can_use_different_partitions(kafka_bootstrap, kafka_admi
     futures = kafka_admin.create_topics(
         [NewTopic(topic, num_partitions=3, replication_factor=1)]
     )
-    for _, future in futures.items():
+    for future in futures.values():
         future.result()
 
     records = [(f"key-{i}", f'{{"i": {i}}}') for i in range(60)]
@@ -95,7 +95,7 @@ def test_events_for_one_entity_stay_in_order_across_stages(
     futures = kafka_admin.create_topics(
         [NewTopic(topic, num_partitions=1, replication_factor=1)]
     )
-    for _, future in futures.items():
+    for future in futures.values():
         future.result()
 
     posting = "posting-7"

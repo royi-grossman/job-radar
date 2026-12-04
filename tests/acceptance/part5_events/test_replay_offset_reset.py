@@ -23,8 +23,6 @@ Decided behaviour (§3.11 5b, ADR 0003):
 
 from __future__ import annotations
 
-from sqlalchemy import text
-
 import pytest
 
 try:
@@ -36,7 +34,7 @@ from .conftest import (
     consume_records,
     produce_records,
     reset_group_to_beginning,
-)  # noqa: PLC0415
+)
 
 requires_consumer = pytest.mark.skipif(
     events_consumer is None,

@@ -21,9 +21,8 @@ Assumptions (spec is silent):
 
 from __future__ import annotations
 
-from sqlalchemy import text
-
 import pytest
+from sqlalchemy import text
 
 try:
     from confluent_kafka import Producer
@@ -35,11 +34,11 @@ try:
 except ImportError:  # part 5 not implemented yet
     events_consumer = None
 
-from .conftest import consume_records  # noqa: PLC0415
+from .conftest import consume_records
 
 requires_consumer = pytest.mark.skipif(
     events_consumer is None or Producer is None,
-    reason="job_radar.events.consumer not implemented yet (part 5) or confluent-kafka not installed",
+    reason="job_radar.events.consumer not implemented yet (part 5) or confluent-kafka missing",
 )
 
 

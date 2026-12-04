@@ -23,9 +23,8 @@ Assumptions (spec is silent):
 
 from __future__ import annotations
 
-from sqlalchemy import text
-
 import pytest
+from sqlalchemy import text
 
 try:
     from job_radar.events import consumer as events_consumer
@@ -122,9 +121,8 @@ def test_consumer_work_rolls_back_without_processed_event_mark(migrated_db, ops_
         )
         raise RuntimeError("simulated consumer failure")
 
-    with pytest.raises(RuntimeError):
-        with engine.begin() as conn:
-            events_consumer.handle_event(conn, consumer, event_id, failing_work)
+    with pytest.raises(RuntimeError), engine.begin() as conn:
+        events_consumer.handle_event(conn, consumer, event_id, failing_work)
 
     with engine.connect() as conn:
         assert (

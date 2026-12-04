@@ -102,7 +102,7 @@ def test_event_keys_are_entity_ids(kafka_bootstrap, kafka_topic) -> None:
     """§3.11 5b: an event's key is the company id or posting id — a real
     entity id, never null, so key-based partitioning keeps one entity's
     events ordered (Q9)."""
-    from .conftest import produce_records  # noqa: PLC0415
+    from .conftest import consume_records, produce_records
 
     produce_records(kafka_bootstrap, kafka_topic, [("posting-key-1", '{}')])
     messages = consume_records(
@@ -165,7 +165,7 @@ def test_outbox_table_columns(migrated_db, ops_schema) -> None:
                 )
             )
         }
-    assert EXPECTED_OUTBOX_COLUMNS <= columns
+    assert columns >= EXPECTED_OUTBOX_COLUMNS
     # published_at is NULL until the relay publishes the row (§3.11 5a).
     with migrated_db.owner.connect() as conn:
         nullable = {
@@ -192,4 +192,4 @@ def test_processed_event_table_columns(migrated_db, ops_schema) -> None:
                 )
             )
         }
-    assert EXPECTED_PROCESSED_EVENT_COLUMNS <= columns
+    assert columns >= EXPECTED_PROCESSED_EVENT_COLUMNS
