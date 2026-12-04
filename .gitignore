@@ -1,42 +1,42 @@
-# Local working notes, not published
-docs/research/
-docs/01-plan-review.md
-FINDINGS.md
-LINK_CHECK.md
-task.md
-*.bak
-
-# Secrets and personal files
-.env
-.env.*
-!.env.example
-profile.yaml
-companies.yaml
-
 # Python
 __pycache__/
 *.py[cod]
+*$py.class
+*.so
+.Python
+venv/
 .venv/
-.mypy_cache/
-.ruff_cache/
-.pytest_cache/
+env/
+.env
+.venv
+pip-log.txt
+pip-delete-this-directory.txt
+.tox/
 .coverage
-htmlcov/
-dist/
-build/
-*.egg-info/
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+*.log
+.git
+.mypy_cache/
+.pytest_cache/
+.hypothesis/
 
-# Node
-node_modules/
-web/dist/
-playwright-report/
-test-results/
+# UV
+.uv-cache/
 
-# Editors and OS
+# IDE
 .vscode/
 .idea/
+*.swp
+*.swo
+*~
+
+# OS
 .DS_Store
 Thumbs.db
 
-# Claude Code local settings
-.claude/settings.local.json
+# Documentation — not tracked in git
+docs/
