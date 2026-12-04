@@ -54,9 +54,7 @@ def ops_schema(migrated_db) -> None:
         conn.execute(
             text("GRANT SELECT, INSERT, UPDATE, DELETE ON ops.processed_event TO app_core")
         )
-        conn.execute(
-            text("GRANT SELECT, INSERT, UPDATE, DELETE ON test_consumer_work TO app_core")
-        )
+        conn.execute(text("GRANT SELECT, INSERT, UPDATE, DELETE ON test_consumer_work TO app_core"))
 
 
 def test_processed_event_is_written_in_same_transaction_as_consumer_work(
