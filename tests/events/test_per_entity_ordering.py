@@ -17,22 +17,11 @@ from __future__ import annotations
 
 from collections import defaultdict
 
-import pytest
-
-try:
-    from confluent_kafka import NewTopic
-except ImportError:  # confluent-kafka not installed
-    NewTopic = None
+from confluent_kafka.admin import NewTopic
 
 from .conftest import consume_records, produce_records
 
-requires_kafka = pytest.mark.skipif(
-    NewTopic is None,
-    reason="confluent-kafka not installed",
-)
 
-
-@requires_kafka
 def test_same_key_always_lands_on_the_same_partition(kafka_bootstrap, kafka_admin) -> None:
     """Q9: key-based partitioning keeps one entity's events in order."""
     topic = "test-order-multi-partition"
@@ -53,7 +42,6 @@ def test_same_key_always_lands_on_the_same_partition(kafka_bootstrap, kafka_admi
     assert seqs == list(range(20))
 
 
-@requires_kafka
 def test_different_keys_can_use_different_partitions(kafka_bootstrap, kafka_admin) -> None:
     """Keys are the partitioning unit; different keys may go to different partitions."""
     topic = "test-order-spread"
@@ -72,7 +60,6 @@ def test_different_keys_can_use_different_partitions(kafka_bootstrap, kafka_admi
     assert all(len(partitions) == 1 for partitions in per_key.values())
 
 
-@requires_kafka
 def test_events_for_one_entity_stay_in_order_across_stages(kafka_bootstrap, kafka_admin) -> None:
     """§3.11 5b: discovered → classified → ranked for one posting stay ordered.
 

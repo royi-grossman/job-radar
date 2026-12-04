@@ -9,6 +9,7 @@ license-files = ["LICENSE"]
 dependencies = [
     "alembic>=1.20.1",
     "boto3>=1.44.17",
+    "confluent-kafka>=2.5.0",
     "psycopg[binary]>=3.3.9",
     "sqlalchemy>=2",
 ]
@@ -46,7 +47,7 @@ files = ["src", "tests"]
 
 [[tool.mypy.overrides]]
 module = [
-    "tests.acceptance.part5_events.*",
+    "tests.events.*",
 ]
 strict = false
 ignore_missing_imports = true

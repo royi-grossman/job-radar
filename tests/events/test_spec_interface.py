@@ -5,10 +5,8 @@ Sources:
   processed_event
 * docs/adr/0003-kafka-outbox.md
 
-These tests assert the contract the implementation must expose. They import
-``job_radar.events``, which does not exist yet: those tests are skipped until
-the part 5 implementation lands. That is expected — the tests define the
-interface, they do not describe any existing code.
+These tests assert the contract the implementation exposes. They import
+``job_radar.events`` and verify each piece of the public interface.
 """
 
 from __future__ import annotations
@@ -32,17 +30,7 @@ from sqlalchemy import text
 #   scorer     -> posting.classified, company.changed  (group "scorer")
 #   SSE fan-out -> all topics, latest offset only, no group
 # Key (§3.11 5b): company id or posting id; same key -> same partition.
-
-try:
-    from job_radar.events import topics as events_topics
-except ImportError:  # part 5 not implemented yet
-    events_topics = None
-
-requires_topics = pytest.mark.skipif(
-    events_topics is None,
-    reason="job_radar.events.topics not implemented yet (part 5)",
-)
-
+from job_radar.events import topics as events_topics
 
 # ---------------------------------------------------------------- topics
 
@@ -55,14 +43,12 @@ EXPECTED_TOPICS = {
 }
 
 
-@requires_topics
 def test_five_declared_topics() -> None:
     """§3.11 5b / ADR 0003: exactly five event topics."""
     assert set(events_topics.TOPICS) == EXPECTED_TOPICS
     assert len(events_topics.TOPICS) == 5
 
 
-@requires_topics
 @pytest.mark.parametrize("topic", ["company.changed", "posting.discovered"])
 def test_dlq_topic_name_is_topic_dot_dlq(topic: str) -> None:
     """§3.11 5b / ADR 0003: dead-letter topic is ``<topic>.dlq``."""
@@ -78,7 +64,6 @@ EXPECTED_GROUPS = {
 }
 
 
-@requires_topics
 def test_consumer_group_map() -> None:
     """§3.11 5b: one consumer group per stage, with the declared subscriptions."""
     assert events_topics.GROUPS == EXPECTED_GROUPS
@@ -88,7 +73,6 @@ def test_consumer_group_map() -> None:
     assert events_topics.consumer_group("scorer") == "scorer"
 
 
-@requires_topics
 def test_sse_fan_out_has_no_group_and_reads_latest_only() -> None:
     """§3.11 5b: SSE fan-out reads all topics from the latest offset, no group."""
     assert events_topics.sse_group() is None
@@ -98,7 +82,6 @@ def test_sse_fan_out_has_no_group_and_reads_latest_only() -> None:
 # ---------------------------------------------------------------- keys
 
 
-@requires_topics
 def test_event_keys_are_entity_ids(kafka_bootstrap, kafka_topic) -> None:
     """§3.11 5b: an event's key is the company id or posting id — a real
     entity id, never null, so key-based partitioning keeps one entity's

@@ -26,15 +26,7 @@ from __future__ import annotations
 import pytest
 from sqlalchemy import text
 
-try:
-    from job_radar.events import consumer as events_consumer
-except ImportError:  # part 5 not implemented yet
-    events_consumer = None
-
-requires_consumer = pytest.mark.skipif(
-    events_consumer is None,
-    reason="job_radar.events.consumer not implemented yet (part 5)",
-)
+from job_radar.events import consumer as events_consumer
 
 
 @pytest.fixture
@@ -60,7 +52,6 @@ def ops_schema(migrated_db) -> None:
         )
 
 
-@requires_consumer
 def test_processed_event_is_written_in_same_transaction_as_consumer_work(
     migrated_db, ops_schema
 ) -> None:
@@ -78,7 +69,9 @@ def test_processed_event_is_written_in_same_transaction_as_consumer_work(
         )
 
     with engine.begin() as conn:
-        events_consumer.handle_event(conn, consumer, event_id, work)
+        events_consumer.handle_event(
+            conn, consumer, event_id, topic="test-topic", key="k", payload="{}", work=work
+        )
 
     with engine.connect() as conn:
         work_rows = conn.execute(
@@ -99,7 +92,6 @@ def test_processed_event_is_written_in_same_transaction_as_consumer_work(
     assert mark_rows == 1
 
 
-@requires_consumer
 def test_consumer_work_rolls_back_without_processed_event_mark(migrated_db, ops_schema) -> None:
     """If the consumer's work fails, neither the work nor the mark is committed.
 
@@ -120,7 +112,15 @@ def test_consumer_work_rolls_back_without_processed_event_mark(migrated_db, ops_
         raise RuntimeError("simulated consumer failure")
 
     with pytest.raises(RuntimeError), engine.begin() as conn:
-        events_consumer.handle_event(conn, consumer, event_id, failing_work)
+        events_consumer.handle_event(
+            conn,
+            consumer,
+            event_id,
+            topic="test-topic",
+            key="k",
+            payload="{}",
+            work=failing_work,
+        )
 
     with engine.connect() as conn:
         assert (
@@ -145,7 +145,6 @@ def test_consumer_work_rolls_back_without_processed_event_mark(migrated_db, ops_
         )
 
 
-@requires_consumer
 def test_duplicate_event_is_skipped(migrated_db, ops_schema) -> None:
     """The same event id processed twice performs the work only once."""
     engine = migrated_db.core
@@ -161,9 +160,13 @@ def test_duplicate_event_is_skipped(migrated_db, ops_schema) -> None:
         )
 
     with engine.begin() as conn:
-        events_consumer.handle_event(conn, consumer, event_id, work)
+        events_consumer.handle_event(
+            conn, consumer, event_id, topic="test-topic", key="k", payload="{}", work=work
+        )
     with engine.begin() as conn:
-        events_consumer.handle_event(conn, consumer, event_id, work)
+        events_consumer.handle_event(
+            conn, consumer, event_id, topic="test-topic", key="k", payload="{}", work=work
+        )
 
     with engine.connect() as conn:
         count = conn.execute(
@@ -176,7 +179,6 @@ def test_duplicate_event_is_skipped(migrated_db, ops_schema) -> None:
     assert count == 1  # second delivery did no work
 
 
-@requires_consumer
 def test_different_consumers_each_process_the_same_event_id(migrated_db, ops_schema) -> None:
     """§3.11 5b: classifier and embedder are independent — both may process
     posting.discovered event 1003, each recording its own mark."""
@@ -196,9 +198,25 @@ def test_different_consumers_each_process_the_same_event_id(migrated_db, ops_sch
         return work
 
     with engine.begin() as conn:
-        events_consumer.handle_event(conn, "classifier", event_id, make_work("classifier"))
+        events_consumer.handle_event(
+            conn,
+            "classifier",
+            event_id,
+            topic="test-topic",
+            key="k",
+            payload="{}",
+            work=make_work("classifier"),
+        )
     with engine.begin() as conn:
-        events_consumer.handle_event(conn, "embedder", event_id, make_work("embedder"))
+        events_consumer.handle_event(
+            conn,
+            "embedder",
+            event_id,
+            topic="test-topic",
+            key="k",
+            payload="{}",
+            work=make_work("embedder"),
+        )
 
     with engine.connect() as conn:
         consumers = {

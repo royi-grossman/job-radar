@@ -23,15 +23,7 @@ from __future__ import annotations
 import pytest
 from sqlalchemy import text
 
-try:
-    from job_radar.events import outbox as events_outbox
-except ImportError:  # part 5 not implemented yet
-    events_outbox = None
-
-requires_outbox = pytest.mark.skipif(
-    events_outbox is None,
-    reason="job_radar.events.outbox not implemented yet (part 5)",
-)
+from job_radar.events import outbox as events_outbox
 
 
 @pytest.fixture
@@ -54,7 +46,6 @@ def ops_schema(migrated_db) -> None:
         )
 
 
-@requires_outbox
 def test_outbox_row_is_committed_together_with_business_data(migrated_db, ops_schema) -> None:
     """Q5: "posting saved" and "event sent" happen in one Postgres transaction.
 
@@ -83,7 +74,6 @@ def test_outbox_row_is_committed_together_with_business_data(migrated_db, ops_sc
         assert row.payload["posting_id"] == "posting-42"
 
 
-@requires_outbox
 def test_rollback_removes_business_data_and_outbox_row(migrated_db, ops_schema) -> None:
     """§3.11 5a: a rolled-back transaction leaves no row and no event.
 
@@ -114,7 +104,6 @@ def test_rollback_removes_business_data_and_outbox_row(migrated_db, ops_schema) 
     assert count == 0
 
 
-@requires_outbox
 def test_outbox_key_and_payload_match_spec(migrated_db, ops_schema) -> None:
     """§3.11 5b: each event carries a key — the company id or posting id."""
     engine = migrated_db.core
@@ -134,3 +123,29 @@ def test_outbox_key_and_payload_match_spec(migrated_db, ops_schema) -> None:
         ).one()
         assert row.key == "company-9"
         assert row.payload["company_id"] == "company-9"
+
+
+def test_enqueue_after_commit_would_lose_the_event_is_prevented_by_api(
+    migrated_db, ops_schema
+) -> None:
+    """The API forces outbox+enqueue inside one transaction; there is no
+    "commit first, enqueue later" path, which is exactly the dual-write gap
+    ADR 0003 rejects (Celery chains only alternative).
+
+    This documents the intended call shape; the real assertion is in
+    test_outbox_transaction: business data and outbox row commit together.
+    """
+    engine = migrated_db.core
+    with engine.begin() as conn:
+        events_outbox.enqueue(
+            conn,
+            topic="posting.discovered",
+            key="posting-crash-3",
+            payload={"posting_id": "posting-crash-3"},
+        )
+    with engine.connect() as conn:
+        count = conn.execute(
+            text("SELECT count(*) FROM ops.outbox WHERE key = :key"),
+            {"key": "posting-crash-3"},
+        ).scalar()
+    assert count == 1

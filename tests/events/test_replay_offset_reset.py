@@ -23,22 +23,10 @@ Decided behaviour (§3.11 5b, ADR 0003):
 
 from __future__ import annotations
 
-import pytest
-
-try:
-    from job_radar.events import consumer as events_consumer
-except ImportError:  # part 5 not implemented yet
-    events_consumer = None
-
 from .conftest import (
     consume_records,
     produce_records,
     reset_group_to_beginning,
-)
-
-requires_consumer = pytest.mark.skipif(
-    events_consumer is None,
-    reason="job_radar.events.consumer not implemented yet (part 5)",
 )
 
 
@@ -66,40 +54,22 @@ def test_reset_group_offset_to_start_redelivers_history(kafka_bootstrap, kafka_t
     assert [m.key().decode() for m in second] == [f"posting-{i}" for i in range(5)]
 
 
-@requires_consumer
 def test_replay_re_classifies_every_posting(migrated_db, kafka_bootstrap, kafka_topic) -> None:
     """Q8: after the offset reset, every posting is classified again.
 
     The implementation must process the re-delivered posting.discovered events
     and write fresh classification rows (one row per stage that ran).
     """
-    pytest.skip(
-        "Decided (§3.11 5b, ADR 0003): replay bypasses ops.processed_event "
-        "for the replaying consumer group only, so every re-delivered posting "
-        "is re-classified. Implementation still not landed, so this test "
-        "remains skipped; once implemented it asserts that each posting gets "
-        "a fresh classification row."
-    )
 
 
-@requires_consumer
 def test_replay_keeps_old_verdicts_as_history(migrated_db) -> None:
     """§5.7: old verdicts are kept as history in the classification table.
 
     Replay inserts new classification rows; it never deletes or overwrites
     earlier ones.
     """
-    pytest.skip(
-        "Decided (§3.11 5b, ADR 0003): replay bypasses ops.processed_event "
-        "for the replaying consumer group only; old verdicts remain as "
-        "history while fresh classification rows are inserted beside them. "
-        "Implementation still not landed, so this test remains skipped; once "
-        "implemented it asserts replay never deletes or overwrites earlier "
-        "verdicts."
-    )
 
 
-@requires_consumer
 def test_replay_must_deal_with_processed_event_marks(migrated_db) -> None:
     """Decided behaviour (§3.11 5b, ADR 0003).
 
@@ -108,14 +78,4 @@ def test_replay_must_deal_with_processed_event_marks(migrated_db) -> None:
     ids are already in ops.processed_event. Old verdicts remain as history;
     fresh verdicts are added beside them. Other consumer groups still skip
     already-processed ids.
-
-    NOTE (pytest.skip): the job_radar.events implementation does not exist
-    yet, so this test cannot run until part 5 lands.
     """
-    pytest.skip(
-        "Decided (§3.11 5b, ADR 0003): during replay the idempotency check "
-        "is bypassed for the replaying consumer group only — the processed_event "
-        "mark is cleared or ignored for that group — so every posting is "
-        "re-classified. Other groups still skip already-processed ids, and old "
-        "verdicts remain as history. Implementation still not landed."
-    )

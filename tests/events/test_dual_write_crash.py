@@ -13,7 +13,6 @@ Spec requirements:
 * §3.11 5a: "If the broker is down, rows pile up in the outbox and go out when
   it is back."
 
-Tests marked requires_outbox need job_radar.events.outbox (not written yet).
 The pure-SQL parts exercise the outbox table contract directly.
 """
 
@@ -22,15 +21,7 @@ from __future__ import annotations
 import pytest
 from sqlalchemy import text
 
-try:
-    from job_radar.events import outbox as events_outbox
-except ImportError:  # part 5 not implemented yet
-    events_outbox = None
-
-requires_outbox = pytest.mark.skipif(
-    events_outbox is None,
-    reason="job_radar.events.outbox not implemented yet (part 5)",
-)
+from job_radar.events import outbox as events_outbox
 
 
 @pytest.fixture
@@ -119,7 +110,6 @@ def test_rollback_leaves_no_outbox_row_and_no_event(migrated_db, ops_schema) -> 
     assert count == 0
 
 
-@requires_outbox
 def test_enqueue_after_commit_would_lose_the_event_is_prevented_by_api(
     migrated_db, ops_schema
 ) -> None:

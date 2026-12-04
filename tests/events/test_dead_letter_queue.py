@@ -22,24 +22,12 @@ Assumptions (spec is silent):
 from __future__ import annotations
 
 import pytest
+from confluent_kafka import Producer
 from sqlalchemy import text
 
-try:
-    from confluent_kafka import Producer
-except ImportError:  # confluent-kafka not installed
-    Producer = None
-
-try:
-    from job_radar.events import consumer as events_consumer
-except ImportError:  # part 5 not implemented yet
-    events_consumer = None
+from job_radar.events import consumer as events_consumer
 
 from .conftest import consume_records
-
-requires_consumer = pytest.mark.skipif(
-    events_consumer is None or Producer is None,
-    reason="job_radar.events.consumer not implemented yet (part 5) or confluent-kafka missing",
-)
 
 
 @pytest.fixture
@@ -59,7 +47,6 @@ def ops_schema(migrated_db) -> None:
         )
 
 
-@requires_consumer
 def test_event_failing_three_times_goes_to_dlq(
     migrated_db, ops_schema, kafka_bootstrap, kafka_topic
 ) -> None:
@@ -101,7 +88,6 @@ def test_event_failing_three_times_goes_to_dlq(
     assert attempts["n"] == 3  # exactly three attempts, no more
 
 
-@requires_consumer
 def test_dead_lettered_event_is_not_retried_automatically(
     migrated_db, ops_schema, kafka_bootstrap, kafka_topic
 ) -> None:

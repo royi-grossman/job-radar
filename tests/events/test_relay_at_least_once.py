@@ -25,24 +25,12 @@ Assumptions (spec is silent):
 from __future__ import annotations
 
 import pytest
+from confluent_kafka import Producer
 from sqlalchemy import text
 
-try:
-    from confluent_kafka import Producer
-except ImportError:  # confluent-kafka not installed
-    Producer = None
-
-try:
-    from job_radar.events import relay as events_relay
-except ImportError:  # part 5 not implemented yet
-    events_relay = None
+from job_radar.events import relay as events_relay
 
 from .conftest import consume_records
-
-requires_relay = pytest.mark.skipif(
-    events_relay is None or Producer is None,
-    reason="job_radar.events.relay not implemented yet (part 5) or confluent-kafka not installed",
-)
 
 
 @pytest.fixture
@@ -64,7 +52,6 @@ def ops_schema(migrated_db) -> None:
         )
 
 
-@requires_relay
 def test_relay_publishes_pending_rows_in_insertion_order(
     migrated_db, ops_schema, kafka_bootstrap, kafka_topic
 ) -> None:
@@ -102,7 +89,6 @@ def test_relay_publishes_pending_rows_in_insertion_order(
     assert [m.key().decode() for m in messages] == keys
 
 
-@requires_relay
 def test_broker_down_leaves_rows_unpublished(migrated_db, ops_schema) -> None:
     """§3.11 5a: when the broker is down, rows pile up and are not marked."""
     engine = migrated_db.core
@@ -133,7 +119,6 @@ def test_broker_down_leaves_rows_unpublished(migrated_db, ops_schema) -> None:
     assert pending == 1
 
 
-@requires_relay
 def test_unmarked_row_is_republished_after_restart(
     migrated_db, ops_schema, kafka_bootstrap, kafka_topic
 ) -> None:

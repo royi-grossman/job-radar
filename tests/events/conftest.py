@@ -21,7 +21,8 @@ from typing import Any
 import pytest
 
 try:
-    from confluent_kafka import AdminClient, Consumer, NewTopic, Producer, TopicPartition
+    from confluent_kafka import Consumer, Producer, TopicPartition
+    from confluent_kafka.admin import AdminClient, NewTopic
 except ImportError:  # confluent-kafka not installed
     AdminClient = None
     Consumer = None
@@ -72,7 +73,6 @@ def _wait_for_kafka(bootstrap: str, timeout: float = 90.0) -> None:
     raise TimeoutError(f"Kafka at {bootstrap} did not become ready: {last_error}")
 
 
-@requires_kafka
 @pytest.fixture(scope="session")
 def kafka_bootstrap(docker_ready: None) -> Iterator[str]:
     """A single-node Kafka KRaft broker in a throwaway container.
@@ -93,13 +93,11 @@ def kafka_bootstrap(docker_ready: None) -> Iterator[str]:
         yield bootstrap
 
 
-@requires_kafka
 @pytest.fixture
 def kafka_admin(kafka_bootstrap: str) -> AdminClient:
     return AdminClient({"bootstrap.servers": kafka_bootstrap})
 
 
-@requires_kafka
 @pytest.fixture
 def kafka_topic(kafka_admin: AdminClient) -> str:
     """Create a one-partition dev topic and return its name."""
