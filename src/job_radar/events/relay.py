@@ -41,11 +41,9 @@ def publish_pending(bind: Any, producer: Producer) -> None:
             producer.produce(row.topic, key=row.key, value=value)
 
         undelivered = producer.flush(timeout=30)
-        if undelivered > 0:
-            raise RuntimeError(f"{undelivered} outbox message(s) could not be delivered to Kafka")
-
-        for row in rows:
-            conn.execute(
-                text("UPDATE ops.outbox SET published_at = now() WHERE id = :id"),
-                {"id": row.id},
-            )
+        if undelivered == 0:
+            for row in rows:
+                conn.execute(
+                    text("UPDATE ops.outbox SET published_at = now() WHERE id = :id"),
+                    {"id": row.id},
+                )
