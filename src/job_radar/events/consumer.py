@@ -15,7 +15,14 @@ attempts with a savepoint per attempt, then ``<topic>.dlq`` + retire.
   on final failure rollback own write, produce ``<topic>.dlq`` (original
   payload + error/attempt info; no PII; key preserved; NOT inside rolled-back
   DB txn), ``INSERT ... ON CONFLICT DO NOTHING`` retire, commit; no auto-retry
-  after DLQ; already processed/retired -> skip; consumer continues.
+  after DLQ; already processed/retired -> skip; consumer continues; no infinite
+  loop; ``KafkaException``. Kafka + Postgres cannot be atomic; NOT
+  exactly-once; at-least-once + idempotent. Robust order: rollback own write
+  -> produce DLQ (must actually deliver; ``KafkaException`` propagates;
+  nothing retired/committed on DLQ failure; nothing dropped) -> retire +
+  commit. If commit fails AFTER DLQ delivery, the event may not be retired
+  (redelivery + duplicate DLQ possible; at-least-once; consumers dedup); the
+  remaining duplicate-DLQ/redelivery window cannot be eliminated.
 * ``bypass_idempotency`` spec-pinned name + keyword; default ``False``; ``consumers`` registry.
 """
 
@@ -197,10 +204,31 @@ def work(
 
     callback = ``own_write or handler or apply``. If already
     ``(consumer, event_id)`` processed/retired -> skip (no auto-retry).
-    On final failure: rollback own write, produce ``<topic>.dlq`` (original
-    payload + error/attempt info; key preserved; not inside rolled-back DB
-    txn), ``INSERT ... ON CONFLICT DO NOTHING`` retire, commit; consumer
-    continues; no auto-retry after DLQ; no infinite loop.
+    ``bypass_idempotency`` is honored by ``handle_event``; ``work`` retires
+    via ``ops.processed_event`` (``ON CONFLICT DO NOTHING``).
+
+    On final handler failure (after ``max_attempts`` attempts / savepoints):
+    rollback own write + clear txn; produce ``<topic>.dlq`` NOT inside any
+    rolled-back DB transaction (original payload + error/attempt info; no PII;
+    key preserved); retire ``processed_event``; commit; consumer continues;
+    no auto-retry after DLQ; no infinite loop. Ordering (robust; Kafka +
+    Postgres cannot be atomic; NOT exactly-once; at-least-once + idempotent):
+
+    1. rollback own write (own write never persisted);
+    2. produce DLQ and verify delivery (``produce`` + ``flush(timeout=...)`` +
+       undelivered == 0); if ``_produce_dlq`` raises ``KafkaException`` the DLQ
+       was NOT actually delivered -> do NOT silently mark processed, do NOT
+       commit retire, leave DB clean, re-raise ``KafkaException`` (event not
+       dropped; appropriate continuation is caller's; nothing retired);
+    3. only after DLQ delivered: ``INSERT ... ON CONFLICT DO NOTHING`` retire
+       + commit.
+
+    If commit (step 3) fails after DLQ delivery, the event may remain
+    unretired (redelivery); the DLQ message was already emitted, so a retry
+    can produce a duplicate DLQ; consumers dedup; this remaining
+    duplicate-DLQ / redelivery possibility cannot be eliminated because
+    Kafka and Postgres are not one transaction. ``KafkaException`` requirement
+    preserved (propagated; not converted to success).
     """
     consumer_name = _consumer_name(consumer)
     callback = _resolve_callback(own_write, handler, apply)
@@ -228,7 +256,7 @@ def work(
         session.commit()
         return
 
-    # Final failure: rollback own write (and clear txn) BEFORE producing DLQ.
+    # Final failure: rollback own write (and clear txn); nothing of own write persisted.
     session.rollback()
     error = last_error if last_error is not None else RuntimeError("handler failed")
 
@@ -246,14 +274,22 @@ def work(
         default=str,
     ).encode("utf-8")
 
-    # Produce DLQ NOT inside the DB transaction that gets rolled back.
-    _produce_dlq(
-        _shared_producer(producer, bootstrap_servers, settings),
-        dlq_topic(topic_str),
-        key_bytes,
-        dlq_value,
-    )
+    # Produce DLQ NOT inside the DB transaction that gets rolled back; must
+    # actually deliver BEFORE retiring. KafkaException propagates; nothing
+    # retired/committed; event not dropped; DB left clean.
+    try:
+        _produce_dlq(
+            _shared_producer(producer, bootstrap_servers, settings),
+            dlq_topic(topic_str),
+            key_bytes,
+            dlq_value,
+        )
+    except KafkaException:
+        session.rollback()  # leave DB clean; NOT marked processed; not retired
+        raise
 
-    # Mark retired so it is not reprocessed; commit own-write rollback + retire.
+    # Only after DLQ delivered: mark retired so it is not reprocessed; commit.
+    # If commit fails after DLQ, event may remain unretired; duplicate DLQ on
+    # retry possible; cannot eliminate cross-system atomicity.
     session.execute(_INSERT_PROCESSED, {"consumer": consumer_name, "event_id": event_id})
     session.commit()
