@@ -42,9 +42,7 @@ def publish_pending(bind: Any, producer: Producer) -> None:
 
         undelivered = producer.flush(timeout=30)
         if undelivered > 0:
-            raise RuntimeError(
-                f"{undelivered} outbox message(s) could not be delivered to Kafka"
-            )
+            raise RuntimeError(f"{undelivered} outbox message(s) could not be delivered to Kafka")
 
         for row in rows:
             conn.execute(
