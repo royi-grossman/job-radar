@@ -86,7 +86,7 @@ def _free_host_port() -> int:
         return int(sock.getsockname()[1])
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture(scope="function")
 def kafka_bootstrap_servers() -> Iterator[str]:
     """Bootstrap servers (``127.0.0.1:<hostport>``) of a real KRaft Kafka."""
     host_port = _free_host_port()
