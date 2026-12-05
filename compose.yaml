@@ -76,7 +76,42 @@ services:
     depends_on:
       - s3-admin
 
+  # Apache Kafka in KRaft mode (no ZooKeeper; Kafka 4+; official apache/kafka).
+  # Single-node broker+controller. Two PLAINTEXT listeners: in-compose
+  # `kafka:9092` + host `localhost:9092`. Uses KAFKA_* env (NOT KAFKA_CFG_*,
+  # NOT redpanda). Confluent `bootstrap.servers`; consumer groups; manual
+  # offset commit; `isolation.level=read_committed`. [Seaglass]
+  kafka:
+    image: apache/kafka:4.0.0
+    restart: unless-stopped
+    ports:
+      # host localhost:9092 -> container HOST listener; in-compose kafka:9092 (PLAINTEXT)
+      - "127.0.0.1:9092:29092"
+    environment:
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093,HOST://0.0.0.0:29092
+      # in-compose kafka:9092 + host localhost:9092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,HOST://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: "0"
+      KAFKA_NUM_PARTITIONS: "1"
+      KAFKA_HEAP_OPTS: -Xmx512M -Xms256M
+      CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+    healthcheck:
+      test: ["CMD-SHELL", "kafka-broker-api-versions --bootstrap-server localhost:29092"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
 volumes:
   pgdata:
   s3data:
   s3admin:
+

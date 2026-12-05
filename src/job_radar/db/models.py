@@ -246,6 +246,45 @@ class PostingSourceRow(Base):
     missed_runs: Mapped[int] = mapped_column(Integer, server_default=text("0"))
 
 
+class Outbox(Base):
+    """Transactional-outbox row: one event, written in the same transaction.
+
+    Relay reads ``published_at IS NULL`` ordered by ``id``, publishes to Kafka,
+    and sets ``published_at`` only after a successful publish. ``event_id`` ==
+    ``id``; keys are ids only (no personal data); ``payload`` is valid JSONB.
+    [Seaglass]
+    """
+
+    __tablename__ = "outbox"
+    __table_args__ = (
+        Index("ix_outbox_unpublished", "id", postgresql_where=text("published_at IS NULL")),
+        {"schema": "ops"},
+    )
+
+    id: Mapped[int] = _id_column()
+    topic: Mapped[str] = mapped_column(Text)
+    key: Mapped[str] = mapped_column(Text)
+    payload: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default=_EMPTY_JSON)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    published_at: Mapped[datetime | None] = mapped_column()
+
+
+class ProcessedEvent(Base):
+    """Idempotent-consumer record: ``(consumer, event_id)`` seen, in same txn.
+
+    ``event_id`` == ``ops.outbox.id``; ``at`` defaults to ``now()``; PK
+    ``(consumer, event_id)``; insert ``ON CONFLICT DO NOTHING``; no retention.
+    [Seaglass]
+    """
+
+    __tablename__ = "processed_event"
+    __table_args__ = ({"schema": "ops"},)
+
+    consumer: Mapped[str] = mapped_column(Text, primary_key=True)
+    event_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
 class SourceCursor(Base):
     """Where the last run of a source stopped."""
 

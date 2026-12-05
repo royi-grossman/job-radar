@@ -21,7 +21,7 @@ EXPECTED_TABLES = {
         "posting",
         "posting_source_row",
     },
-    "ops": {"source_cursor", "source_run"},
+    "ops": {"source_cursor", "source_run", "outbox", "processed_event"},
     "pii": set(),
 }
 
