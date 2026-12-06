@@ -44,6 +44,7 @@ log = logging.getLogger("job_radar.events")
 
 HEALTH_TIMEOUT_SECONDS: Final = 5.0
 MAX_ERROR_LENGTH: Final = 500
+RECOVER_WAIT_SECONDS: Final = 1.0
 _NAME: Final = re.compile(r"^[a-z][a-z0-9_]*-v[0-9]+$")
 _FIRST_RUN = text(
     "SELECT COALESCE(min(at), now()) FROM ops.processed_event WHERE consumer = :consumer"
@@ -237,7 +238,13 @@ class ConsumerRunner:
     def run(self, stop: threading.Event) -> None:
         """Call ``step`` until ``stop`` is set."""
         while not stop.is_set():
-            self.step()
+            try:
+                self.step()
+            except KafkaException as exc:
+                log.warning("consumer %s: Kafka error in a step: %s", self._spec.name, exc)
+                self._down = True
+                self._last_check = time.monotonic()
+                stop.wait(RECOVER_WAIT_SECONDS)
 
     def close(self) -> None:
         self._consumer.close()

@@ -1,10 +1,11 @@
 """A paused runner must not lose events when the group rebalances under it."""
 
+import threading
 import time
 from collections.abc import Iterator
 
 import pytest
-from confluent_kafka import Producer
+from confluent_kafka import KafkaException, Producer
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
@@ -107,3 +108,41 @@ def test_a_paused_runner_loses_no_event_when_it_gets_partitions_from_a_leaving_r
         )
         stayer.step(timeout=0.2)
     assert processed(migrated_db, name) == sorted(ids)
+
+
+def test_run_survives_a_kafka_error_in_one_step(
+    migrated_db: MigratedDb,
+    event_settings: EventSettings,
+    producer: Producer,
+    runners: list[ConsumerRunner],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    name = consumer_name()
+    (event_id,) = publish(migrated_db, event_settings, producer, TOPIC, ["k"])
+    runner = ConsumerRunner(
+        ConsumerSpec(name, (TOPIC,), write_row_handler()), migrated_db.core, event_settings
+    )
+    runners.append(runner)
+    real_step = runner.step
+    outcomes: list[Outcome] = []
+    stop = threading.Event()
+
+    def step(timeout: float = 1.0) -> Outcome:
+        if not outcomes and not failed:
+            failed.append(True)
+            raise KafkaException("simulated Kafka error")
+        outcome = real_step(timeout)
+        outcomes.append(outcome)
+        if outcome is Outcome.PROCESSED:
+            stop.set()
+        return outcome
+
+    failed: list[bool] = []
+    monkeypatch.setattr(runner, "step", step)
+    thread = threading.Thread(target=runner.run, args=(stop,), daemon=True)
+    thread.start()
+    thread.join(DEADLINE_SECONDS)
+    stop.set()
+    assert not thread.is_alive()
+    assert failed == [True]
+    assert processed(migrated_db, name) == [event_id]
