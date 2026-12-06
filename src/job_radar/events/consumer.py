@@ -10,7 +10,8 @@ from confluent_kafka import KafkaException, Producer
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from job_radar.events.topics import dlq_topic
+from job_radar.events.topics import Topic, dlq_topic
+from job_radar.settings import EventSettings
 
 Callback = Callable[[], object]
 
@@ -71,11 +72,12 @@ def work(
     session: Session,
     consumer: str,
     event_id: int,
-    topic: str,
+    topic: Topic,
     key: str,
     payload: Any,
     apply: Callback,
     producer: Producer,
+    settings: EventSettings,
     max_attempts: int = DEFAULT_MAX_ATTEMPTS,
 ) -> None:
     """Try up to ``max_attempts`` times, then dead-letter and mark the event processed."""
@@ -100,12 +102,12 @@ def work(
             payload=payload,
             error=error,
             attempts=max(1, max_attempts),
-            topic=topic,
+            topic=topic.value,
             consumer=consumer,
             event_id=event_id,
         ),
         default=str,
     ).encode("utf-8")
-    _produce_dlq(producer, dlq_topic(topic), key.encode("utf-8"), value)
+    _produce_dlq(producer, dlq_topic(topic, settings), key.encode("utf-8"), value)
     session.execute(_INSERT_PROCESSED, {"consumer": consumer, "event_id": event_id})
     session.commit()
