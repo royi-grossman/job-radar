@@ -7,6 +7,7 @@ from job_radar.events.topics import (
     Topic,
     TopicSpec,
     dlq_topic,
+    ensure_topics,
     kafka_topic,
     retry_topic,
 )
@@ -23,6 +24,7 @@ __all__ = [
     "TopicSpec",
     "dlq_topic",
     "enqueue",
+    "ensure_topics",
     "kafka_topic",
     "make_producer",
     "relay_once",

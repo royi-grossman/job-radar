@@ -1,11 +1,15 @@
-"""Kafka topics: names and per-topic settings."""
+"""Kafka topics: names, per-topic settings and explicit creation."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 from types import MappingProxyType
+
+from confluent_kafka import KafkaError, KafkaException
+from confluent_kafka.admin import AdminClient
+from confluent_kafka.cimpl import NewTopic
 
 from job_radar.settings import EventSettings
 
@@ -14,10 +18,12 @@ __all__ = [
     "Topic",
     "TopicSpec",
     "dlq_topic",
+    "ensure_topics",
     "kafka_topic",
     "retry_topic",
 ]
 
+ADMIN_TIMEOUT_SECONDS = 30.0
 THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000
 
 
@@ -66,3 +72,54 @@ def retry_topic(topic: Topic, settings: EventSettings) -> str:
 def dlq_topic(topic: Topic, settings: EventSettings) -> str:
     """The dead-letter topic."""
     return kafka_topic(topic, settings) + ".dlq"
+
+
+def _wanted(topic: Topic, settings: EventSettings) -> Iterable[str]:
+    yield kafka_topic(topic, settings)
+    yield dlq_topic(topic, settings)
+    if TOPIC_SPECS[topic].one_event_per_key:
+        yield retry_topic(topic, settings)
+
+
+def ensure_topics(
+    settings: EventSettings, topics: Iterable[Topic] | None = None
+) -> tuple[str, ...]:
+    """Create the main, ``.dlq`` and (when needed) ``.retry`` topics; return the new names.
+
+    Topics that already exist are left as they are.
+    """
+    admin = AdminClient({"bootstrap.servers": settings.kafka_bootstrap_servers})
+    new_topics: list[NewTopic] = []
+    for topic in Topic if topics is None else topics:
+        spec = TOPIC_SPECS[topic]
+        new_topics.extend(
+            NewTopic(
+                name,
+                num_partitions=spec.partitions,
+                replication_factor=1,
+                config={"retention.ms": str(spec.retention_ms)},
+            )
+            for name in _wanted(topic, settings)
+        )
+    created: list[str] = []
+    futures = admin.create_topics(
+        new_topics, operation_timeout=ADMIN_TIMEOUT_SECONDS, request_timeout=ADMIN_TIMEOUT_SECONDS
+    )
+    for name, future in futures.items():
+        try:
+            future.result()
+        except KafkaException as exc:
+            if exc.args[0].code() != KafkaError.TOPIC_ALREADY_EXISTS:
+                raise
+        else:
+            created.append(name)
+    return tuple(created)
+
+
+def main() -> None:
+    created = ensure_topics(EventSettings.from_env())
+    print("\n".join(created) if created else "no new topics")
+
+
+if __name__ == "__main__":
+    main()
