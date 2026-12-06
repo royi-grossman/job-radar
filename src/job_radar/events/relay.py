@@ -17,11 +17,11 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.exc import SQLAlchemyError
 
 from job_radar.db.api import make_engine
-from job_radar.events.delivery import epoch_ms, produce_confirmed
+from job_radar.events.delivery import epoch_ms, make_producer, produce_confirmed
 from job_radar.events.topics import Topic, kafka_topic
 from job_radar.settings import EventSettings, core_url_from_env
 
-__all__ = ["RELAY_LOCK_ID", "RelayResult", "make_producer", "relay_once", "run_relay"]
+__all__ = ["RELAY_LOCK_ID", "RelayResult", "relay_once", "run_relay"]
 
 log = logging.getLogger("job_radar.events")
 
@@ -45,18 +45,6 @@ class RelayResult:
     published: int
     locked_out: bool
     failed_id: int | None
-
-
-def make_producer(settings: EventSettings) -> Producer:
-    """An idempotent producer; every message gets a delivery report within the timeout."""
-    return Producer(
-        {
-            "bootstrap.servers": settings.kafka_bootstrap_servers,
-            "enable.idempotence": True,
-            "acks": "all",
-            "message.timeout.ms": int(settings.delivery_timeout_seconds * 1000),
-        }
-    )
 
 
 def _send(

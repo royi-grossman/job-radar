@@ -10,9 +10,10 @@ from job_radar.events.consumer import (
     TemporaryError,
     TemporaryKind,
 )
+from job_radar.events.delivery import make_producer
 from job_radar.events.outbox import ALLOWED_FIELDS, PAYLOAD_VERSION, enqueue
 from job_radar.events.redrive import redrive
-from job_radar.events.relay import RELAY_LOCK_ID, RelayResult, make_producer, relay_once, run_relay
+from job_radar.events.relay import RELAY_LOCK_ID, RelayResult, relay_once, run_relay
 from job_radar.events.topics import (
     TOPIC_SPECS,
     Topic,

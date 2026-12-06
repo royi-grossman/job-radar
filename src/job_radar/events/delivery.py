@@ -9,7 +9,9 @@ from typing import Final
 
 from confluent_kafka import KafkaError, KafkaException, Producer
 
-__all__ = ["epoch_ms", "produce_confirmed"]
+from job_radar.settings import EventSettings
+
+__all__ = ["epoch_ms", "make_producer", "produce_confirmed"]
 
 # librdkafka reports every message within message.timeout.ms; this is only a safety margin.
 REPORT_GRACE_SECONDS: Final = 5.0
@@ -21,6 +23,18 @@ ONE_MS: Final = timedelta(milliseconds=1)
 def epoch_ms(moment: datetime) -> int:
     """Milliseconds since the epoch of a timezone-aware time (exact, no float rounding)."""
     return (moment - EPOCH) // ONE_MS
+
+
+def make_producer(settings: EventSettings) -> Producer:
+    """An idempotent producer; every message gets a delivery report within the timeout."""
+    return Producer(
+        {
+            "bootstrap.servers": settings.kafka_bootstrap_servers,
+            "enable.idempotence": True,
+            "acks": "all",
+            "message.timeout.ms": int(settings.delivery_timeout_seconds * 1000),
+        }
+    )
 
 
 class _Delivery:

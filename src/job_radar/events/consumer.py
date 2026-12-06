@@ -25,8 +25,7 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.exc import InterfaceError, OperationalError
 from sqlalchemy.orm import Session
 
-from job_radar.events.delivery import epoch_ms, produce_confirmed
-from job_radar.events.relay import make_producer
+from job_radar.events.delivery import epoch_ms, make_producer, produce_confirmed
 from job_radar.events.topics import TOPIC_SPECS, Topic, dlq_topic, kafka_topic, retry_topic
 from job_radar.settings import EventSettings
 

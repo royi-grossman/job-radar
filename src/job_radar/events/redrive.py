@@ -9,8 +9,7 @@ import time
 
 from confluent_kafka import Consumer, KafkaError, KafkaException, Producer, TopicPartition
 
-from job_radar.events.delivery import produce_confirmed
-from job_radar.events.relay import make_producer
+from job_radar.events.delivery import make_producer, produce_confirmed
 from job_radar.events.topics import Topic, dlq_topic, kafka_topic
 from job_radar.settings import EventSettings
 

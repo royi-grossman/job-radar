@@ -15,7 +15,8 @@ from sqlalchemy.exc import OperationalError
 
 from job_radar.db.api import make_engine
 from job_radar.events.api import EventSettings, Topic, kafka_topic
-from job_radar.events.relay import RELAY_LOCK_ID, RelayResult, make_producer, relay_once
+from job_radar.events.delivery import make_producer
+from job_radar.events.relay import RELAY_LOCK_ID, RelayResult, relay_once
 from tests.conftest import MigratedDb
 from tests.events.unit.kafka_util import create_topics, read_topic
 
@@ -179,7 +180,7 @@ def test_producer_is_idempotent_and_waits_for_all_replicas(
     def fake_producer(config: dict[str, Any]) -> None:
         captured.update(config)
 
-    monkeypatch.setattr("job_radar.events.relay.Producer", fake_producer)
+    monkeypatch.setattr("job_radar.events.delivery.Producer", fake_producer)
     make_producer(replace(event_settings, delivery_timeout_seconds=7.5))
     assert captured["enable.idempotence"] in (True, "true")
     assert captured["acks"] == "all"
