@@ -45,8 +45,12 @@ init-storage:
 init-events:
 	uv run python -m job_radar.events.topics
 
+# Send the dead letters of a topic back to it: make redrive TOPIC=posting.discovered
+redrive:
+	uv run python -m job_radar.events.redrive $(TOPIC)
+
 # Run the relay until interrupted: publishes the outbox to Kafka.
 relay:
 	uv run python -m job_radar.events.relay
 
-.PHONY: install lint format type test check up down migrate init-storage init-events relay
+.PHONY: install lint format type test check up down migrate init-storage init-events redrive relay

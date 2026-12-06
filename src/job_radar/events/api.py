@@ -10,6 +10,7 @@ from job_radar.events.consumer import (
     TemporaryKind,
 )
 from job_radar.events.outbox import ALLOWED_FIELDS, PAYLOAD_VERSION, enqueue
+from job_radar.events.redrive import redrive
 from job_radar.events.relay import RELAY_LOCK_ID, RelayResult, make_producer, relay_once, run_relay
 from job_radar.events.topics import (
     TOPIC_SPECS,
@@ -43,6 +44,7 @@ __all__ = [
     "ensure_topics",
     "kafka_topic",
     "make_producer",
+    "redrive",
     "relay_once",
     "retry_topic",
     "run_relay",
