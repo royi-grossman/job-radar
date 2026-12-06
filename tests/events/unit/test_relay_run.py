@@ -6,7 +6,9 @@ import subprocess
 import sys
 import threading
 import time
+from typing import Any, cast
 
+from confluent_kafka import KafkaError, KafkaException, Producer
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
@@ -88,6 +90,43 @@ def test_loop_survives_a_database_error(
         stop.set()
         thread.join(timeout=10)
     assert not thread.is_alive()
+
+
+class _FatalProducer:
+    """A producer whose every send fails with a fatal error."""
+
+    def __init__(self) -> None:
+        self.sends = 0
+
+    def produce(self, *_args: Any, **_kwargs: Any) -> None:
+        self.sends += 1
+        raise KafkaException(KafkaError(KafkaError._FATAL, "producer was fenced", fatal=True))
+
+    def poll(self, _timeout: float) -> int:
+        return 0
+
+
+def test_loop_replaces_a_producer_that_failed_for_good(
+    migrated_db: MigratedDb, event_settings: EventSettings
+) -> None:
+    name = kafka_topic(Topic.POSTING_CLASSIFIED, event_settings)
+    create_topics(event_settings, {name: 1})
+    ids = _insert(migrated_db.core, 2)
+    broken = _FatalProducer()
+    stop = threading.Event()
+    thread = threading.Thread(
+        target=run_relay,
+        args=(migrated_db.core, cast(Producer, broken), event_settings, stop),
+    )
+    thread.start()
+    try:
+        _wait_published(migrated_db.core, 2)
+    finally:
+        stop.set()
+        thread.join(timeout=10)
+    assert not thread.is_alive()
+    assert broken.sends >= 1
+    assert [int(m.headers["event_id"]) for m in read_topic(event_settings, name)] == ids
 
 
 def _relay_env(db: MigratedDb, settings: EventSettings) -> dict[str, str]:

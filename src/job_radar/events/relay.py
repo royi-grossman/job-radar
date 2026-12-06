@@ -17,7 +17,7 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.exc import SQLAlchemyError
 
 from job_radar.db.api import make_engine
-from job_radar.events.delivery import epoch_ms, make_producer, produce_confirmed
+from job_radar.events.delivery import DeliveryFailure, epoch_ms, make_producer, produce_confirmed
 from job_radar.events.topics import Topic, kafka_topic
 from job_radar.settings import EventSettings, core_url_from_env
 
@@ -45,6 +45,7 @@ class RelayResult:
     published: int
     locked_out: bool
     failed_id: int | None
+    producer_fatal: bool = False
 
 
 def _send(
@@ -55,8 +56,8 @@ def _send(
     payload: dict[str, Any],
     created_at: datetime,
     event_id: int,
-) -> bool:
-    """Produce one row's message and wait for its delivery report. True only if delivered."""
+) -> DeliveryFailure | None:
+    """Produce one row's message and wait for its delivery report. None only if delivered."""
     failure = produce_confirmed(
         producer,
         topic,
@@ -68,7 +69,7 @@ def _send(
     )
     if failure is not None:
         log.warning("event %s was not delivered: %s", event_id, failure)
-    return failure is None
+    return failure
 
 
 def relay_once(engine: Engine, producer: Producer, settings: EventSettings) -> RelayResult:
@@ -81,6 +82,7 @@ def relay_once(engine: Engine, producer: Producer, settings: EventSettings) -> R
     """
     published: list[int] = []
     failed_id: int | None = None
+    fatal = False
     with engine.begin() as conn:
         if not conn.execute(_TRY_LOCK, {"id": RELAY_LOCK_ID}).scalar_one():
             return RelayResult(published=0, locked_out=True, failed_id=None)
@@ -92,13 +94,17 @@ def relay_once(engine: Engine, producer: Producer, settings: EventSettings) -> R
                 log.error("outbox row %s has an unknown topic %r", row.id, row.topic)
                 failed_id = row.id
                 break
-            if not _send(producer, settings, name, row.key, row.payload, row.created_at, row.id):
+            failure = _send(producer, settings, name, row.key, row.payload, row.created_at, row.id)
+            if failure is not None:
                 failed_id = row.id
+                fatal = failure.fatal
                 break
             published.append(row.id)
         if published:
             conn.execute(_MARK_SENT, {"ids": published})
-    return RelayResult(published=len(published), locked_out=False, failed_id=failed_id)
+    return RelayResult(
+        published=len(published), locked_out=False, failed_id=failed_id, producer_fatal=fatal
+    )
 
 
 def run_relay(
@@ -107,12 +113,17 @@ def run_relay(
     """Repeat ``relay_once`` until ``stop`` is set.
 
     After a pass that published nothing (empty, locked out or failed) it waits
-    ``relay_poll_seconds``. A database error is logged and the loop goes on.
+    ``relay_poll_seconds``. A database error is logged and the loop goes on. After a fatal
+    producer error the producer is replaced, so that later passes can succeed.
     """
     while not stop.is_set():
         published = 0
         try:
-            published = relay_once(engine, producer, settings).published
+            result = relay_once(engine, producer, settings)
+            published = result.published
+            if result.producer_fatal:
+                log.error("the producer failed for good; creating a new one")
+                producer = make_producer(settings)
         except SQLAlchemyError:
             log.exception("relay pass failed")
         if published == 0:
