@@ -1,13 +1,8 @@
-"""Events: transactional outbox + idempotent consumer. [Seaglass]
+"""Events: ops.outbox and ops.processed_event.
 
 Revision ID: 0002_events_outbox
 Revises: 0001
 Create Date: 2026-12-05
-
-``ops.outbox`` (event queue; relay marks ``published_at`` after publish) and
-``ops.processed_event`` (idempotent consumer; PK ``(consumer, event_id)``;
-``at`` default now(); insert ``ON CONFLICT DO NOTHING``; no retention). Grants
-for ``app_core`` + ``app_api``; relay + consumers run as ``app_core``.
 """
 
 from collections.abc import Sequence
@@ -69,7 +64,7 @@ def upgrade() -> None:
         schema="ops",
     )
 
-    # Grants: relay + consumers (app_core) and API (app_api) may use events tables.
+    # Grants for the relay and consumers (app_core) and the API (app_api).
     for role in APP_ROLES:
         op.execute(f"GRANT USAGE ON SCHEMA ops TO {role}")
         op.execute(f"GRANT SELECT, INSERT, UPDATE, DELETE ON {', '.join(EVENTS_TABLES)} TO {role}")

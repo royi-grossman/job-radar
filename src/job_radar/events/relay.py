@@ -1,33 +1,4 @@
-"""Transactional-outbox relay + shared Kafka producer/consumer. [Seaglass]
-
-``relay_once``: read ``ops.outbox WHERE published_at IS NULL ORDER BY id``;
-for each produce to ``topic`` (``key`` bytes; ``value`` valid JSON payload; not
-``json.loads`` on invalid; not double-encoded); ``producer.produce``;
-``producer.flush()``; check undelivered == 0; ONLY after successful publish
-``published_at = now()`` in an own short scoped transaction; on failure leave
-``published_at`` NULL (at-least-once; republish on restart; no loss; consumers
-dedup). ``event_id`` == ``ops.outbox.id``; no personal data. One shared
-``Producer``. Kafka bootstrap servers from ``bootstrap_servers`` /
-``kafka_bootstrap_servers`` / ``Settings.kafka_bootstrap_servers``; not
-scattered ``os.environ``.
-
-Transaction scope. The relay NEVER commits (or rolls back) the caller's
-``Session`` / ``Connection`` and never reads inside the caller's transaction.
-``session`` is preserved (a SQLAlchemy ``Session`` OR ``Connection`` OR
-``Engine``); ``engine=`` is honored (``engine or session`` source resolution;
-no signature break; ``**_extra`` tolerated). Each relay database effect runs
-in its own short transaction on a separate connection obtained from the
-resolved ``Engine``: ``_fetch_unpublished`` (read snapshot) and
-``_mark_published`` (single-row ``UPDATE`` + commit). Read committed is
-applied explicitly where the backend supports it (PostgreSQL default is read
-committed anyway); only committed outbox rows are read, never caller-
-uncommitted state. ``published_at`` is set ONLY after ``_produce`` succeeds
-(produce + ``flush(timeout=...)`` + undelivered == 0); a publish failure
-leaves ``published_at`` NULL; a mark failure after a successful publish leaves
-the row unpublished; already-published rows are skipped; ``ORDER BY id``;
-``limit`` honored. Kafka is not part of any Postgres transaction; delivery is
-at-least-once; consumers deduplicate (see consumer.py).
-"""
+"""Relay: publishes unsent ``ops.outbox`` rows to Kafka."""
 
 from __future__ import annotations
 
@@ -44,15 +15,11 @@ from job_radar.settings import Settings
 DEFAULT_KAFKA_BOOTSTRAP_SERVERS = "localhost:9092"
 DEFAULT_CONSUMER_ISOLATION_LEVEL = "read_committed"
 
-# produce + flush(timeout=...); check undelivered == 0; broker-down must not block forever.
 FLUSH_TIMEOUT_SECONDS = 5.0
 MESSAGE_TIMEOUT_MS = 30000
 
-# `session` may be a SQLAlchemy Session OR a Connection (or Engine).
 DbSource = Session | Connection | Engine
 
-# Read committed isolation for the relay's own short scoped transactions.
-# PostgreSQL defaults to read committed anyway; applied explicitly where safe.
 READ_COMMITTED_ISOLATION_LEVEL = "READ COMMITTED"
 _READ_COMMITTED_DIALECTS = frozenset({"postgresql"})
 
@@ -87,12 +54,7 @@ __all__ = [
 
 
 def make_producer(bootstrap_servers: str) -> Producer:
-    """confluent-kafka ``Producer`` builder for ``bootstrap.servers``.
-
-    ``message.timeout.ms`` bounded so broker-down cannot block forever;
-    ``flush(timeout=...)`` + undelivered check. One shared producer per app —
-    prefer :func:`shared_producer`.
-    """
+    """Kafka producer with a bounded message timeout."""
     return Producer(
         {
             "bootstrap.servers": bootstrap_servers,
@@ -103,7 +65,7 @@ def make_producer(bootstrap_servers: str) -> Producer:
 
 
 def shared_producer(bootstrap_servers: str | None = None) -> Producer:
-    """One shared ``Producer`` per bootstrap-servers string."""
+    """One shared producer per bootstrap-servers string."""
     servers = bootstrap_servers or DEFAULT_KAFKA_BOOTSTRAP_SERVERS
     producer = _SHARED_PRODUCERS.get(servers)
     if producer is None:
@@ -113,13 +75,7 @@ def shared_producer(bootstrap_servers: str | None = None) -> Producer:
 
 
 def make_consumer(bootstrap_servers: str, group_id: str) -> KafkaConsumer:
-    """confluent-kafka ``Consumer`` in a consumer group; manual commit.
-
-    ``auto.offset.reset=earliest``; ``enable.auto.commit=false``;
-    ``isolation.level=read_committed``; ``group.id``; ``bootstrap.servers``;
-    commit after processing; reset offset supported (``seek`` / committed
-    offset reset to earliest).
-    """
+    """Kafka consumer in a group; manual offset commit."""
     return KafkaConsumer(
         {
             "bootstrap.servers": bootstrap_servers,
@@ -138,11 +94,7 @@ def _produce(
     value: bytes,
     event_id: int | None = None,
 ) -> None:
-    """produce + flush(timeout) + check undelivered == 0; KafkaException handled.
-
-    Kafka header ``event_id`` == ``ops.outbox.id`` (no PII); ``value`` stays
-    original valid JSON (not double-encoded); ``key`` original id bytes.
-    """
+    """Produce one message with an ``event_id`` header and wait for the flush."""
     headers: list[tuple[str, str | bytes | None]] | None = None
     if event_id is not None:
         headers = [("event_id", str(event_id).encode("utf-8"))]
@@ -159,25 +111,13 @@ def _produce(
 
 
 def _apply_read_committed(conn: Connection) -> None:
-    """Explicit read committed where the backend supports it (PostgreSQL default).
-
-    PostgreSQL's default isolation is read committed; setting it explicitly is
-    safe. Backends that reject the value are left at their default (not forced).
-    Must be called before any transaction begins on ``conn``.
-    """
+    """Use read committed where the backend supports it."""
     if conn.dialect.name in _READ_COMMITTED_DIALECTS:
         conn.execution_options(isolation_level=READ_COMMITTED_ISOLATION_LEVEL)
 
 
 def _source_engine(source: DbSource) -> Engine:
-    """Resolve a standalone ``Engine`` for relay-owned short transactions.
-
-    Never returns the caller's own ``Session`` / ``Connection``: relay database
-    effects run on a separate connection from this ``Engine`` so caller
-    transaction state is neither read nor committed. ``Engine`` is preserved;
-    a ``Connection``'s underlying ``Engine`` is used; a ``Session`` is unbound
-    via ``get_bind()`` (``Engine`` or ``Connection``).
-    """
+    """Resolve an ``Engine`` so relay work runs on its own connection."""
     if isinstance(source, Engine):
         return source
     if isinstance(source, Connection):
@@ -192,13 +132,7 @@ def _source_engine(source: DbSource) -> Engine:
 
 
 def _fetch_unpublished(source: DbSource, limit: int | None) -> list[Row[Any]]:
-    """Unpublished rows ordered by id; optional limit.
-
-    Read on a relay-owned short read-committed transaction on a separate
-    connection; NOT inside the caller's transaction; never caller-uncommitted
-    rows; the caller session is not touched. Only committed outbox rows are
-    returned. Ordered ``published_at IS NULL ORDER BY id``; ``limit`` honored.
-    """
+    """Unpublished rows ordered by id, read on their own connection."""
     sql = _UNPUBLISHED_SQL
     if limit is not None:
         sql = f"{sql} LIMIT {int(limit)}"
@@ -206,23 +140,18 @@ def _fetch_unpublished(source: DbSource, limit: int | None) -> list[Row[Any]]:
     engine = _source_engine(source)
     with engine.connect() as conn:
         _apply_read_committed(conn)
-        with conn.begin():  # short scoped read txn; committed snapshot; not caller-uncommitted
+        with conn.begin():
             rows = conn.execute(statement).all()
     return list(rows)
 
 
 def _mark_published(source: DbSource, outbox_id: int) -> None:
-    """``published_at = now()`` in own short scoped txn; called only after successful publish.
-
-    Own transaction on a separate connection; commits THAT transaction only;
-    never commits the caller's ``Session`` / ``Connection``. On failure the
-    row stays ``published_at IS NULL`` (at-least-once; republish on restart).
-    """
+    """Set ``published_at`` in its own short transaction."""
     params = {"id": outbox_id}
     engine = _source_engine(source)
     with engine.connect() as conn:
         _apply_read_committed(conn)
-        with conn.begin():  # short scoped write txn; not the caller's txn
+        with conn.begin():
             conn.execute(_MARK_PUBLISHED_SQL, params)
 
 
@@ -236,28 +165,8 @@ def relay_once(
     limit: int | None = None,
     **_extra: object,
 ) -> int:
-    """One relay pass; returns number of events published.
-
-    ``session`` may be a SQLAlchemy ``Session`` OR ``Connection`` (or
-    ``Engine``). ``engine=`` is honored (``engine or session`` source
-    resolution); ``session`` path preserved; ``**_extra`` tolerated; no
-    signature break. ``limit`` honored; reads ``published_at IS NULL ORDER BY
-    id``.
-
-    Transaction scope: the caller's ``Session`` / ``Connection`` is NEVER
-    committed, rolled back or read inside its transaction. ``_fetch_unpublished``
-    and each ``_mark_published`` run in their own short scoped transaction on a
-    separate connection from the resolved ``Engine``; read committed applied
-    where safe. ``_produce`` (``event_id`` == ``ops.outbox.id``; correct
-    ``topic``/``key``/payload; no PII added) must succeed (produce +
-    ``flush(timeout=...)`` + undelivered == 0) BEFORE ``published_at=now()``;
-    a publish failure leaves ``published_at`` NULL; a mark failure after a
-    successful publish leaves the row unpublished; already-published skipped;
-    no loss; at-least-once; Kafka not part of the Postgres transaction;
-    consumers dedup. One shared ``Producer``; bootstrap servers from args or
-    ``Settings``.
-    """
-    source: DbSource = engine or session  # engine honored; session path preserved; no caller commit
+    """One relay pass; returns the number of events published."""
+    source: DbSource = engine or session
 
     servers = (
         bootstrap_servers
@@ -274,18 +183,17 @@ def relay_once(
         outbox_id = int(mapping["id"])
         topic = str(mapping["topic"])
         key = str(mapping["key"]).encode("utf-8")
-        value = str(mapping["payload_json"]).encode("utf-8")  # valid JSON, not double-encoded
+        value = str(mapping["payload_json"]).encode("utf-8")
         try:
             _produce(kafka_producer, topic, key, value, event_id=outbox_id)
         except KafkaException:
-            # publish failed: leave published_at NULL; republish on restart; no loss
+            # leave published_at NULL; the next pass publishes it again
             continue
-        _mark_published(source, outbox_id)  # only after successful publish; own short txn
+        _mark_published(source, outbox_id)
         published += 1
     return published
 
 
-# Aliases resolved by tests (_events_api.relay_run tries these names in order).
 run_once = relay_once
 tick = relay_once
 publish_pending = relay_once

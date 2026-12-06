@@ -1,8 +1,4 @@
-"""Kafka topics, dead-letter naming, and consumer groups. [Seaglass]
-
-Five fact topics, exactly; ``<topic>.dlq`` separate; consumer groups. Spec
-docs/03-architecture.md A.3.11; docs/adr/0003-kafka-outbox.md.
-"""
+"""Kafka topic names."""
 
 from __future__ import annotations
 
@@ -22,7 +18,6 @@ class Topic(StrEnum):
     SOURCE_RUN = "source.run"
 
 
-# The five topics, exactly. Tuple; membership-friendly (== by string value).
 TOPICS: tuple[Topic, ...] = (
     Topic.COMPANY_CHANGED,
     Topic.POSTING_DISCOVERED,
@@ -31,7 +26,6 @@ TOPICS: tuple[Topic, ...] = (
     Topic.SOURCE_RUN,
 )
 
-# Module-level string aliases (spec-pinned names; ``Topic`` members are strings).
 COMPANY_CHANGED = Topic.COMPANY_CHANGED
 POSTING_DISCOVERED = Topic.POSTING_DISCOVERED
 POSTING_CLASSIFIED = Topic.POSTING_CLASSIFIED

@@ -1,13 +1,4 @@
-"""Transactional outbox. [Seaglass]
-
-``ops.outbox`` (and ``ops.processed_event``) are written in the caller's own
-transaction; nothing here commits. ``enqueue`` writes one ``ops.outbox`` row;
-``json.dumps`` is always applied; payload is valid JSON; ids only (no personal
-data); ``key`` is an id. ``event_id`` == ``ops.outbox.id``. Relay reads
-unpublished rows ordered by ``id``.
-
-Re-exports ``Outbox`` / ``ProcessedEvent`` (defined in ``job_radar.db.models``).
-"""
+"""Transactional outbox: events are written in the caller's transaction."""
 
 from __future__ import annotations
 
@@ -43,12 +34,7 @@ def _key_to_str(key: Any) -> str:
 
 
 def enqueue(session: Session, *, topic: Topic | str, key: Any, payload: Payload) -> Outbox:
-    """Write one ``ops.outbox`` row in the caller's transaction; flush, not commit.
-
-    ``topic`` a known ``Topic`` or string; ``key`` an id; ``payload`` always
-    serialized with ``json.dumps`` (must be JSON-able; ids only; no personal
-    data). Raises ``TypeError`` if ``payload`` is not JSON-serializable.
-    """
+    """Write one ``ops.outbox`` row in the caller's transaction; flushes, never commits."""
     serialized = json.dumps(dict(payload))  # always; valid JSON; not double-encoded
     normalized: dict[str, Any] = json.loads(serialized)  # plain JSON-able data
     row = Outbox(topic=str(topic), key=_key_to_str(key), payload=normalized)

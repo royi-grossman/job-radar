@@ -1,12 +1,4 @@
-"""Events: transactional outbox + Kafka KRaft + idempotent consumers. [Seaglass]
-
-Public surface (submodules ``topics``/``outbox``/``relay``/``consumer`` and
-``__init__``). ``handle_event``; ``bypass_idempotency`` (spec-pinned name AND
-keyword); ``Outbox``; ``ProcessedEvent``; ``consumers``; ``work``; ``Topic``;
-``TOPICS``; ``Consumer``; ``dlq_topic``; ``DLQ_SUFFIX``; ``POSTING_DISCOVERED``
-etc.; ``enqueue``; ``relay_once`` (+ aliases); ``make_producer``;
-``make_consumer``.
-"""
+"""Events: transactional outbox, Kafka and idempotent consumers."""
 
 from __future__ import annotations
 

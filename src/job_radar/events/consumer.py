@@ -1,30 +1,4 @@
-"""Idempotent consumer + retry/DLQ. [Seaglass]
-
-``handle_event``: effectively-once in one transaction; ``work``: up to N
-attempts with a savepoint per attempt, then ``<topic>.dlq`` + retire.
-
-* ``handle_event(session, consumer, event_id, *, own_write=None, handler=None,
-  apply=None, bypass_idempotency=False) -> None`` — callback = ``own_write or
-  handler or apply``; SAME transaction; if not ``bypass_idempotency`` and
-  ``(consumer, event_id)`` already in ``ops.processed_event`` no-op; else run
-  callback then ``INSERT ... ON CONFLICT DO NOTHING``; rollback rolls back
-  insert + callback; ``at`` default now(); ``event_id`` = ``ops.outbox.id``;
-  ``bypass_idempotency=True`` reprocess + re-apply even if already processed
-  (still ``ON CONFLICT DO NOTHING``); does NOT commit.
-* ``work(...)`` — attempts up to ``max_attempts`` (3); savepoint per attempt;
-  on final failure rollback own write, produce ``<topic>.dlq`` (original
-  payload + error/attempt info; no PII; key preserved; NOT inside rolled-back
-  DB txn), ``INSERT ... ON CONFLICT DO NOTHING`` retire, commit; no auto-retry
-  after DLQ; already processed/retired -> skip; consumer continues; no infinite
-  loop; ``KafkaException``. Kafka + Postgres cannot be atomic; NOT
-  exactly-once; at-least-once + idempotent. Robust order: rollback own write
-  -> produce DLQ (must actually deliver; ``KafkaException`` propagates;
-  nothing retired/committed on DLQ failure; nothing dropped) -> retire +
-  commit. If commit fails AFTER DLQ delivery, the event may not be retired
-  (redelivery + duplicate DLQ possible; at-least-once; consumers dedup); the
-  remaining duplicate-DLQ/redelivery window cannot be eliminated.
-* ``bypass_idempotency`` spec-pinned name + keyword; default ``False``; ``consumers`` registry.
-"""
+"""Idempotent consumer helpers: ``handle_event`` and ``work`` (retry, then dead-letter)."""
 
 from __future__ import annotations
 
@@ -39,17 +13,12 @@ from sqlalchemy.orm import Session
 from job_radar.events.topics import Consumer, Topic, consumers, dlq_topic
 from job_radar.settings import Settings
 
-# Callback type: consumer's own write; result ignored. Resolved own_write or handler or apply.
 Callback = Callable[[], object]
 
-# Spec-pinned name AND keyword ``bypass_idempotency=`` on ``handle_event``.
-# Module value is the safe default ``False``; callers opt IN with keyword
-# ``bypass_idempotency=True``. Never ``True`` by default (no silent reprocess).
 bypass_idempotency = False
 
 DEFAULT_MAX_ATTEMPTS = 3
 
-# produce + flush(timeout=...); check undelivered == 0; broker-down must not block forever.
 FLUSH_TIMEOUT_SECONDS = 5.0
 
 _IS_PROCESSED = text(
@@ -60,7 +29,6 @@ _INSERT_PROCESSED = text(
     "VALUES (:consumer, :event_id) ON CONFLICT DO NOTHING"
 )
 
-# ``consumer`` group names; re-exported.
 __all__ = ["Callback", "Consumer", "bypass_idempotency", "consumers", "handle_event", "work"]
 
 
@@ -91,15 +59,7 @@ def handle_event(
     apply: Callback | None = None,
     bypass_idempotency: bool = False,
 ) -> None:
-    """Idempotently apply an event in the caller's transaction; does NOT commit.
-
-    callback = ``own_write or handler or apply``. If not ``bypass_idempotency``
-    and ``(consumer, event_id)`` already in ``ops.processed_event``: no-op
-    (callback not run, nothing inserted). Else run callback, then insert
-    ``ON CONFLICT DO NOTHING``. With ``bypass_idempotency=True`` reprocess +
-    re-apply even if already processed (still ``ON CONFLICT DO NOTHING``).
-    Rollback rolls back insert + callback. Same transaction as own write.
-    """
+    """Apply an event once per consumer in the caller's transaction; never commits."""
     consumer_name = _consumer_name(consumer)
     callback = _resolve_callback(own_write, handler, apply)
 
@@ -117,7 +77,7 @@ def _key_bytes(key: str | bytes) -> bytes:
 
 
 def _jsonable(value: Any) -> Any:
-    """Best-effort JSON-able copy of original payload (no PII added)."""
+    """JSON-safe copy of the payload."""
     try:
         return json.loads(json.dumps(value))
     except (TypeError, ValueError):
@@ -135,7 +95,7 @@ def _dlq_message(
     event_id: int,
     key: bytes,
 ) -> dict[str, Any]:
-    """Original payload + error/attempt info; no PII added; key preserved."""
+    """Original payload plus error and attempt info."""
     return {
         "payload": _jsonable(payload),
         "error": f"{type(error).__name__}: {error}",
@@ -151,10 +111,7 @@ def _dlq_message(
 
 
 def _produce_dlq(producer: Producer, topic: str, key: bytes, value: bytes) -> None:
-    """Produce to ``<topic>.dlq``; flush; check undelivered; KafkaException handled.
-
-    Called NOT inside the DB transaction that gets rolled back.
-    """
+    """Produce to the dead-letter topic and wait for the flush."""
     try:
         producer.produce(topic, key=key, value=value)
     except (KafkaException, BufferError) as exc:
@@ -172,7 +129,7 @@ def _shared_producer(
     bootstrap_servers: str | None = None,
     settings: Settings | None = None,
 ) -> Producer:
-    """Passed producer, else relay's shared producer from Settings/bootstrap."""
+    """The given producer, else the shared one."""
     if producer is not None:
         return producer
     from job_radar.events.relay import shared_producer
@@ -200,36 +157,7 @@ def work(
     bootstrap_servers: str | None = None,
     settings: Settings | None = None,
 ) -> None:
-    """Attempt up to ``max_attempts``; savepoint per attempt; DLQ + retire on final failure.
-
-    callback = ``own_write or handler or apply``. If already
-    ``(consumer, event_id)`` processed/retired -> skip (no auto-retry).
-    ``bypass_idempotency`` is honored by ``handle_event``; ``work`` retires
-    via ``ops.processed_event`` (``ON CONFLICT DO NOTHING``).
-
-    On final handler failure (after ``max_attempts`` attempts / savepoints):
-    rollback own write + clear txn; produce ``<topic>.dlq`` NOT inside any
-    rolled-back DB transaction (original payload + error/attempt info; no PII;
-    key preserved); retire ``processed_event``; commit; consumer continues;
-    no auto-retry after DLQ; no infinite loop. Ordering (robust; Kafka +
-    Postgres cannot be atomic; NOT exactly-once; at-least-once + idempotent):
-
-    1. rollback own write (own write never persisted);
-    2. produce DLQ and verify delivery (``produce`` + ``flush(timeout=...)`` +
-       undelivered == 0); if ``_produce_dlq`` raises ``KafkaException`` the DLQ
-       was NOT actually delivered -> do NOT silently mark processed, do NOT
-       commit retire, leave DB clean, re-raise ``KafkaException`` (event not
-       dropped; appropriate continuation is caller's; nothing retired);
-    3. only after DLQ delivered: ``INSERT ... ON CONFLICT DO NOTHING`` retire
-       + commit.
-
-    If commit (step 3) fails after DLQ delivery, the event may remain
-    unretired (redelivery); the DLQ message was already emitted, so a retry
-    can produce a duplicate DLQ; consumers dedup; this remaining
-    duplicate-DLQ / redelivery possibility cannot be eliminated because
-    Kafka and Postgres are not one transaction. ``KafkaException`` requirement
-    preserved (propagated; not converted to success).
-    """
+    """Try up to ``max_attempts`` times, then dead-letter and mark the event processed."""
     consumer_name = _consumer_name(consumer)
     callback = _resolve_callback(own_write, handler, apply)
     topic_str = topic.value if isinstance(topic, Topic) else str(topic)

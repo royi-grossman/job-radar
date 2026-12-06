@@ -247,13 +247,7 @@ class PostingSourceRow(Base):
 
 
 class Outbox(Base):
-    """Transactional-outbox row: one event, written in the same transaction.
-
-    Relay reads ``published_at IS NULL`` ordered by ``id``, publishes to Kafka,
-    and sets ``published_at`` only after a successful publish. ``event_id`` ==
-    ``id``; keys are ids only (no personal data); ``payload`` is valid JSONB.
-    [Seaglass]
-    """
+    """One event, written in the caller's transaction; the relay sets ``published_at``."""
 
     __tablename__ = "outbox"
     __table_args__ = (
@@ -270,12 +264,7 @@ class Outbox(Base):
 
 
 class ProcessedEvent(Base):
-    """Idempotent-consumer record: ``(consumer, event_id)`` seen, in same txn.
-
-    ``event_id`` == ``ops.outbox.id``; ``at`` defaults to ``now()``; PK
-    ``(consumer, event_id)``; insert ``ON CONFLICT DO NOTHING``; no retention.
-    [Seaglass]
-    """
+    """Marks that a consumer handled an event (``event_id`` is ``ops.outbox.id``)."""
 
     __tablename__ = "processed_event"
     __table_args__ = ({"schema": "ops"},)

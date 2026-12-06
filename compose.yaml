@@ -76,22 +76,17 @@ services:
     depends_on:
       - s3-admin
 
-  # Apache Kafka in KRaft mode (no ZooKeeper; Kafka 4+; official apache/kafka).
-  # Single-node broker+controller. Two PLAINTEXT listeners: in-compose
-  # `kafka:9092` + host `localhost:9092`. Uses KAFKA_* env (NOT KAFKA_CFG_*,
-  # NOT redpanda). Confluent `bootstrap.servers`; consumer groups; manual
-  # offset commit; `isolation.level=read_committed`. [Seaglass]
+  # Apache Kafka in KRaft mode: one node that is broker and controller.
+  # In-compose clients use kafka:9092, host clients use localhost:9092.
   kafka:
     image: apache/kafka:4.0.0
     restart: unless-stopped
     ports:
-      # host localhost:9092 -> container HOST listener; in-compose kafka:9092 (PLAINTEXT)
       - "127.0.0.1:9092:29092"
     environment:
       KAFKA_NODE_ID: "1"
       KAFKA_PROCESS_ROLES: broker,controller
       KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093,HOST://0.0.0.0:29092
-      # in-compose kafka:9092 + host localhost:9092
       KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,HOST://localhost:9092
       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,HOST:PLAINTEXT
       KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT

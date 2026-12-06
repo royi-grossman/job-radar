@@ -81,12 +81,7 @@ DEFAULT_KAFKA_BOOTSTRAP_SERVERS = "localhost:9092"
 
 @dataclass(slots=True, frozen=True)
 class Settings:
-    """Process-wide settings. [Seaglass]
-
-    Kafka bootstrap servers (comma-separated ``host:port`` list); read from
-    ``RADAR_KAFKA_BOOTSTRAP_SERVERS`` by :meth:`from_env`, default
-    ``localhost:9092``. Not ad-hoc scattered ``os.environ`` reads.
-    """
+    """Kafka connection settings, read from ``RADAR_KAFKA_BOOTSTRAP_SERVERS``."""
 
     kafka_bootstrap_servers: str = DEFAULT_KAFKA_BOOTSTRAP_SERVERS
 
