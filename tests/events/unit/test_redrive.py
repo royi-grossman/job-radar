@@ -3,10 +3,11 @@
 import os
 import subprocess
 import sys
+import time
 from collections.abc import Iterator
 
 import pytest
-from confluent_kafka import Producer
+from confluent_kafka import Consumer, Producer, TopicPartition
 from sqlalchemy.orm import Session
 
 from job_radar.events.api import (
@@ -144,3 +145,37 @@ def test_command_line_prints_the_count_and_rejects_unknown_topics(
     unknown = _run_cli(event_settings, "no.such.topic")
     assert unknown.returncode == 2
     assert unknown.stdout.strip() == ""
+
+
+def test_a_dead_letter_without_a_value_is_redriven_without_a_value(
+    event_settings: EventSettings, producer: Producer
+) -> None:
+    producer.produce(
+        dlq_topic(TOPIC, event_settings), key=b"k", value=None, headers=[("event_id", b"7")]
+    )
+    assert producer.flush(10) == 0
+
+    assert redrive(event_settings, TOPIC) == 1
+
+    target = kafka_topic(TOPIC, event_settings)
+    reader = Consumer(
+        {
+            "bootstrap.servers": event_settings.kafka_bootstrap_servers,
+            "group.id": f"reader-{target}",
+            "enable.auto.commit": False,
+        }
+    )
+    try:
+        partitions = reader.list_topics(target, timeout=10).topics[target].partitions
+        reader.assign([TopicPartition(target, p, 0) for p in partitions])
+        deadline = time.monotonic() + 20
+        found = None
+        while found is None and time.monotonic() < deadline:
+            found = reader.poll(1.0)
+            if found is not None and found.error() is not None:
+                found = None
+    finally:
+        reader.close()
+    assert found is not None
+    assert found.key() == b"k"
+    assert found.value() is None

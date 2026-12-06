@@ -118,7 +118,7 @@ def _republish(
             producer,
             target,
             key=msg.key(),
-            value=msg.value() or b"",
+            value=msg.value(),
             headers=[(k, v) for k, v in event_id if v is not None],
             timestamp_ms=max(msg.timestamp()[1], 0),
             timeout_seconds=settings.delivery_timeout_seconds,
