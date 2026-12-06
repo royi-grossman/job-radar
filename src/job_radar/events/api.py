@@ -1,5 +1,6 @@
 """Public surface of the events module; other modules import only from here."""
 
+from job_radar.events.cleanup import delete_processed_events, delete_published_outbox
 from job_radar.events.consumer import (
     ConsumerRunner,
     ConsumerSpec,
@@ -39,6 +40,8 @@ __all__ = [
     "TemporaryKind",
     "Topic",
     "TopicSpec",
+    "delete_processed_events",
+    "delete_published_outbox",
     "dlq_topic",
     "enqueue",
     "ensure_topics",
