@@ -1,7 +1,7 @@
 """Public surface of the events module; other modules import only from here."""
 
 from job_radar.events.outbox import ALLOWED_FIELDS, PAYLOAD_VERSION, enqueue
-from job_radar.events.relay import RelayResult, make_producer, relay_once
+from job_radar.events.relay import RELAY_LOCK_ID, RelayResult, make_producer, relay_once
 from job_radar.events.topics import (
     TOPIC_SPECS,
     Topic,
@@ -15,6 +15,7 @@ from job_radar.settings import EventSettings
 __all__ = [
     "ALLOWED_FIELDS",
     "PAYLOAD_VERSION",
+    "RELAY_LOCK_ID",
     "TOPIC_SPECS",
     "EventSettings",
     "RelayResult",

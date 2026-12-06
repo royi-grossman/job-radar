@@ -16,7 +16,7 @@ from sqlalchemy.engine import Engine
 from job_radar.events.topics import Topic, kafka_topic
 from job_radar.settings import EventSettings
 
-__all__ = ["RelayResult", "make_producer", "relay_once"]
+__all__ = ["RELAY_LOCK_ID", "RelayResult", "make_producer", "relay_once"]
 
 log = logging.getLogger("job_radar.events")
 
@@ -25,7 +25,10 @@ ONE_MS: Final = timedelta(milliseconds=1)
 # librdkafka reports every message within message.timeout.ms; this is only a safety margin.
 REPORT_GRACE_SECONDS: Final = 5.0
 POLL_SECONDS: Final = 0.05
+# Postgres advisory lock key: only the relay that holds it may publish ("jr_relay").
+RELAY_LOCK_ID: Final = 0x6A725F72656C6179
 
+_TRY_LOCK = text("SELECT pg_try_advisory_xact_lock(:id)")
 _SELECT_UNSENT = text(
     "SELECT id, topic, key, payload, created_at FROM ops.outbox "
     "WHERE published_at IS NULL ORDER BY id LIMIT :limit"
@@ -105,12 +108,16 @@ def _send(
 def relay_once(engine: Engine, producer: Producer, settings: EventSettings) -> RelayResult:
     """Publish up to ``relay_batch_size`` unsent rows in id order.
 
-    Stops at the first row that is not confirmed. Confirmed rows are marked in one
+    The pass is one transaction that holds an advisory lock, so only one relay publishes at a
+    time. If another relay holds the lock, nothing is read and ``locked_out`` is set.
+    The pass stops at the first row that is not confirmed. Confirmed rows are marked in one
     update; the failed row and everything after it stay unsent for the next pass.
     """
     published: list[int] = []
     failed_id: int | None = None
     with engine.begin() as conn:
+        if not conn.execute(_TRY_LOCK, {"id": RELAY_LOCK_ID}).scalar_one():
+            return RelayResult(published=0, locked_out=True, failed_id=None)
         rows = conn.execute(_SELECT_UNSENT, {"limit": settings.relay_batch_size}).all()
         for row in rows:
             try:

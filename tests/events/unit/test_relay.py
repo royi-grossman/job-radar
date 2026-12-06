@@ -1,17 +1,21 @@
 """relay_once against real Postgres (as radar_core) and a real Kafka."""
 
+import contextlib
 import json
 import logging
+import threading
 from dataclasses import replace
 from typing import Any
 
 import pytest
 from confluent_kafka import Producer
 from sqlalchemy import text
-from sqlalchemy.engine import Engine
+from sqlalchemy.engine import Connection, Engine
+from sqlalchemy.exc import OperationalError
 
+from job_radar.db.api import make_engine
 from job_radar.events.api import EventSettings, Topic, kafka_topic
-from job_radar.events.relay import make_producer, relay_once
+from job_radar.events.relay import RELAY_LOCK_ID, RelayResult, make_producer, relay_once
 from tests.conftest import MigratedDb
 from tests.events.unit.kafka_util import create_topics, read_topic
 
@@ -181,3 +185,58 @@ def test_producer_is_idempotent_and_waits_for_all_replicas(
     assert captured["acks"] == "all"
     assert captured["message.timeout.ms"] == 7500
     assert captured["bootstrap.servers"] == event_settings.kafka_bootstrap_servers
+
+
+def _hold_lock(db: MigratedDb) -> tuple[Connection, int]:
+    """A separate session that holds the relay lock; returns it with its backend pid."""
+    conn = db.owner.connect()
+    conn.execute(text("SELECT pg_advisory_lock(:id)"), {"id": RELAY_LOCK_ID})
+    return conn, conn.execute(text("SELECT pg_backend_pid()")).scalar_one()
+
+
+def test_a_locked_out_relay_reads_nothing_and_takes_over_when_the_holder_dies(
+    migrated_db: MigratedDb, event_settings: EventSettings, producer: Producer
+) -> None:
+    name = kafka_topic(Topic.POSTING_CLASSIFIED, event_settings)
+    create_topics(event_settings, {name: 1})
+    _insert(migrated_db.core, "posting.classified", "1", 2)
+    holder, pid = _hold_lock(migrated_db)
+    try:
+        result = relay_once(migrated_db.core, producer, event_settings)
+        assert (result.published, result.locked_out, result.failed_id) == (0, True, None)
+        assert len(_unsent(migrated_db.core)) == 2
+        with migrated_db.owner.connect() as admin:
+            admin.execute(text("SELECT pg_terminate_backend(:pid)"), {"pid": pid})
+            admin.commit()
+    finally:
+        with contextlib.suppress(OperationalError):
+            holder.close()
+
+    result = relay_once(migrated_db.core, producer, event_settings)
+    assert (result.published, result.locked_out) == (2, False)
+
+
+def test_two_relays_running_at_once_publish_each_event_once_in_order(
+    migrated_db: MigratedDb, event_settings: EventSettings
+) -> None:
+    name = kafka_topic(Topic.POSTING_CLASSIFIED, event_settings)
+    create_topics(event_settings, {name: 1})
+    ids = _insert(migrated_db.core, "posting.classified", "5", 50)
+    other = make_engine(migrated_db.core.url.render_as_string(hide_password=False))
+    results: list[RelayResult] = []
+
+    def run(engine: Engine) -> None:
+        producer = make_producer(event_settings)
+        results.extend(relay_once(engine, producer, event_settings) for _ in range(3))
+
+    threads = [threading.Thread(target=run, args=(engine,)) for engine in (migrated_db.core, other)]
+    try:
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+    finally:
+        other.dispose()
+
+    assert sum(r.published for r in results) == 50
+    assert [int(m.headers["event_id"]) for m in read_topic(event_settings, name)] == ids
