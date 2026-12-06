@@ -41,4 +41,8 @@ migrate:
 init-storage:
 	uv run python -m job_radar.rawstore.setup
 
-.PHONY: install lint format type test check up down migrate init-storage
+# Run the relay until interrupted: publishes the outbox to Kafka.
+relay:
+	uv run python -m job_radar.events.relay
+
+.PHONY: install lint format type test check up down migrate init-storage relay

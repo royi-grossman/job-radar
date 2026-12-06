@@ -42,6 +42,12 @@ class DbSettings:
         return cls(owner_url=owner, core_url=core, api_url=api)
 
 
+def core_url_from_env(env: Mapping[str, str] | None = None) -> str:
+    """The ``app_core`` database URL, for the relay and the consumers."""
+    (url,) = _require(os.environ if env is None else env, ("RADAR_DB_CORE_URL",))
+    return url
+
+
 @dataclass(slots=True, frozen=True)
 class RawStoreSettings:
     """Where and how raw responses are stored (any S3-compatible server)."""

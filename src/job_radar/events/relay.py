@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import logging
+import signal
+import threading
 import time
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -12,11 +15,13 @@ from typing import Any, Final
 from confluent_kafka import KafkaError, KafkaException, Producer
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
+from sqlalchemy.exc import SQLAlchemyError
 
+from job_radar.db.api import make_engine
 from job_radar.events.topics import Topic, kafka_topic
-from job_radar.settings import EventSettings
+from job_radar.settings import EventSettings, core_url_from_env
 
-__all__ = ["RELAY_LOCK_ID", "RelayResult", "make_producer", "relay_once"]
+__all__ = ["RELAY_LOCK_ID", "RelayResult", "make_producer", "relay_once", "run_relay"]
 
 log = logging.getLogger("job_radar.events")
 
@@ -133,3 +138,53 @@ def relay_once(engine: Engine, producer: Producer, settings: EventSettings) -> R
         if published:
             conn.execute(_MARK_SENT, {"ids": published})
     return RelayResult(published=len(published), locked_out=False, failed_id=failed_id)
+
+
+def run_relay(
+    engine: Engine, producer: Producer, settings: EventSettings, stop: threading.Event
+) -> None:
+    """Repeat ``relay_once`` until ``stop`` is set.
+
+    After a pass that published nothing (empty, locked out or failed) it waits
+    ``relay_poll_seconds``. A database error is logged and the loop goes on.
+    """
+    while not stop.is_set():
+        published = 0
+        try:
+            published = relay_once(engine, producer, settings).published
+        except SQLAlchemyError:
+            log.exception("relay pass failed")
+        if published == 0:
+            stop.wait(settings.relay_poll_seconds)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="python -m job_radar.events.relay")
+    parser.add_argument("--once", action="store_true", help="run one pass and exit")
+    args = parser.parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    settings = EventSettings.from_env()
+    engine = make_engine(core_url_from_env())
+    producer = make_producer(settings)
+    stop = threading.Event()
+    try:
+        if args.once:
+            result = relay_once(engine, producer, settings)
+            log.info(
+                "published=%s locked_out=%s failed_id=%s",
+                result.published,
+                result.locked_out,
+                result.failed_id,
+            )
+        else:
+            for signum in (signal.SIGINT, signal.SIGTERM):
+                signal.signal(signum, lambda *_: stop.set())
+            run_relay(engine, producer, settings, stop)
+    finally:
+        producer.flush(settings.delivery_timeout_seconds)
+        engine.dispose()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
