@@ -176,7 +176,6 @@ class ConsumerRunner:
                 "auto.offset.reset": "earliest",
             }
         )
-        self._consumer.subscribe(list(self._origins))
         self._producer: Producer | None = None
         self._streak = 0
         self._halted = False
@@ -186,6 +185,9 @@ class ConsumerRunner:
         self._held: set[tuple[str, int]] = set()
         # Retry partitions paused until a wall-clock time (seconds since the epoch).
         self._waiting: dict[tuple[str, int], float] = {}
+        self._consumer.subscribe(
+            list(self._origins), on_assign=self._on_assign, on_revoke=self._on_revoke
+        )
 
     def step(self, timeout: float = 1.0) -> Outcome:
         """Poll once and handle at most one message.
@@ -194,15 +196,15 @@ class ConsumerRunner:
         handles nothing until the health check passes.
         """
         if self._halted:
-            self._consumer.poll(timeout)
+            self._poll_paused(timeout)
             return Outcome.PAUSED
         self._resume_waiting()
         if self._down:
             if not self._healthy_now():
-                self._consumer.poll(timeout)  # keeps the group membership; paused gives nothing
+                self._poll_paused(timeout)
                 return Outcome.PAUSED
             skipped = self._held | self._waiting.keys()
-            self._consumer.resume(
+            self._resume(
                 [
                     tp
                     for tp in self._consumer.assignment()
@@ -212,7 +214,7 @@ class ConsumerRunner:
             self._down = False
             log.info("consumer %s resumed", self._spec.name)
         if self._held and self._healthy_now():
-            self._consumer.resume([TopicPartition(t, p) for t, p in self._held])
+            self._resume([TopicPartition(t, p) for t, p in self._held])
             self._held.clear()
         if self._waiting:  # do not sleep past the moment a waiting partition is due
             timeout = min(timeout, max(0.0, min(self._waiting.values()) - time.time()))
@@ -229,7 +231,7 @@ class ConsumerRunner:
             return self._process(msg)
         except _DependencyDown as exc:
             self._pause_all(str(exc))
-            self._consumer.seek(_position(msg))
+            self._seek(_position(msg))
             return Outcome.PAUSED
 
     def run(self, stop: threading.Event) -> None:
@@ -245,9 +247,70 @@ class ConsumerRunner:
 
     def _pause_all(self, reason: str) -> None:
         log.warning("consumer %s is paused: %s", self._spec.name, reason)
-        self._consumer.pause(self._consumer.assignment())
         self._down = True
         self._last_check = time.monotonic()
+        self._pause(self._consumer.assignment())
+
+    def _poll_paused(self, timeout: float) -> None:
+        """Poll to keep the group membership. A message that still arrives is put back."""
+        msg = self._consumer.poll(timeout)
+        if msg is not None and msg.error() is None:
+            tp = _position(msg)
+            self._pause([tp])
+            self._seek(tp)
+
+    def _on_assign(self, consumer: Consumer, partitions: list[TopicPartition]) -> None:
+        """After a rebalance the new partitions start unpaused: pause those that must stay so."""
+        consumer.assign(partitions)
+        if self._halted or self._down:
+            self._pause(partitions)
+        else:
+            keep = self._held | self._waiting.keys()
+            self._pause([tp for tp in partitions if (tp.topic, tp.partition) in keep])
+
+    def _on_revoke(self, _consumer: Consumer, partitions: list[TopicPartition]) -> None:
+        for tp in partitions:
+            self._held.discard((tp.topic, tp.partition))
+            self._waiting.pop((tp.topic, tp.partition), None)
+
+    def _pause(self, partitions: list[TopicPartition]) -> None:
+        self._for_each_assigned(self._consumer.pause, partitions)
+
+    def _resume(self, partitions: list[TopicPartition]) -> None:
+        self._for_each_assigned(self._consumer.resume, partitions)
+
+    def _seek(self, tp: TopicPartition) -> None:
+        try:
+            self._consumer.seek(tp)
+        except KafkaException as exc:  # no longer assigned: the next owner starts from the commit
+            log.debug(
+                "consumer %s: seek of %s[%s] skipped: %s",
+                self._spec.name,
+                tp.topic,
+                tp.partition,
+                exc,
+            )
+
+    def _for_each_assigned(
+        self, action: Callable[[list[TopicPartition]], None], partitions: list[TopicPartition]
+    ) -> None:
+        """Apply pause or resume; partitions that are no longer assigned are skipped."""
+        if not partitions:
+            return
+        try:
+            action(partitions)
+        except KafkaException:
+            for tp in partitions:
+                try:
+                    action([tp])
+                except KafkaException as exc:
+                    log.debug(
+                        "consumer %s: %s[%s] is no longer assigned: %s",
+                        self._spec.name,
+                        tp.topic,
+                        tp.partition,
+                        exc,
+                    )
 
     def _healthy_now(self) -> bool:
         """Run the health check, but at most every ``health_check_seconds``."""
@@ -264,7 +327,7 @@ class ConsumerRunner:
         now = time.time()
         due = [tp for tp, at in self._waiting.items() if at <= now]
         if due:
-            self._consumer.resume([TopicPartition(t, p) for t, p in due])
+            self._resume([TopicPartition(t, p) for t, p in due])
             for tp in due:
                 del self._waiting[tp]
 
@@ -348,7 +411,7 @@ class ConsumerRunner:
         self._streak += 1
         if self._streak >= self._settings.dead_letter_streak_limit and not self._halted:
             self._halted = True
-            self._consumer.pause(self._consumer.assignment())
+            self._pause(self._consumer.assignment())
             log.error(
                 "ALERT consumer=%s paused after %s dead letters in a row",
                 self._spec.name,
@@ -359,16 +422,16 @@ class ConsumerRunner:
     def _wait(self, msg: Message, not_before_ms: int) -> None:
         """Leave a retry message that is not due yet: pause its partition until then."""
         tp = _position(msg)
-        self._consumer.seek(tp)
-        self._consumer.pause([tp])
+        self._seek(tp)
+        self._pause([tp])
         self._waiting[(tp.topic, tp.partition)] = not_before_ms / 1000
 
     def _hold(self, msg: Message, reason: str) -> None:
         """Pause only this message's partition until the health check passes."""
         log.warning("consumer %s holds partition of %s: %s", self._spec.name, msg.topic(), reason)
         tp = _position(msg)
-        self._consumer.seek(tp)
-        self._consumer.pause([tp])
+        self._seek(tp)
+        self._pause([tp])
         self._held.add((tp.topic, tp.partition))
         self._last_check = time.monotonic()
 
