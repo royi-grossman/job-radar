@@ -7,17 +7,17 @@ import json
 import logging
 import signal
 import threading
-import time
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final
 
-from confluent_kafka import KafkaError, KafkaException, Producer
+from confluent_kafka import Producer
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import SQLAlchemyError
 
 from job_radar.db.api import make_engine
+from job_radar.events.delivery import produce_confirmed
 from job_radar.events.topics import Topic, kafka_topic
 from job_radar.settings import EventSettings, core_url_from_env
 
@@ -27,9 +27,6 @@ log = logging.getLogger("job_radar.events")
 
 EPOCH: Final = datetime(1970, 1, 1, tzinfo=UTC)
 ONE_MS: Final = timedelta(milliseconds=1)
-# librdkafka reports every message within message.timeout.ms; this is only a safety margin.
-REPORT_GRACE_SECONDS: Final = 5.0
-POLL_SECONDS: Final = 0.05
 # Postgres advisory lock key: only the relay that holds it may publish ("jr_relay").
 RELAY_LOCK_ID: Final = 0x6A725F72656C6179
 
@@ -50,20 +47,6 @@ class RelayResult:
     published: int
     locked_out: bool
     failed_id: int | None
-
-
-class _Delivery:
-    """The delivery report of one message."""
-
-    __slots__ = ("done", "error")
-
-    def __init__(self) -> None:
-        self.done = False
-        self.error: KafkaError | None = None
-
-    def __call__(self, err: KafkaError | None, _msg: object) -> None:
-        self.done = True
-        self.error = err
 
 
 def make_producer(settings: EventSettings) -> Producer:
@@ -87,27 +70,19 @@ def _send(
     created_at: datetime,
     event_id: int,
 ) -> bool:
-    """Produce one message and wait for its delivery report. True only if it was delivered."""
-    delivery = _Delivery()
-    try:
-        producer.produce(
-            topic,
-            key=key.encode("utf-8"),
-            value=json.dumps(payload, separators=(",", ":")).encode("utf-8"),
-            headers=[("event_id", str(event_id).encode("ascii"))],
-            timestamp=(created_at - EPOCH) // ONE_MS,
-            on_delivery=delivery,
-        )
-    except (KafkaException, BufferError) as exc:
-        log.warning("event %s could not be queued: %s", event_id, exc)
-        return False
-    deadline = time.monotonic() + settings.delivery_timeout_seconds + REPORT_GRACE_SECONDS
-    while not delivery.done and time.monotonic() < deadline:
-        producer.poll(POLL_SECONDS)
-    if not delivery.done or delivery.error is not None:
-        log.warning("event %s was not delivered: %s", event_id, delivery.error or "no report")
-        return False
-    return True
+    """Produce one row's message and wait for its delivery report. True only if delivered."""
+    failure = produce_confirmed(
+        producer,
+        topic,
+        key=key.encode("utf-8"),
+        value=json.dumps(payload, separators=(",", ":")).encode("utf-8"),
+        headers=[("event_id", str(event_id).encode("ascii"))],
+        timestamp_ms=(created_at - EPOCH) // ONE_MS,
+        timeout_seconds=settings.delivery_timeout_seconds,
+    )
+    if failure is not None:
+        log.warning("event %s was not delivered: %s", event_id, failure)
+    return failure is None
 
 
 def relay_once(engine: Engine, producer: Producer, settings: EventSettings) -> RelayResult:

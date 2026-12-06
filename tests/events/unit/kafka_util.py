@@ -3,7 +3,7 @@
 import time
 from dataclasses import dataclass
 
-from confluent_kafka import Consumer, TopicPartition
+from confluent_kafka import Consumer, ConsumerGroupTopicPartitions, TopicPartition
 from confluent_kafka.admin import AdminClient
 from confluent_kafka.cimpl import NewTopic
 
@@ -73,3 +73,29 @@ def read_topic(settings: EventSettings, topic: str) -> list[Msg]:
         return messages
     finally:
         consumer.close()
+
+
+def committed_offset(settings: EventSettings, group: str, topic: str, partition: int) -> int:
+    """The offset the group has committed for one partition (-1001 when none)."""
+    consumer = Consumer(
+        {
+            "bootstrap.servers": settings.kafka_bootstrap_servers,
+            "group.id": group,
+            "enable.auto.commit": False,
+        }
+    )
+    try:
+        (tp,) = consumer.committed([TopicPartition(topic, partition)], timeout=10)
+        return tp.offset
+    finally:
+        consumer.close()
+
+
+def move_committed_offset(
+    settings: EventSettings, group: str, topic: str, partition: int, offset: int
+) -> None:
+    """Set the group's committed offset (the group must have no active members)."""
+    admin = AdminClient({"bootstrap.servers": settings.kafka_bootstrap_servers})
+    request = ConsumerGroupTopicPartitions(group, [TopicPartition(topic, partition, offset)])
+    for future in admin.alter_consumer_group_offsets([request]).values():
+        future.result(30)
