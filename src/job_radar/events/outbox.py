@@ -6,7 +6,6 @@ import json
 from collections.abc import Mapping
 from typing import Any
 
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from job_radar.db.models import Outbox, ProcessedEvent
@@ -16,8 +15,6 @@ __all__ = [
     "Outbox",
     "ProcessedEvent",
     "enqueue",
-    "read_unpublished",
-    "unpublished",
 ]
 
 # Payload is a JSON object (ids only; no personal data); always json.dumps-able.
@@ -41,15 +38,3 @@ def enqueue(session: Session, *, topic: Topic | str, key: Any, payload: Payload)
     session.add(row)
     session.flush()  # caller owns the transaction; no commit here
     return row
-
-
-def read_unpublished(session: Session, *, limit: int | None = None) -> list[Outbox]:
-    """Unpublished rows (``published_at IS NULL``) ordered by ``id``."""
-    stmt = select(Outbox).where(Outbox.published_at.is_(None)).order_by(Outbox.id)
-    if limit is not None:
-        stmt = stmt.limit(limit)
-    return list(session.scalars(stmt).all())
-
-
-# Backwards-compatible alias name.
-unpublished = read_unpublished

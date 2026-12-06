@@ -41,18 +41,4 @@ migrate:
 init-storage:
 	uv run python -m job_radar.rawstore.setup
 
-.PHONY: install lint format type test check up down migrate init-storage replay-classifier
-
-# Replay `classifier`: reset the consumer-group offset to earliest on
-# posting.discovered. Needs kafka-consumer-groups on PATH and a running Kafka.
-RADAR_KAFKA_BOOTSTRAP_SERVERS ?= localhost:9092
-CLASSIFIER_CONSUMER_GROUP ?= classifier
-CLASSIFIER_TOPIC ?= posting.discovered
-
-replay-classifier:
-	kafka-consumer-groups \
-	  --bootstrap-server $(RADAR_KAFKA_BOOTSTRAP_SERVERS) \
-	  --group $(CLASSIFIER_CONSUMER_GROUP) \
-	  --topic $(CLASSIFIER_TOPIC) \
-	  --reset-offsets --to-earliest --execute
-	@echo "Reset $(CLASSIFIER_CONSUMER_GROUP) offset to earliest on $(CLASSIFIER_TOPIC); restart the classifier"
+.PHONY: install lint format type test check up down migrate init-storage
