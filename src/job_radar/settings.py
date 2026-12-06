@@ -97,8 +97,13 @@ def _read_count(env: Mapping[str, str], name: str, default: int) -> int:
     return value
 
 
-def _read_seconds(env: Mapping[str, str], name: str, default: float) -> float:
-    """A number of seconds, zero or more; an empty or missing variable gives ``default``."""
+def _read_seconds(
+    env: Mapping[str, str], name: str, default: float, *, positive: bool = False
+) -> float:
+    """A number of seconds, zero or more (more than zero if ``positive``).
+
+    An empty or missing variable gives ``default``.
+    """
     raw = env.get(name)
     if not raw:
         return default
@@ -106,8 +111,9 @@ def _read_seconds(env: Mapping[str, str], name: str, default: float) -> float:
         value = float(raw)
     except ValueError:
         raise SettingsError(f"{name} must be a number, got {raw!r}") from None
-    if not math.isfinite(value) or value < 0:
-        raise SettingsError(f"{name} must be zero or more, got {raw!r}")
+    if not math.isfinite(value) or value < 0 or (positive and value == 0):
+        rule = "more than zero" if positive else "zero or more"
+        raise SettingsError(f"{name} must be {rule}, got {raw!r}")
     return value
 
 
@@ -140,10 +146,13 @@ class EventSettings:
                 source, "RADAR_RELAY_BATCH_SIZE", defaults.relay_batch_size
             ),
             relay_poll_seconds=_read_seconds(
-                source, "RADAR_RELAY_POLL_SECONDS", defaults.relay_poll_seconds
+                source, "RADAR_RELAY_POLL_SECONDS", defaults.relay_poll_seconds, positive=True
             ),
             delivery_timeout_seconds=_read_seconds(
-                source, "RADAR_DELIVERY_TIMEOUT_SECONDS", defaults.delivery_timeout_seconds
+                source,
+                "RADAR_DELIVERY_TIMEOUT_SECONDS",
+                defaults.delivery_timeout_seconds,
+                positive=True,
             ),
             health_check_seconds=_read_seconds(
                 source, "RADAR_HEALTH_CHECK_SECONDS", defaults.health_check_seconds
@@ -159,9 +168,15 @@ class EventSettings:
                 source, "RADAR_RETRY_MAX_SECONDS", defaults.retry_max_seconds
             ),
             retry_limit_quota_seconds=_read_seconds(
-                source, "RADAR_RETRY_LIMIT_QUOTA_SECONDS", defaults.retry_limit_quota_seconds
+                source,
+                "RADAR_RETRY_LIMIT_QUOTA_SECONDS",
+                defaults.retry_limit_quota_seconds,
+                positive=True,
             ),
             retry_limit_other_seconds=_read_seconds(
-                source, "RADAR_RETRY_LIMIT_OTHER_SECONDS", defaults.retry_limit_other_seconds
+                source,
+                "RADAR_RETRY_LIMIT_OTHER_SECONDS",
+                defaults.retry_limit_other_seconds,
+                positive=True,
             ),
         )

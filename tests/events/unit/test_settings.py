@@ -66,8 +66,18 @@ def test_process_environment_is_the_default_source(monkeypatch: pytest.MonkeyPat
         ("RADAR_RETRY_BASE_SECONDS", "-1"),
         ("RADAR_RETRY_MAX_SECONDS", "nan"),
         ("RADAR_DELIVERY_TIMEOUT_SECONDS", "inf"),
+        ("RADAR_RELAY_POLL_SECONDS", "0"),
+        ("RADAR_DELIVERY_TIMEOUT_SECONDS", "0"),
+        ("RADAR_RETRY_LIMIT_QUOTA_SECONDS", "0"),
+        ("RADAR_RETRY_LIMIT_OTHER_SECONDS", "0"),
     ],
 )
 def test_bad_values_raise_and_name_the_variable(name: str, value: str) -> None:
     with pytest.raises(SettingsError, match=name):
         EventSettings.from_env({name: value})
+
+
+def test_a_zero_health_check_and_retry_delay_are_allowed() -> None:
+    env = {"RADAR_HEALTH_CHECK_SECONDS": "0", "RADAR_RETRY_BASE_SECONDS": "0"}
+    settings = EventSettings.from_env(env)
+    assert (settings.health_check_seconds, settings.retry_base_seconds) == (0.0, 0.0)
