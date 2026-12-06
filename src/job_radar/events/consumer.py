@@ -25,7 +25,7 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.exc import InterfaceError, OperationalError
 from sqlalchemy.orm import Session
 
-from job_radar.events.delivery import produce_confirmed
+from job_radar.events.delivery import epoch_ms, produce_confirmed
 from job_radar.events.relay import make_producer
 from job_radar.events.topics import TOPIC_SPECS, Topic, dlq_topic, kafka_topic, retry_topic
 from job_radar.settings import EventSettings
@@ -45,6 +45,9 @@ log = logging.getLogger("job_radar.events")
 HEALTH_TIMEOUT_SECONDS: Final = 5.0
 MAX_ERROR_LENGTH: Final = 500
 _NAME: Final = re.compile(r"^[a-z][a-z0-9_]*-v[0-9]+$")
+_FIRST_RUN = text(
+    "SELECT COALESCE(min(at), now()) FROM ops.processed_event WHERE consumer = :consumer"
+)
 _CLAIM = text(
     "INSERT INTO ops.processed_event (consumer, event_id) VALUES (:consumer, :event_id) "
     "ON CONFLICT DO NOTHING RETURNING event_id"
@@ -161,6 +164,10 @@ class ConsumerRunner:
                 self._origins[retry_topic(topic, settings)] = topic
         if not self._origins:
             raise ValueError("none of the topics has a retry topic")
+        with engine.connect() as conn:
+            first_run = conn.execute(_FIRST_RUN, {"consumer": spec.name}).scalar_one()
+        # Events created before this consumer version first ran are being caught up (replay).
+        self._first_run_ms = epoch_ms(first_run)
         self._consumer = Consumer(
             {
                 "bootstrap.servers": settings.kafka_bootstrap_servers,
@@ -289,7 +296,7 @@ class ConsumerRunner:
             key=key.decode("utf-8", "replace") if key else "",
             payload=payload,
             timestamp_ms=msg.timestamp()[1],
-            replay=False,
+            replay=msg.timestamp()[1] < self._first_run_ms or payload.get("replay") is True,
         )
 
     def _process(self, msg: Message) -> Outcome:

@@ -4,15 +4,23 @@ from __future__ import annotations
 
 import time
 from collections.abc import Sequence
+from datetime import UTC, datetime, timedelta
 from typing import Final
 
 from confluent_kafka import KafkaError, KafkaException, Producer
 
-__all__ = ["produce_confirmed"]
+__all__ = ["epoch_ms", "produce_confirmed"]
 
 # librdkafka reports every message within message.timeout.ms; this is only a safety margin.
 REPORT_GRACE_SECONDS: Final = 5.0
 POLL_SECONDS: Final = 0.05
+EPOCH: Final = datetime(1970, 1, 1, tzinfo=UTC)
+ONE_MS: Final = timedelta(milliseconds=1)
+
+
+def epoch_ms(moment: datetime) -> int:
+    """Milliseconds since the epoch of a timezone-aware time (exact, no float rounding)."""
+    return (moment - EPOCH) // ONE_MS
 
 
 class _Delivery:

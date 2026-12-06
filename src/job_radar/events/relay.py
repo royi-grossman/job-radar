@@ -8,7 +8,7 @@ import logging
 import signal
 import threading
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import datetime
 from typing import Any, Final
 
 from confluent_kafka import Producer
@@ -17,7 +17,7 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.exc import SQLAlchemyError
 
 from job_radar.db.api import make_engine
-from job_radar.events.delivery import produce_confirmed
+from job_radar.events.delivery import epoch_ms, produce_confirmed
 from job_radar.events.topics import Topic, kafka_topic
 from job_radar.settings import EventSettings, core_url_from_env
 
@@ -25,8 +25,6 @@ __all__ = ["RELAY_LOCK_ID", "RelayResult", "make_producer", "relay_once", "run_r
 
 log = logging.getLogger("job_radar.events")
 
-EPOCH: Final = datetime(1970, 1, 1, tzinfo=UTC)
-ONE_MS: Final = timedelta(milliseconds=1)
 # Postgres advisory lock key: only the relay that holds it may publish ("jr_relay").
 RELAY_LOCK_ID: Final = 0x6A725F72656C6179
 
@@ -77,7 +75,7 @@ def _send(
         key=key.encode("utf-8"),
         value=json.dumps(payload, separators=(",", ":")).encode("utf-8"),
         headers=[("event_id", str(event_id).encode("ascii"))],
-        timestamp_ms=(created_at - EPOCH) // ONE_MS,
+        timestamp_ms=epoch_ms(created_at),
         timeout_seconds=settings.delivery_timeout_seconds,
     )
     if failure is not None:
