@@ -5,6 +5,7 @@ from collections.abc import Iterator
 import pytest
 from confluent_kafka import Producer
 from sqlalchemy import text
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from job_radar.events.api import (
@@ -14,6 +15,7 @@ from job_radar.events.api import (
     EventSettings,
     Outcome,
     Topic,
+    dlq_topic,
     ensure_topics,
     make_producer,
     relay_once,
@@ -219,3 +221,72 @@ def test_a_new_version_handles_every_event_again_and_keeps_the_old_rows(
     assert processed(migrated_db, f"{stem}-v1") == before == sorted(ids)
     assert processed(migrated_db, f"{stem}-v2") == sorted(ids)
     assert company_count(migrated_db) == 8
+
+
+def _down_error() -> OperationalError:
+    return OperationalError("SELECT 1", {}, Exception("database is down"))
+
+
+def test_dependency_failure_pauses_without_commit_or_dead_letter_and_resumes(
+    migrated_db: MigratedDb,
+    event_settings: EventSettings,
+    producer: Producer,
+    runners: list[ConsumerRunner],
+) -> None:
+    name = consumer_name()
+    topic = topic_name(TOPIC, event_settings)
+    (event_id,) = publish(migrated_db, event_settings, producer, TOPIC, ["k"])
+    healthy = False
+    broken = True
+    calls: list[Event] = []
+
+    def handler(session: Session, event: Event) -> None:
+        calls.append(event)
+        if broken:
+            raise _down_error()
+        write_row_handler()(session, event)
+
+    runner = ConsumerRunner(
+        ConsumerSpec(name, (TOPIC,), handler),
+        migrated_db.core,
+        event_settings,
+        health_check=lambda: healthy,
+    )
+    runners.append(runner)
+
+    assert step_until(runner) is Outcome.PAUSED
+    assert [runner.step(timeout=0.2) for _ in range(3)] == [Outcome.PAUSED] * 3
+    assert len(calls) == 1  # the handler is not called while paused
+    assert processed(migrated_db, name) == []
+    partition = read_topic(event_settings, topic)[0].partition
+    assert committed_offset(event_settings, name, topic, partition) < 0
+    assert read_topic(event_settings, dlq_topic(TOPIC, event_settings)) == []
+
+    healthy = True
+    broken = False
+    assert step_until(runner) is Outcome.PROCESSED
+    assert processed(migrated_db, name) == [event_id]
+    assert company_count(migrated_db) == 1
+    assert committed_offset(event_settings, name, topic, partition) == 1
+
+
+def test_a_database_that_comes_back_lets_the_default_health_check_resume(
+    migrated_db: MigratedDb,
+    event_settings: EventSettings,
+    producer: Producer,
+    runners: list[ConsumerRunner],
+) -> None:
+    name = consumer_name()
+    publish(migrated_db, event_settings, producer, TOPIC, ["k"])
+    broken = True
+
+    def handler(session: Session, event: Event) -> None:
+        if broken:
+            raise _down_error()
+        write_row_handler()(session, event)
+
+    runner = ConsumerRunner(ConsumerSpec(name, (TOPIC,), handler), migrated_db.core, event_settings)
+    runners.append(runner)
+    assert step_until(runner) is Outcome.PAUSED
+    broken = False
+    assert step_until(runner, Outcome.PROCESSED) is Outcome.PROCESSED

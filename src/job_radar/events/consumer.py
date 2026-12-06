@@ -6,14 +6,16 @@ import json
 import logging
 import re
 import threading
+import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any, Final
 
-from confluent_kafka import Consumer, KafkaError, Message
+from confluent_kafka import Consumer, KafkaError, KafkaException, Message, TopicPartition
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
+from sqlalchemy.exc import InterfaceError, OperationalError
 from sqlalchemy.orm import Session
 
 from job_radar.events.topics import TOPIC_SPECS, Topic, kafka_topic, retry_topic
@@ -31,11 +33,16 @@ __all__ = [
 
 log = logging.getLogger("job_radar.events")
 
+HEALTH_TIMEOUT_SECONDS: Final = 5.0
 _NAME: Final = re.compile(r"^[a-z][a-z0-9_]*-v[0-9]+$")
 _CLAIM = text(
     "INSERT INTO ops.processed_event (consumer, event_id) VALUES (:consumer, :event_id) "
     "ON CONFLICT DO NOTHING RETURNING event_id"
 )
+
+
+class _DependencyDown(Exception):
+    """Postgres or Kafka cannot be reached: wait, do not retry or dead-letter."""
 
 
 @dataclass(slots=True, frozen=True)
@@ -101,6 +108,11 @@ def _header(msg: Message, name: str) -> bytes | None:
     return None
 
 
+def _position(msg: Message) -> TopicPartition:
+    """The topic, partition and offset of a message."""
+    return TopicPartition(msg.topic() or "", msg.partition() or 0, msg.offset() or 0)
+
+
 class ConsumerRunner:
     """Reads one consumer version's topics, one message per ``step``."""
 
@@ -135,9 +147,18 @@ class ConsumerRunner:
             }
         )
         self._consumer.subscribe(list(self._origins))
+        self._down = False
+        self._last_check = 0.0
 
     def step(self, timeout: float = 1.0) -> Outcome:
-        """Poll once and handle at most one message."""
+        """Poll once and handle at most one message.
+
+        While a dependency is down the runner is paused: ``step`` returns ``PAUSED`` and
+        handles nothing until the health check passes.
+        """
+        if self._down and not self._recovered():
+            self._consumer.poll(timeout)  # keeps the group membership alive; paused gives nothing
+            return Outcome.PAUSED
         msg = self._consumer.poll(timeout)
         if msg is None:
             return Outcome.IDLE
@@ -145,8 +166,14 @@ class ConsumerRunner:
         if error is not None:
             if error.code() == KafkaError._PARTITION_EOF:
                 return Outcome.IDLE
-            raise RuntimeError(str(error))
-        return self._process(msg)
+            self._pause_all(f"Kafka consumer error: {error}")
+            return Outcome.PAUSED
+        try:
+            return self._process(msg)
+        except _DependencyDown as exc:
+            self._pause_all(str(exc))
+            self._consumer.seek(_position(msg))
+            return Outcome.PAUSED
 
     def run(self, stop: threading.Event) -> None:
         """Call ``step`` until ``stop`` is set."""
@@ -155,6 +182,36 @@ class ConsumerRunner:
 
     def close(self) -> None:
         self._consumer.close()
+
+    def _pause_all(self, reason: str) -> None:
+        log.warning("consumer %s is paused: %s", self._spec.name, reason)
+        self._consumer.pause(self._consumer.assignment())
+        self._down = True
+        self._last_check = time.monotonic()
+
+    def _recovered(self) -> bool:
+        """Run the health check (at most every ``health_check_seconds``); resume when it passes."""
+        now = time.monotonic()
+        if now - self._last_check < self._settings.health_check_seconds:
+            return False
+        self._last_check = now
+        if not self._healthy():
+            return False
+        self._consumer.resume(self._consumer.assignment())
+        self._down = False
+        log.info("consumer %s resumed", self._spec.name)
+        return True
+
+    def _healthy(self) -> bool:
+        try:
+            if self._health_check is not None:
+                return self._health_check()
+            with self._engine.connect() as conn:
+                conn.execute(text("SELECT 1"))
+            self._consumer.list_topics(timeout=HEALTH_TIMEOUT_SECONDS)
+        except Exception:
+            return False
+        return True
 
     def _event(self, msg: Message) -> Event:
         raw_id = _header(msg, "event_id")
@@ -171,9 +228,19 @@ class ConsumerRunner:
 
     def _process(self, msg: Message) -> Outcome:
         event = self._event(msg)
-        handled = self._transaction(event)
-        self._consumer.commit(message=msg, asynchronous=False)
+        try:
+            handled = self._transaction(event)
+        except (OperationalError, InterfaceError) as exc:
+            raise _DependencyDown(f"database error: {exc}") from exc
+        self._commit(msg)
         return Outcome.PROCESSED if handled else Outcome.DUPLICATE
+
+    def _commit(self, msg: Message) -> None:
+        """Commit the offset (after the database commit)."""
+        try:
+            self._consumer.commit(message=msg, asynchronous=False)
+        except KafkaException as exc:
+            raise _DependencyDown(f"offset commit failed: {exc}") from exc
 
     def _transaction(self, event: Event) -> bool:
         """Claim the event and run the handler in one transaction. False for a duplicate."""
