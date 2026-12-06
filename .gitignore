@@ -40,3 +40,9 @@ Thumbs.db
 
 # Claude Code local settings
 .claude/settings.local.json
+
+# Local documentation and notes - not tracked in git (only README.md and git-related markdown are)
+docs/
+STATUS.md
+AGENTS.md
+CLAUDE.md

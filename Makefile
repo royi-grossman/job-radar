@@ -25,11 +25,11 @@ test:
 
 check: lint type test
 
-# Start the stack, wait until it is healthy, then migrate and create the bucket.
+# Start the stack, wait until it is healthy, then migrate and create the bucket and topics.
 # Safe to run again: nothing changes the second time.
 up:
 	$(COMPOSE) up -d --wait
-	$(MAKE) migrate init-storage
+	$(MAKE) migrate init-storage init-events
 
 # Stop the stack. Volumes (the data) are kept.
 down:
@@ -41,4 +41,16 @@ migrate:
 init-storage:
 	uv run python -m job_radar.rawstore.setup
 
-.PHONY: install lint format type test check up down migrate init-storage
+# Create the Kafka topics (with .retry and .dlq). Safe to run again.
+init-events:
+	uv run python -m job_radar.events.topics
+
+# Send the dead letters of a topic back to it: make redrive TOPIC=posting.discovered
+redrive:
+	uv run python -m job_radar.events.redrive $(TOPIC)
+
+# Run the relay until interrupted: publishes the outbox to Kafka.
+relay:
+	uv run python -m job_radar.events.relay
+
+.PHONY: install lint format type test check up down migrate init-storage init-events redrive relay

@@ -460,7 +460,7 @@ def test_schemas_and_tables_exist(pg: Pg) -> None:
         "posting",
         "posting_source_row",
     }
-    assert tables("ops") == {"source_cursor", "source_run"}
+    assert tables("ops") == {"source_cursor", "source_run", "outbox", "processed_event"}
     assert tables("pii") == set()
 
 
