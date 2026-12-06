@@ -223,7 +223,9 @@ def test_a_new_version_handles_every_event_again_and_keeps_the_old_rows(
 
 
 def _down_error() -> OperationalError:
-    return OperationalError("SELECT 1", {}, Exception("database is down"))
+    return OperationalError(
+        "SELECT 1", {}, Exception("database is down"), connection_invalidated=True
+    )
 
 
 def test_dependency_failure_pauses_without_commit_or_dead_letter_and_resumes(
@@ -289,3 +291,60 @@ def test_a_database_that_comes_back_lets_the_default_health_check_resume(
     assert step_until(runner) is Outcome.PAUSED
     broken = False
     assert step_until(runner, Outcome.PROCESSED) is Outcome.PROCESSED
+
+
+def test_an_operational_error_on_a_healthy_database_counts_as_a_failed_attempt(
+    migrated_db: MigratedDb,
+    event_settings: EventSettings,
+    producer: Producer,
+    runners: list[ConsumerRunner],
+) -> None:
+    name = consumer_name()
+    (event_id,) = publish(migrated_db, event_settings, producer, TOPIC, ["k"])
+    calls: list[Event] = []
+
+    def handler(session: Session, event: Event) -> None:
+        calls.append(event)
+        raise OperationalError("SELECT 1", {}, Exception("value too wide for the column"))
+
+    runner = ConsumerRunner(
+        ConsumerSpec(name, (TOPIC,), handler),
+        migrated_db.core,
+        event_settings,
+        health_check=lambda: True,
+    )
+    runners.append(runner)
+
+    assert step_until(runner) is Outcome.DEAD_LETTERED
+    assert len(calls) == event_settings.max_attempts
+    (dead,) = read_topic(event_settings, dlq_topic(TOPIC, event_settings))
+    assert int(dead.headers["event_id"]) == event_id
+    assert dead.headers["error_type"] == b"OperationalError"
+    assert processed(migrated_db, name) == []
+
+
+def test_an_operational_error_while_the_health_check_fails_pauses_instead(
+    migrated_db: MigratedDb,
+    event_settings: EventSettings,
+    producer: Producer,
+    runners: list[ConsumerRunner],
+) -> None:
+    name = consumer_name()
+    publish(migrated_db, event_settings, producer, TOPIC, ["k"])
+    calls: list[Event] = []
+
+    def handler(session: Session, event: Event) -> None:
+        calls.append(event)
+        raise OperationalError("SELECT 1", {}, Exception("server closed the connection"))
+
+    runner = ConsumerRunner(
+        ConsumerSpec(name, (TOPIC,), handler),
+        migrated_db.core,
+        event_settings,
+        health_check=lambda: False,
+    )
+    runners.append(runner)
+
+    assert step_until(runner) is Outcome.PAUSED
+    assert len(calls) == 1
+    assert read_topic(event_settings, dlq_topic(TOPIC, event_settings)) == []

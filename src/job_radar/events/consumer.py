@@ -387,11 +387,11 @@ class ConsumerRunner:
             attempts += 1
             try:
                 handled = self._transaction(event)
-            except (OperationalError, InterfaceError) as exc:
-                raise _DependencyDown(f"database error: {exc}") from exc
             except TemporaryError as exc:
                 return self._temporary(msg, event, exc)
             except Exception as exc:
+                if self._is_outage(exc):
+                    raise _DependencyDown(f"database error: {exc}") from exc
                 log.warning(
                     "consumer %s failed on event %s (attempt %s of %s): %s",
                     self._spec.name,
@@ -412,6 +412,18 @@ class ConsumerRunner:
             return Outcome.DUPLICATE
         self._streak = 0
         return Outcome.PROCESSED
+
+    def _is_outage(self, exc: Exception) -> bool:
+        """Whether a handler error means the database is gone, not that the event is bad.
+
+        An ``OperationalError`` also covers a bad query or a failed constraint, so it counts as
+        an outage only if the connection was invalidated or the health check fails right now.
+        """
+        if isinstance(exc, InterfaceError):
+            return True
+        if isinstance(exc, OperationalError):
+            return exc.connection_invalidated or not self._healthy()
+        return False
 
     def _dead_lettered(self) -> Outcome:
         """Count a dead letter; after too many in a row, pause until the process restarts."""
