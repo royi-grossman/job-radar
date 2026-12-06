@@ -2,39 +2,59 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Mapping
-from typing import Any
+from typing import Final
 
 from sqlalchemy.orm import Session
 
-from job_radar.db.models import Outbox, ProcessedEvent
+from job_radar.db.models import Outbox
 from job_radar.events.topics import Topic
 
-__all__ = [
-    "Outbox",
-    "ProcessedEvent",
-    "enqueue",
-]
+__all__ = ["ALLOWED_FIELDS", "PAYLOAD_VERSION", "enqueue"]
 
-# Payload is a JSON object (ids only; no personal data); always json.dumps-able.
-Payload = Mapping[str, Any]
-
-
-def _key_to_str(key: Any) -> str:
-    """Keys are ids; always stored as text."""
-    if isinstance(key, str):
-        return key
-    if isinstance(key, Topic):
-        return key.value
-    return str(key)
+PAYLOAD_VERSION: Final = 1
+ALLOWED_FIELDS: Final[frozenset[str]] = frozenset(
+    {"posting_id", "company_id", "board_id", "source_key", "lead_id", "run_id"}
+)
+MAX_STRING_LENGTH: Final = 64
 
 
-def enqueue(session: Session, *, topic: Topic | str, key: Any, payload: Payload) -> Outbox:
-    """Write one ``ops.outbox`` row in the caller's transaction; flushes, never commits."""
-    serialized = json.dumps(dict(payload))  # always; valid JSON; not double-encoded
-    normalized: dict[str, Any] = json.loads(serialized)  # plain JSON-able data
-    row = Outbox(topic=str(topic), key=_key_to_str(key), payload=normalized)
+def _check_field(name: str, value: object) -> None:
+    if name not in ALLOWED_FIELDS:
+        raise ValueError(f"field {name!r} is not allowed in an event payload")
+    if value is None or (isinstance(value, int) and not isinstance(value, bool)):
+        return
+    if isinstance(value, str):
+        if len(value) > MAX_STRING_LENGTH:
+            raise ValueError(f"field {name!r} is longer than {MAX_STRING_LENGTH} characters")
+        return
+    raise ValueError(f"field {name!r} must be an int, a short str or None")
+
+
+def enqueue(
+    session: Session,
+    topic: Topic,
+    key: int | str,
+    fields: Mapping[str, int | str | None],
+    *,
+    replay: bool = False,
+) -> int:
+    """Write one ``ops.outbox`` row in the caller's transaction and return its id.
+
+    The id is the event id. The row is flushed, never committed; a rollback removes it.
+    Nothing is written when the topic, key or fields are invalid.
+    """
+    if not isinstance(topic, Topic):
+        raise TypeError(f"topic must be a Topic, got {type(topic).__name__}")
+    if isinstance(key, bool) or not isinstance(key, int | str) or key == "":
+        raise ValueError("key must be a non-empty str or an int")
+    for name, value in fields.items():
+        _check_field(name, value)
+    row = Outbox(
+        topic=topic.value,
+        key=str(key),
+        payload={"v": PAYLOAD_VERSION, "replay": replay, **fields},
+    )
     session.add(row)
-    session.flush()  # caller owns the transaction; no commit here
-    return row
+    session.flush()
+    return row.id
