@@ -42,7 +42,7 @@ def produce_confirmed(
     topic: str,
     *,
     key: bytes | None,
-    value: bytes,
+    value: bytes | None,
     headers: Sequence[tuple[str, bytes]],
     timestamp_ms: int,
     timeout_seconds: float,
