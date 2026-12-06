@@ -12,13 +12,22 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any, Final
 
-from confluent_kafka import Consumer, KafkaError, KafkaException, Message, TopicPartition
+from confluent_kafka import (
+    Consumer,
+    KafkaError,
+    KafkaException,
+    Message,
+    Producer,
+    TopicPartition,
+)
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import InterfaceError, OperationalError
 from sqlalchemy.orm import Session
 
-from job_radar.events.topics import TOPIC_SPECS, Topic, kafka_topic, retry_topic
+from job_radar.events.delivery import produce_confirmed
+from job_radar.events.relay import make_producer
+from job_radar.events.topics import TOPIC_SPECS, Topic, dlq_topic, kafka_topic, retry_topic
 from job_radar.settings import EventSettings
 
 __all__ = [
@@ -34,6 +43,7 @@ __all__ = [
 log = logging.getLogger("job_radar.events")
 
 HEALTH_TIMEOUT_SECONDS: Final = 5.0
+MAX_ERROR_LENGTH: Final = 500
 _NAME: Final = re.compile(r"^[a-z][a-z0-9_]*-v[0-9]+$")
 _CLAIM = text(
     "INSERT INTO ops.processed_event (consumer, event_id) VALUES (:consumer, :event_id) "
@@ -108,6 +118,15 @@ def _header(msg: Message, name: str) -> bytes | None:
     return None
 
 
+def _int_header(msg: Message, name: str, default: int) -> int:
+    raw = _header(msg, name)
+    return int(raw) if raw is not None and raw.isdigit() else default
+
+
+def _now_ms() -> int:
+    return int(time.time() * 1000)
+
+
 def _position(msg: Message) -> TopicPartition:
     """The topic, partition and offset of a message."""
     return TopicPartition(msg.topic() or "", msg.partition() or 0, msg.offset() or 0)
@@ -147,8 +166,13 @@ class ConsumerRunner:
             }
         )
         self._consumer.subscribe(list(self._origins))
+        self._producer: Producer | None = None
         self._down = False
         self._last_check = 0.0
+        # Partitions paused after a temporary error on an ordered topic (until healthy).
+        self._held: set[tuple[str, int]] = set()
+        # Retry partitions paused until a wall-clock time (seconds since the epoch).
+        self._waiting: dict[tuple[str, int], float] = {}
 
     def step(self, timeout: float = 1.0) -> Outcome:
         """Poll once and handle at most one message.
@@ -156,12 +180,29 @@ class ConsumerRunner:
         While a dependency is down the runner is paused: ``step`` returns ``PAUSED`` and
         handles nothing until the health check passes.
         """
-        if self._down and not self._recovered():
-            self._consumer.poll(timeout)  # keeps the group membership alive; paused gives nothing
-            return Outcome.PAUSED
+        self._resume_waiting()
+        if self._down:
+            if not self._healthy_now():
+                self._consumer.poll(timeout)  # keeps the group membership; paused gives nothing
+                return Outcome.PAUSED
+            skipped = self._held | self._waiting.keys()
+            self._consumer.resume(
+                [
+                    tp
+                    for tp in self._consumer.assignment()
+                    if (tp.topic, tp.partition) not in skipped
+                ]
+            )
+            self._down = False
+            log.info("consumer %s resumed", self._spec.name)
+        if self._held and self._healthy_now():
+            self._consumer.resume([TopicPartition(t, p) for t, p in self._held])
+            self._held.clear()
+        if self._waiting:  # do not sleep past the moment a waiting partition is due
+            timeout = min(timeout, max(0.0, min(self._waiting.values()) - time.time()))
         msg = self._consumer.poll(timeout)
         if msg is None:
-            return Outcome.IDLE
+            return Outcome.PAUSED if self._held or self._waiting else Outcome.IDLE
         error = msg.error()
         if error is not None:
             if error.code() == KafkaError._PARTITION_EOF:
@@ -182,6 +223,9 @@ class ConsumerRunner:
 
     def close(self) -> None:
         self._consumer.close()
+        if self._producer is not None:
+            self._producer.flush(self._settings.delivery_timeout_seconds)
+            self._producer = None
 
     def _pause_all(self, reason: str) -> None:
         log.warning("consumer %s is paused: %s", self._spec.name, reason)
@@ -189,18 +233,24 @@ class ConsumerRunner:
         self._down = True
         self._last_check = time.monotonic()
 
-    def _recovered(self) -> bool:
-        """Run the health check (at most every ``health_check_seconds``); resume when it passes."""
+    def _healthy_now(self) -> bool:
+        """Run the health check, but at most every ``health_check_seconds``."""
         now = time.monotonic()
         if now - self._last_check < self._settings.health_check_seconds:
             return False
         self._last_check = now
-        if not self._healthy():
-            return False
-        self._consumer.resume(self._consumer.assignment())
-        self._down = False
-        log.info("consumer %s resumed", self._spec.name)
-        return True
+        return self._healthy()
+
+    def _resume_waiting(self) -> None:
+        """Resume the retry partitions whose wait is over."""
+        if not self._waiting:
+            return
+        now = time.time()
+        due = [tp for tp, at in self._waiting.items() if at <= now]
+        if due:
+            self._consumer.resume([TopicPartition(t, p) for t, p in due])
+            for tp in due:
+                del self._waiting[tp]
 
     def _healthy(self) -> bool:
         try:
@@ -228,12 +278,108 @@ class ConsumerRunner:
 
     def _process(self, msg: Message) -> Outcome:
         event = self._event(msg)
+        if self._retry:
+            not_before = _int_header(msg, "not_before_ms", 0)
+            if not_before > _now_ms():
+                self._wait(msg, not_before)
+                return Outcome.PAUSED
         try:
             handled = self._transaction(event)
         except (OperationalError, InterfaceError) as exc:
             raise _DependencyDown(f"database error: {exc}") from exc
+        except TemporaryError as exc:
+            return self._temporary(msg, event, exc)
         self._commit(msg)
         return Outcome.PROCESSED if handled else Outcome.DUPLICATE
+
+    def _wait(self, msg: Message, not_before_ms: int) -> None:
+        """Leave a retry message that is not due yet: pause its partition until then."""
+        tp = _position(msg)
+        self._consumer.seek(tp)
+        self._consumer.pause([tp])
+        self._waiting[(tp.topic, tp.partition)] = not_before_ms / 1000
+
+    def _hold(self, msg: Message, reason: str) -> None:
+        """Pause only this message's partition until the health check passes."""
+        log.warning("consumer %s holds partition of %s: %s", self._spec.name, msg.topic(), reason)
+        tp = _position(msg)
+        self._consumer.seek(tp)
+        self._consumer.pause([tp])
+        self._held.add((tp.topic, tp.partition))
+        self._last_check = time.monotonic()
+
+    def _temporary(self, msg: Message, event: Event, exc: TemporaryError) -> Outcome:
+        settings = self._settings
+        if not TOPIC_SPECS[event.topic].one_event_per_key:
+            self._hold(msg, f"temporary error: {exc}")
+            return Outcome.PAUSED
+        now = _now_ms()
+        parked_before = _int_header(msg, "retries", 0) if self._retry else 0
+        first_failed = _int_header(msg, "first_failed_ms", now) if self._retry else now
+        limit = (
+            settings.retry_limit_quota_seconds
+            if exc.kind is TemporaryKind.QUOTA
+            else settings.retry_limit_other_seconds
+        )
+        if now - first_failed > limit * 1000:
+            reason = f"retry limit of {limit:g} s for {exc.kind} errors passed: {exc}"
+            self._dead_letter(msg, event.topic, reason, type(exc).__name__, parked_before + 1)
+            self._commit(msg)
+            return Outcome.DEAD_LETTERED
+        retries = parked_before + 1
+        delay = min(
+            settings.retry_base_seconds * 2 ** min(retries - 1, 60), settings.retry_max_seconds
+        )
+        headers = [
+            ("event_id", str(event.event_id).encode("ascii")),
+            ("not_before_ms", str(now + int(delay * 1000)).encode("ascii")),
+            ("retries", str(retries).encode("ascii")),
+            ("first_failed_ms", str(first_failed).encode("ascii")),
+        ]
+        failure = produce_confirmed(
+            self._get_producer(),
+            retry_topic(event.topic, settings),
+            key=msg.key(),
+            value=msg.value() or b"",
+            headers=headers,
+            timestamp_ms=max(event.timestamp_ms, 0),
+            timeout_seconds=settings.delivery_timeout_seconds,
+        )
+        if failure is not None:
+            raise _DependencyDown(f"retry message was not delivered: {failure}")
+        self._commit(msg)
+        return Outcome.PARKED
+
+    def _dead_letter(
+        self, msg: Message, origin: Topic, error: str, error_type: str, attempts: int
+    ) -> None:
+        """Send the message to the dead-letter topic of ``origin`` and wait for the broker."""
+        headers: list[tuple[str, bytes]] = []
+        event_id = _header(msg, "event_id")
+        if event_id is not None:
+            headers.append(("event_id", event_id))
+        headers += [
+            ("error", error[:MAX_ERROR_LENGTH].encode("utf-8")),
+            ("error_type", error_type.encode("utf-8")),
+            ("consumer", self._spec.name.encode("utf-8")),
+            ("attempts", str(attempts).encode("ascii")),
+        ]
+        failure = produce_confirmed(
+            self._get_producer(),
+            dlq_topic(origin, self._settings),
+            key=msg.key(),
+            value=msg.value() or b"",
+            headers=headers,
+            timestamp_ms=max(msg.timestamp()[1], 0),
+            timeout_seconds=self._settings.delivery_timeout_seconds,
+        )
+        if failure is not None:
+            raise _DependencyDown(f"dead letter was not delivered: {failure}")
+
+    def _get_producer(self) -> Producer:
+        if self._producer is None:
+            self._producer = make_producer(self._settings)
+        return self._producer
 
     def _commit(self, msg: Message) -> None:
         """Commit the offset (after the database commit)."""
