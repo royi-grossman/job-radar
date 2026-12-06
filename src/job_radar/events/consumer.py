@@ -55,6 +55,10 @@ class _DependencyDown(Exception):
     """Postgres or Kafka cannot be reached: wait, do not retry or dead-letter."""
 
 
+class _Malformed(Exception):
+    """The message is not an event this runner can read."""
+
+
 @dataclass(slots=True, frozen=True)
 class Event:
     """One event as the handler sees it."""
@@ -167,6 +171,8 @@ class ConsumerRunner:
         )
         self._consumer.subscribe(list(self._origins))
         self._producer: Producer | None = None
+        self._streak = 0
+        self._halted = False
         self._down = False
         self._last_check = 0.0
         # Partitions paused after a temporary error on an ordered topic (until healthy).
@@ -180,6 +186,9 @@ class ConsumerRunner:
         While a dependency is down the runner is paused: ``step`` returns ``PAUSED`` and
         handles nothing until the health check passes.
         """
+        if self._halted:
+            self._consumer.poll(timeout)
+            return Outcome.PAUSED
         self._resume_waiting()
         if self._down:
             if not self._healthy_now():
@@ -265,10 +274,17 @@ class ConsumerRunner:
 
     def _event(self, msg: Message) -> Event:
         raw_id = _header(msg, "event_id")
-        payload = json.loads(msg.value() or b"")
+        if raw_id is None or not raw_id.isdigit():
+            raise _Malformed("the event_id header is missing or not a number")
+        try:
+            payload = json.loads(msg.value() or b"")
+        except ValueError:
+            raise _Malformed("the value is not JSON") from None
+        if not isinstance(payload, dict):
+            raise _Malformed("the value is not a JSON object")
         key = msg.key()
         return Event(
-            event_id=int(raw_id or b""),
+            event_id=int(raw_id),
             topic=self._origins[msg.topic() or ""],
             key=key.decode("utf-8", "replace") if key else "",
             payload=payload,
@@ -277,20 +293,61 @@ class ConsumerRunner:
         )
 
     def _process(self, msg: Message) -> Outcome:
-        event = self._event(msg)
+        try:
+            event = self._event(msg)
+        except _Malformed as exc:
+            origin = self._origins[msg.topic() or ""]
+            self._dead_letter(msg, origin, f"malformed message: {exc}", "MalformedMessage", 0)
+            self._commit(msg)
+            return self._dead_lettered()
         if self._retry:
             not_before = _int_header(msg, "not_before_ms", 0)
             if not_before > _now_ms():
                 self._wait(msg, not_before)
                 return Outcome.PAUSED
-        try:
-            handled = self._transaction(event)
-        except (OperationalError, InterfaceError) as exc:
-            raise _DependencyDown(f"database error: {exc}") from exc
-        except TemporaryError as exc:
-            return self._temporary(msg, event, exc)
+        attempts = 0
+        while True:
+            attempts += 1
+            try:
+                handled = self._transaction(event)
+            except (OperationalError, InterfaceError) as exc:
+                raise _DependencyDown(f"database error: {exc}") from exc
+            except TemporaryError as exc:
+                return self._temporary(msg, event, exc)
+            except Exception as exc:
+                log.warning(
+                    "consumer %s failed on event %s (attempt %s of %s): %s",
+                    self._spec.name,
+                    event.event_id,
+                    attempts,
+                    self._settings.max_attempts,
+                    exc,
+                )
+                if attempts < self._settings.max_attempts:
+                    continue
+                reason = f"{type(exc).__name__}: {exc}"
+                self._dead_letter(msg, event.topic, reason, type(exc).__name__, attempts)
+                self._commit(msg)
+                return self._dead_lettered()
+            break
         self._commit(msg)
-        return Outcome.PROCESSED if handled else Outcome.DUPLICATE
+        if not handled:
+            return Outcome.DUPLICATE
+        self._streak = 0
+        return Outcome.PROCESSED
+
+    def _dead_lettered(self) -> Outcome:
+        """Count a dead letter; after too many in a row, pause until the process restarts."""
+        self._streak += 1
+        if self._streak >= self._settings.dead_letter_streak_limit and not self._halted:
+            self._halted = True
+            self._consumer.pause(self._consumer.assignment())
+            log.error(
+                "ALERT consumer=%s paused after %s dead letters in a row",
+                self._spec.name,
+                self._streak,
+            )
+        return Outcome.DEAD_LETTERED
 
     def _wait(self, msg: Message, not_before_ms: int) -> None:
         """Leave a retry message that is not due yet: pause its partition until then."""
@@ -325,7 +382,7 @@ class ConsumerRunner:
             reason = f"retry limit of {limit:g} s for {exc.kind} errors passed: {exc}"
             self._dead_letter(msg, event.topic, reason, type(exc).__name__, parked_before + 1)
             self._commit(msg)
-            return Outcome.DEAD_LETTERED
+            return self._dead_lettered()
         retries = parked_before + 1
         delay = min(
             settings.retry_base_seconds * 2 ** min(retries - 1, 60), settings.retry_max_seconds

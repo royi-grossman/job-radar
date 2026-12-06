@@ -132,8 +132,7 @@ def test_a_failing_handler_leaves_neither_its_write_nor_the_processed_row(
 
     runner = ConsumerRunner(ConsumerSpec(name, (TOPIC,), handler), migrated_db.core, event_settings)
     runners.append(runner)
-    with pytest.raises(RuntimeError, match="boom"):
-        step_until(runner)
+    assert step_until(runner) is Outcome.DEAD_LETTERED
     assert company_count(migrated_db) == 0
     assert processed(migrated_db, name) == []
 
