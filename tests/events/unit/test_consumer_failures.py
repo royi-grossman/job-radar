@@ -80,7 +80,6 @@ def test_poison_event_is_tried_max_attempts_times_then_dead_lettered(
         write_row_handler()(session, event)
 
     runner, name = _open(runners, migrated_db, event_settings, handler)
-    name = name
 
     assert step_until(runner) is Outcome.DEAD_LETTERED
     assert calls == [ids[0]] * event_settings.max_attempts
@@ -230,7 +229,6 @@ def test_a_missing_dead_letter_topic_pauses_and_the_event_is_dead_lettered_once_
         write_row_handler()(session, event)
 
     runner, name = _open(runners, migrated_db, event_settings, handler, healthy=healthy)
-    name = name
 
     assert step_until(runner) is Outcome.PAUSED
     assert committed_offset(event_settings, name, topic, 0) < 0
