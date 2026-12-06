@@ -3,7 +3,6 @@
 import os
 import subprocess
 import sys
-import time
 
 from confluent_kafka import Producer
 from confluent_kafka.admin import AdminClient
@@ -22,12 +21,7 @@ from job_radar.events.api import (
 
 def _partitions(settings: EventSettings, name: str) -> int:
     admin = AdminClient({"bootstrap.servers": settings.kafka_bootstrap_servers})
-    deadline = time.monotonic() + 15
-    while True:
-        count = len(admin.list_topics(name, timeout=10).topics[name].partitions)
-        if count or time.monotonic() > deadline:
-            return count
-        time.sleep(0.2)
+    return len(admin.list_topics(name, timeout=10).topics[name].partitions)
 
 
 def _retention(settings: EventSettings, name: str) -> str:

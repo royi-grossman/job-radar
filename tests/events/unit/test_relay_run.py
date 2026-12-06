@@ -9,7 +9,7 @@ import time
 from typing import Any, cast
 
 from confluent_kafka import KafkaError, KafkaException, Producer
-from sqlalchemy import text
+from sqlalchemy import event, text
 from sqlalchemy.engine import Engine
 
 from job_radar.events.api import EventSettings, Topic, kafka_topic, make_producer, run_relay
@@ -31,6 +31,38 @@ def _insert(engine: Engine, n: int) -> list[int]:
         ]
 
 
+class _Counter:
+    """Counts what happens on an engine and sets ``reached`` after ``target`` of it."""
+
+    def __init__(self, target: int) -> None:
+        self.target = target
+        self.count = 0
+        self.reached = threading.Event()
+
+    def hit(self) -> None:
+        self.count += 1
+        if self.count >= self.target:
+            self.reached.set()
+
+
+def _count_passes(engine: Engine, target: int) -> _Counter:
+    """Counts the relay's passes (each one asks for the advisory lock)."""
+    counter = _Counter(target)
+
+    def listener(_conn: Any, _cursor: Any, statement: str, *_rest: Any) -> None:
+        if "pg_try_advisory_xact_lock" in statement:
+            counter.hit()
+
+    event.listen(engine, "before_cursor_execute", listener)
+    return counter
+
+
+def _count_errors(engine: Engine, target: int) -> _Counter:
+    counter = _Counter(target)
+    event.listen(engine, "handle_error", lambda _ctx: counter.hit())
+    return counter
+
+
 def _wait_published(engine: Engine, count: int, timeout: float = 30.0) -> None:
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
@@ -40,7 +72,7 @@ def _wait_published(engine: Engine, count: int, timeout: float = 30.0) -> None:
             ).scalar_one()
         if done >= count:
             return
-        time.sleep(0.1)
+        threading.Event().wait(0.1)
     raise AssertionError(f"{count} rows were not published in {timeout} s")
 
 
@@ -49,6 +81,7 @@ def test_loop_publishes_a_row_inserted_while_running_and_stops_on_request(
 ) -> None:
     name = kafka_topic(Topic.POSTING_CLASSIFIED, event_settings)
     create_topics(event_settings, {name: 1})
+    passes = _count_passes(migrated_db.core, 3)
     stop = threading.Event()
     thread = threading.Thread(
         target=run_relay,
@@ -56,7 +89,7 @@ def test_loop_publishes_a_row_inserted_while_running_and_stops_on_request(
     )
     thread.start()
     try:
-        time.sleep(0.3)  # let the loop do a few empty passes first
+        assert passes.reached.wait(30), "the loop did not run its empty passes"
         ids = _insert(migrated_db.core, 1)
         _wait_published(migrated_db.core, 1)
     finally:
@@ -73,6 +106,7 @@ def test_loop_survives_a_database_error(
     create_topics(event_settings, {name: 1})
     with migrated_db.owner.begin() as conn:
         conn.execute(text("ALTER TABLE ops.outbox RENAME TO outbox_away"))
+    errors = _count_errors(migrated_db.core, 2)
     stop = threading.Event()
     thread = threading.Thread(
         target=run_relay,
@@ -80,7 +114,7 @@ def test_loop_survives_a_database_error(
     )
     thread.start()
     try:
-        time.sleep(0.5)
+        assert errors.reached.wait(30), "the loop did not hit the database error twice"
         assert thread.is_alive()
         with migrated_db.owner.begin() as conn:
             conn.execute(text("ALTER TABLE ops.outbox_away RENAME TO outbox"))
