@@ -1,61 +1,128 @@
-"""Relay: publishes unsent ``ops.outbox`` rows to Kafka."""
+"""Relay: publishes unsent ``ops.outbox`` rows to Kafka in id order."""
 
 from __future__ import annotations
 
-from confluent_kafka import KafkaException, Producer
+import json
+import logging
+import time
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from typing import Any, Final
+
+from confluent_kafka import KafkaError, KafkaException, Producer
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
-FLUSH_TIMEOUT_SECONDS = 5.0
-MESSAGE_TIMEOUT_MS = 30000
+from job_radar.events.topics import Topic, kafka_topic
+from job_radar.settings import EventSettings
 
-_MARK_PUBLISHED_SQL = text("UPDATE ops.outbox SET published_at = now() WHERE id = :id")
+__all__ = ["RelayResult", "make_producer", "relay_once"]
 
-__all__ = ["make_producer", "relay_once"]
+log = logging.getLogger("job_radar.events")
+
+EPOCH: Final = datetime(1970, 1, 1, tzinfo=UTC)
+ONE_MS: Final = timedelta(milliseconds=1)
+# librdkafka reports every message within message.timeout.ms; this is only a safety margin.
+REPORT_GRACE_SECONDS: Final = 5.0
+POLL_SECONDS: Final = 0.05
+
+_SELECT_UNSENT = text(
+    "SELECT id, topic, key, payload, created_at FROM ops.outbox "
+    "WHERE published_at IS NULL ORDER BY id LIMIT :limit"
+)
+_MARK_SENT = text(
+    "UPDATE ops.outbox SET published_at = now() WHERE id = ANY(CAST(:ids AS bigint[]))"
+)
 
 
-def make_producer(bootstrap_servers: str) -> Producer:
-    """Kafka producer with a bounded message timeout."""
+@dataclass(slots=True, frozen=True)
+class RelayResult:
+    """What one pass did."""
+
+    published: int
+    locked_out: bool
+    failed_id: int | None
+
+
+class _Delivery:
+    """The delivery report of one message."""
+
+    __slots__ = ("done", "error")
+
+    def __init__(self) -> None:
+        self.done = False
+        self.error: KafkaError | None = None
+
+    def __call__(self, err: KafkaError | None, _msg: object) -> None:
+        self.done = True
+        self.error = err
+
+
+def make_producer(settings: EventSettings) -> Producer:
+    """An idempotent producer; every message gets a delivery report within the timeout."""
     return Producer(
         {
-            "bootstrap.servers": bootstrap_servers,
-            "message.timeout.ms": MESSAGE_TIMEOUT_MS,
-            "socket.timeout.ms": MESSAGE_TIMEOUT_MS,
+            "bootstrap.servers": settings.kafka_bootstrap_servers,
+            "enable.idempotence": True,
+            "acks": "all",
+            "message.timeout.ms": int(settings.delivery_timeout_seconds * 1000),
         }
     )
 
 
-def _produce(producer: Producer, topic: str, key: bytes, value: bytes, event_id: int) -> None:
-    """Produce one message with an ``event_id`` header and wait for the flush."""
-    headers: list[tuple[str, str | bytes | None]] = [("event_id", str(event_id).encode("ascii"))]
+def _send(
+    producer: Producer,
+    settings: EventSettings,
+    topic: str,
+    key: str,
+    payload: dict[str, Any],
+    created_at: datetime,
+    event_id: int,
+) -> bool:
+    """Produce one message and wait for its delivery report. True only if it was delivered."""
+    delivery = _Delivery()
     try:
-        producer.produce(topic, key=key, value=value, headers=headers)
+        producer.produce(
+            topic,
+            key=key.encode("utf-8"),
+            value=json.dumps(payload, separators=(",", ":")).encode("utf-8"),
+            headers=[("event_id", str(event_id).encode("ascii"))],
+            timestamp=(created_at - EPOCH) // ONE_MS,
+            on_delivery=delivery,
+        )
     except (KafkaException, BufferError) as exc:
-        raise KafkaException(f"produce failed for topic {topic}: {exc}") from exc
-    undelivered = producer.flush(timeout=FLUSH_TIMEOUT_SECONDS)
-    if undelivered != 0:
-        raise KafkaException(f"{undelivered} message(s) not delivered to {topic}")
+        log.warning("event %s could not be queued: %s", event_id, exc)
+        return False
+    deadline = time.monotonic() + settings.delivery_timeout_seconds + REPORT_GRACE_SECONDS
+    while not delivery.done and time.monotonic() < deadline:
+        producer.poll(POLL_SECONDS)
+    if not delivery.done or delivery.error is not None:
+        log.warning("event %s was not delivered: %s", event_id, delivery.error or "no report")
+        return False
+    return True
 
 
-def relay_once(engine: Engine, producer: Producer, *, limit: int | None = None) -> int:
-    """One relay pass over unsent rows in id order; returns the number published."""
-    sql = (
-        "SELECT id, topic, key, payload::text AS payload_json "
-        "FROM ops.outbox WHERE published_at IS NULL ORDER BY id"
-    )
-    params: dict[str, int] = {}
-    if limit is not None:
-        sql += " LIMIT :limit"
-        params["limit"] = limit
-    with engine.connect() as conn:
-        rows = conn.execute(text(sql), params).all()
-    published = 0
-    for outbox_id, topic, key, payload_json in rows:
-        try:
-            _produce(producer, topic, key.encode("utf-8"), payload_json.encode("utf-8"), outbox_id)
-        except KafkaException:
-            continue
-        with engine.begin() as conn:
-            conn.execute(_MARK_PUBLISHED_SQL, {"id": outbox_id})
-        published += 1
-    return published
+def relay_once(engine: Engine, producer: Producer, settings: EventSettings) -> RelayResult:
+    """Publish up to ``relay_batch_size`` unsent rows in id order.
+
+    Stops at the first row that is not confirmed. Confirmed rows are marked in one
+    update; the failed row and everything after it stay unsent for the next pass.
+    """
+    published: list[int] = []
+    failed_id: int | None = None
+    with engine.begin() as conn:
+        rows = conn.execute(_SELECT_UNSENT, {"limit": settings.relay_batch_size}).all()
+        for row in rows:
+            try:
+                name = kafka_topic(Topic(row.topic), settings)
+            except ValueError:
+                log.error("outbox row %s has an unknown topic %r", row.id, row.topic)
+                failed_id = row.id
+                break
+            if not _send(producer, settings, name, row.key, row.payload, row.created_at, row.id):
+                failed_id = row.id
+                break
+            published.append(row.id)
+        if published:
+            conn.execute(_MARK_SENT, {"ids": published})
+    return RelayResult(published=len(published), locked_out=False, failed_id=failed_id)
