@@ -4,6 +4,7 @@ Standard library only. There is no ``.env`` parsing here: Compose and ``make``
 load ``.env`` into the environment before the program starts.
 """
 
+import math
 import os
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -76,19 +77,85 @@ class RawStoreSettings:
         )
 
 
-DEFAULT_KAFKA_BOOTSTRAP_SERVERS = "localhost:9092"
+def _read_count(env: Mapping[str, str], name: str, default: int) -> int:
+    """A whole number of at least 1; an empty or missing variable gives ``default``."""
+    raw = env.get(name)
+    if not raw:
+        return default
+    try:
+        value = int(raw)
+    except ValueError:
+        raise SettingsError(f"{name} must be a whole number, got {raw!r}") from None
+    if value < 1:
+        raise SettingsError(f"{name} must be at least 1, got {value}")
+    return value
+
+
+def _read_seconds(env: Mapping[str, str], name: str, default: float) -> float:
+    """A number of seconds, zero or more; an empty or missing variable gives ``default``."""
+    raw = env.get(name)
+    if not raw:
+        return default
+    try:
+        value = float(raw)
+    except ValueError:
+        raise SettingsError(f"{name} must be a number, got {raw!r}") from None
+    if not math.isfinite(value) or value < 0:
+        raise SettingsError(f"{name} must be zero or more, got {raw!r}")
+    return value
 
 
 @dataclass(slots=True, frozen=True)
-class Settings:
-    """Kafka connection settings, read from ``RADAR_KAFKA_BOOTSTRAP_SERVERS``."""
+class EventSettings:
+    """Settings of the relay, the consumers and the topics (all ``RADAR_`` variables)."""
 
-    kafka_bootstrap_servers: str = DEFAULT_KAFKA_BOOTSTRAP_SERVERS
+    kafka_bootstrap_servers: str = "localhost:9092"
+    topic_prefix: str = ""
+    relay_batch_size: int = 500
+    relay_poll_seconds: float = 1.0
+    delivery_timeout_seconds: float = 10.0
+    health_check_seconds: float = 30.0
+    max_attempts: int = 3
+    dead_letter_streak_limit: int = 5
+    retry_base_seconds: float = 60.0
+    retry_max_seconds: float = 3600.0
+    retry_limit_quota_seconds: float = 172800.0
+    retry_limit_other_seconds: float = 21600.0
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> Self:
         source = os.environ if env is None else env
+        defaults = cls()
         return cls(
             kafka_bootstrap_servers=source.get("RADAR_KAFKA_BOOTSTRAP_SERVERS")
-            or DEFAULT_KAFKA_BOOTSTRAP_SERVERS
+            or defaults.kafka_bootstrap_servers,
+            topic_prefix=source.get("RADAR_TOPIC_PREFIX") or defaults.topic_prefix,
+            relay_batch_size=_read_count(
+                source, "RADAR_RELAY_BATCH_SIZE", defaults.relay_batch_size
+            ),
+            relay_poll_seconds=_read_seconds(
+                source, "RADAR_RELAY_POLL_SECONDS", defaults.relay_poll_seconds
+            ),
+            delivery_timeout_seconds=_read_seconds(
+                source, "RADAR_DELIVERY_TIMEOUT_SECONDS", defaults.delivery_timeout_seconds
+            ),
+            health_check_seconds=_read_seconds(
+                source, "RADAR_HEALTH_CHECK_SECONDS", defaults.health_check_seconds
+            ),
+            max_attempts=_read_count(source, "RADAR_CONSUMER_MAX_ATTEMPTS", defaults.max_attempts),
+            dead_letter_streak_limit=_read_count(
+                source, "RADAR_DEAD_LETTER_STREAK_LIMIT", defaults.dead_letter_streak_limit
+            ),
+            retry_base_seconds=_read_seconds(
+                source, "RADAR_RETRY_BASE_SECONDS", defaults.retry_base_seconds
+            ),
+            retry_max_seconds=_read_seconds(
+                source, "RADAR_RETRY_MAX_SECONDS", defaults.retry_max_seconds
+            ),
+            retry_limit_quota_seconds=_read_seconds(
+                source, "RADAR_RETRY_LIMIT_QUOTA_SECONDS", defaults.retry_limit_quota_seconds
+            ),
+            retry_limit_other_seconds=_read_seconds(
+                source, "RADAR_RETRY_LIMIT_OTHER_SECONDS", defaults.retry_limit_other_seconds
+            ),
         )
