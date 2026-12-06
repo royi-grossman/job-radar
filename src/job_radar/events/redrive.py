@@ -5,8 +5,9 @@ from __future__ import annotations
 import argparse
 import logging
 import sys
+import time
 
-from confluent_kafka import Consumer, KafkaException, Producer, TopicPartition
+from confluent_kafka import Consumer, KafkaError, KafkaException, Producer, TopicPartition
 
 from job_radar.events.delivery import produce_confirmed
 from job_radar.events.relay import make_producer
@@ -20,6 +21,9 @@ log = logging.getLogger("job_radar.events")
 METADATA_TIMEOUT_SECONDS = 10.0
 POLL_SECONDS = 1.0
 MAX_IDLE_POLLS = 30
+RETRY_SECONDS = 0.2
+# A topic that was just created can answer with these until its leader is in place.
+LEADER_PENDING = frozenset({KafkaError.NOT_LEADER_FOR_PARTITION, KafkaError.LEADER_NOT_AVAILABLE})
 
 
 def redrive(settings: EventSettings, topic: Topic, *, all_messages: bool = False) -> int:
@@ -50,7 +54,7 @@ def redrive(settings: EventSettings, topic: Topic, *, all_messages: bool = False
         ends: dict[int, int] = {}
         starts: list[TopicPartition] = []
         for tp in partitions:
-            low, high = consumer.get_watermark_offsets(tp, timeout=METADATA_TIMEOUT_SECONDS)
+            low, high = _watermarks(consumer, tp)
             start = low if all_messages or committed[tp.partition] < 0 else committed[tp.partition]
             start = max(start, low)
             if start < high:
@@ -66,6 +70,19 @@ def redrive(settings: EventSettings, topic: Topic, *, all_messages: bool = False
         return sent
     finally:
         consumer.close()
+
+
+def _watermarks(consumer: Consumer, tp: TopicPartition) -> tuple[int, int]:
+    """Low and high offsets of a partition; retries while the broker is still electing a leader."""
+    deadline = time.monotonic() + METADATA_TIMEOUT_SECONDS
+    while True:
+        try:
+            return consumer.get_watermark_offsets(tp, timeout=METADATA_TIMEOUT_SECONDS)
+        except KafkaException as exc:
+            error: KafkaError = exc.args[0]
+            if error.code() not in LEADER_PENDING or time.monotonic() > deadline:
+                raise
+            time.sleep(RETRY_SECONDS)
 
 
 def _republish(

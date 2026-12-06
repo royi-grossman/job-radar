@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
@@ -24,6 +25,7 @@ __all__ = [
 ]
 
 ADMIN_TIMEOUT_SECONDS = 30.0
+LEADER_POLL_SECONDS = 0.1
 THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000
 
 
@@ -113,7 +115,24 @@ def ensure_topics(
                 raise
         else:
             created.append(name)
+    _wait_for_leaders(admin, created)
     return tuple(created)
+
+
+def _wait_for_leaders(admin: AdminClient, names: list[str]) -> None:
+    """Wait until every new topic has a leader for each partition, so it can be used at once."""
+    deadline = time.monotonic() + ADMIN_TIMEOUT_SECONDS
+    while names and time.monotonic() < deadline:
+        known = admin.list_topics(timeout=ADMIN_TIMEOUT_SECONDS).topics
+        if all(
+            name in known
+            and known[name].error is None
+            and known[name].partitions
+            and all(p.leader >= 0 and p.error is None for p in known[name].partitions.values())
+            for name in names
+        ):
+            return
+        time.sleep(LEADER_POLL_SECONDS)
 
 
 def main() -> None:
