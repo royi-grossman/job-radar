@@ -63,4 +63,4 @@ def golden_rows(session: Session) -> dict[str, Posting]:
     stmt = select(PostingSourceRow.external_id, Posting).join(
         Posting, Posting.id == PostingSourceRow.posting_id
     )
-    return dict(session.execute(stmt).tuples().all())
+    return {row[0]: row[1] for row in session.execute(stmt)}

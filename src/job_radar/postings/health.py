@@ -8,9 +8,6 @@ from sqlalchemy.orm import Session
 from job_radar.db.api import AtsBoard, BoardStatus, BoardTier, RunStatus, SourceRun
 from job_radar.postings.models import STALE_AFTER, UNHEALTHY_AFTER_FAILURES, PollResponse
 
-# Statuses that a failure streak must not overwrite: someone decided them on purpose.
-_KEEP_ON_FAILURE = frozenset({BoardStatus.PAUSED.value, BoardStatus.OFF.value})
-
 
 def run_error(status: RunStatus, response: PollResponse, parse_error: str | None) -> str | None:
     """The text for ``source_run.error``: the caller's text, the parse error, or the status."""
@@ -37,12 +34,14 @@ def update_board_state(
         if status is RunStatus.OK:
             board.etag = response.etag
     elif status is RunStatus.BLOCKED:
-        board.status = BoardStatus.PAUSED.value
+        if board.status != BoardStatus.OFF.value:
+            board.status = BoardStatus.PAUSED.value
     elif status is RunStatus.FAILED:
         board.consecutive_failures += 1
+        # A streak only turns a working board unhealthy; every other status was set on purpose.
         if (
             board.consecutive_failures >= UNHEALTHY_AFTER_FAILURES
-            and board.status not in _KEEP_ON_FAILURE
+            and board.status == BoardStatus.OK.value
         ):
             board.status = BoardStatus.UNHEALTHY.value
 

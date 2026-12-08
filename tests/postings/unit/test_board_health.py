@@ -97,8 +97,10 @@ def test_second_failure_makes_the_board_unhealthy_and_a_good_poll_recovers(
     session: Session, raw_store: LocalRawStore
 ) -> None:
     board = make_board(session)
+    board.status = BoardStatus.OK.value
+    session.commit()
     record_poll(session, raw_store, board.id, PollResponse(http_status=500), T0)
-    assert _board(session, board.id).status == BoardStatus.PENDING_REVIEW.value
+    assert _board(session, board.id).status == BoardStatus.OK.value
     record_poll(session, raw_store, board.id, PollResponse(http_status=500), T0)
     assert _board(session, board.id).status == BoardStatus.UNHEALTHY.value
     record_poll(session, raw_store, board.id, ok(job(1)), T0)
@@ -116,6 +118,56 @@ def test_paused_board_stays_paused_through_further_failures(
     assert (paused.status, paused.consecutive_failures) == (BoardStatus.PAUSED.value, 1)
     record_poll(session, raw_store, board.id, PollResponse(http_status=500), T0)
     assert _board(session, board.id).status == BoardStatus.PAUSED.value
+
+
+@pytest.mark.parametrize(
+    "status",
+    [BoardStatus.PENDING_REVIEW, BoardStatus.STALE, BoardStatus.PAUSED, BoardStatus.OFF],
+)
+def test_a_failure_streak_only_changes_an_ok_board(
+    session: Session, raw_store: LocalRawStore, status: BoardStatus
+) -> None:
+    board = make_board(session)
+    board.status = status.value
+    session.commit()
+    for _ in range(3):
+        record_poll(session, raw_store, board.id, PollResponse(http_status=500), T0)
+    kept = _board(session, board.id)
+    assert (kept.status, kept.consecutive_failures) == (status.value, 3)
+
+
+@pytest.mark.parametrize(
+    "status", [BoardStatus.PENDING_REVIEW, BoardStatus.STALE, BoardStatus.OK, BoardStatus.UNHEALTHY]
+)
+def test_blocked_pauses_any_board_that_is_not_off(
+    session: Session, raw_store: LocalRawStore, status: BoardStatus
+) -> None:
+    board = make_board(session)
+    board.status = status.value
+    session.commit()
+    record_poll(session, raw_store, board.id, PollResponse(http_status=429), T0)
+    assert _board(session, board.id).status == BoardStatus.PAUSED.value
+
+
+def test_blocked_leaves_an_off_board_off(session: Session, raw_store: LocalRawStore) -> None:
+    board = make_board(session)
+    board.status = BoardStatus.OFF.value
+    session.commit()
+    summary = record_poll(session, raw_store, board.id, PollResponse(http_status=403), T0)
+    assert summary.status.value == "blocked"
+    assert _board(session, board.id).status == BoardStatus.OFF.value
+
+
+@pytest.mark.parametrize("status", [BoardStatus.PENDING_REVIEW, BoardStatus.STALE, BoardStatus.OFF])
+def test_success_sets_ok_only_from_unhealthy(
+    session: Session, raw_store: LocalRawStore, status: BoardStatus
+) -> None:
+    board = make_board(session)
+    board.status = status.value
+    session.commit()
+    record_poll(session, raw_store, board.id, ok(job(1)), T0)
+    record_poll(session, raw_store, board.id, PollResponse(http_status=304), T0)
+    assert _board(session, board.id).status == status.value
 
 
 def test_paused_board_stays_paused_after_an_ok_poll(
