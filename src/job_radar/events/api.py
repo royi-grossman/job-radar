@@ -11,7 +11,7 @@ from job_radar.events.consumer import (
     TemporaryKind,
 )
 from job_radar.events.delivery import make_producer
-from job_radar.events.outbox import ALLOWED_FIELDS, PAYLOAD_VERSION, enqueue
+from job_radar.events.outbox import ALLOWED_FIELDS, PAYLOAD_VERSION, enqueue, enqueue_many
 from job_radar.events.redrive import redrive
 from job_radar.events.relay import RELAY_LOCK_ID, RelayResult, relay_once, run_relay
 from job_radar.events.topics import (
@@ -45,6 +45,7 @@ __all__ = [
     "delete_published_outbox",
     "dlq_topic",
     "enqueue",
+    "enqueue_many",
     "ensure_topics",
     "kafka_topic",
     "make_producer",

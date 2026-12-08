@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from job_radar.events.api import Topic, enqueue
+from job_radar.events.api import Topic, enqueue, enqueue_many
 from tests.conftest import MigratedDb
 
 
@@ -87,3 +87,48 @@ def test_business_row_and_event_commit_or_roll_back_together(migrated_db: Migrat
         companies = conn.execute(text("SELECT count(*) FROM core.company")).scalar_one()
     assert companies == 1
     assert len(_outbox_rows(migrated_db)) == 1
+
+
+def test_enqueue_many_writes_the_same_rows_as_enqueue(migrated_db: MigratedDb) -> None:
+    events: list[Any] = [
+        (1, {"posting_id": 1, "source_key": "greenhouse"}),
+        ("b", {"posting_id": 2}),
+    ]
+    with Session(migrated_db.core) as session:
+        single = [enqueue(session, Topic.POSTING_DISCOVERED, key, f) for key, f in events]
+        many = enqueue_many(session, Topic.POSTING_DISCOVERED, events)
+        session.commit()
+    rows = _outbox_rows(migrated_db)
+    assert many == [row.id for row in rows[2:]]
+    assert single == [row.id for row in rows[:2]]
+    assert [(r.topic, r.key, r.payload) for r in rows[:2]] == [
+        (r.topic, r.key, r.payload) for r in rows[2:]
+    ]
+
+
+def test_enqueue_many_with_replay_and_no_events(migrated_db: MigratedDb) -> None:
+    with Session(migrated_db.core) as session:
+        assert enqueue_many(session, Topic.LEAD_RANKED, []) == []
+        ids = enqueue_many(session, Topic.LEAD_RANKED, [("a", {"lead_id": 1})], replay=True)
+        session.commit()
+    (row,) = _outbox_rows(migrated_db)
+    assert ([row.id], row.payload) == (ids, {"v": 1, "replay": True, "lead_id": 1})
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        (2, {"title": "x"}),
+        ("", {"posting_id": 1}),
+        (2, {"posting_id": {"a": 1}}),
+        (2, {"source_key": "x" * 5000}),
+    ],
+)
+def test_enqueue_many_with_one_invalid_event_writes_nothing(
+    migrated_db: MigratedDb, bad: Any
+) -> None:
+    with Session(migrated_db.core) as session:
+        with pytest.raises(ValueError, match=r"key|field"):
+            enqueue_many(session, Topic.POSTING_DISCOVERED, [(1, {"posting_id": 1}), bad])
+        session.commit()
+    assert _outbox_rows(migrated_db) == []
