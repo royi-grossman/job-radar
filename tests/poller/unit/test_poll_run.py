@@ -235,7 +235,7 @@ def test_comeet_board_without_a_token_is_not_fetched(
     add_board(session, "comeet", "acme/1.2", status="ok", extra={"slug": "acme", "uid": "1.2"})
     with caplog.at_level(logging.WARNING):
         summary = run.poll()
-    assert (summary.polled, summary.failed) == (1, 1)
+    assert (summary.polled, summary.failed) == (0, 1)
     assert run.requests == []
     assert "check-boards" in caplog.text
 
@@ -283,3 +283,38 @@ def test_each_board_result_is_reported_as_it_finishes(
         ),
     )
     assert sorted(seen) == [(good.id, "ok"), (bad.id, None)]
+
+
+def test_host_groups_run_in_order_of_their_lowest_board_id(session: Session, run: Run) -> None:
+    add_board(
+        session,
+        "comeet",
+        "acme/1.2",
+        status="ok",
+        extra={"slug": "acme", "uid": "1.2", "api_token": "tk"},
+    )
+    add_board(session, "lever", "acme", status="ok")
+    run.poll()
+    assert [r.url.host for r in run.requests] == ["www.comeet.com", "api.lever.co"]
+
+
+def test_a_board_switched_off_during_the_run_is_skipped_and_not_counted(
+    session: Session,
+    session_factory: sessionmaker[Session],
+    raw_store: LocalRawStore,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    add_board(session, token="first", status="ok")
+    second = add_board(session, token="second", status="ok")
+
+    def handler(request: httpx.Request) -> httpx.Response | None:
+        session.execute(update(AtsBoard).where(AtsBoard.id == second.id).values(status="off"))
+        session.commit()
+        return None
+
+    run = Run(session_factory, raw_store, handler)
+    with caplog.at_level(logging.WARNING):
+        summary = run.poll()
+    assert (summary.polled, summary.ok, summary.failed) == (1, 1, 0)
+    assert len(run.requests) == 1
+    assert "now off" in caplog.text

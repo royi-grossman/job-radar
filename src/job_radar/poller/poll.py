@@ -4,6 +4,7 @@ import logging
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from enum import StrEnum
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -25,7 +26,12 @@ DEFAULT_MIN_INTERVAL = timedelta(minutes=10)
 
 @dataclass(slots=True, frozen=True)
 class PollRunSummary:
-    """What one run did. ``polled`` counts boards tried: ok + not_modified + failed + blocked."""
+    """What one run did.
+
+    ``polled`` counts boards actually fetched. ``failed`` can be larger than ``polled - ok -
+    not_modified - blocked`` because boards that could not be fetched (a Comeet board without
+    its token) count as failed too.
+    """
 
     polled: int = 0
     skipped_recent: int = 0
@@ -65,8 +71,7 @@ class _Tally:
             case _:
                 self.failed += 1
 
-    def add_failure(self) -> None:
-        self.polled += 1
+    def add_not_fetched(self) -> None:
         self.failed += 1
 
     def freeze(self) -> PollRunSummary:
@@ -81,6 +86,13 @@ class _Tally:
             changed=self.changed,
             closed=self.closed,
         )
+
+
+class _Skipped(StrEnum):
+    """Why a board was not fetched at all."""
+
+    NOT_POLLABLE = "not pollable"  # status changed since the run was planned: not counted
+    INCOMPLETE = "incomplete"  # cannot be fetched yet (missing board or token): counted failed
 
 
 @dataclass(slots=True, frozen=True)
@@ -98,7 +110,10 @@ def _select_boards(
     limit: int | None,
     tally: _Tally,
 ) -> list[_Candidate]:
-    """The boards to poll: pollable, not polled lately, first ``limit`` by id, grouped by host."""
+    """The boards to poll: pollable, not polled lately, first ``limit`` by id.
+
+    Grouped by host; the groups run in order of their lowest board id.
+    """
     query = select(AtsBoard.id, AtsBoard.ats, AtsBoard.status, AtsBoard.last_polled_at)
     if ats is not None:
         query = query.where(AtsBoard.ats == ats.value)
@@ -120,7 +135,10 @@ def _select_boards(
         chosen.append(_Candidate(row.id, HOSTS[Ats(row.ats)]))
     if limit is not None:
         chosen = chosen[:limit]
-    chosen.sort(key=lambda c: (c.host, c.board_id))
+    first_id: dict[str, int] = {}
+    for candidate in chosen:  # ascending ids, so the first one seen is the lowest
+        first_id.setdefault(candidate.host, candidate.board_id)
+    chosen.sort(key=lambda c: (first_id[c.host], c.board_id))
     return chosen
 
 
@@ -130,15 +148,18 @@ def _poll_one(
     raw_store: RawStore,
     now_fn: Callable[[], datetime],
     board_id: int,
-) -> PollSummary | None:
-    """Fetch and record one board; None when it could not be fetched (counted as failed)."""
+) -> PollSummary | _Skipped:
+    """Fetch and record one board, or say why it was not fetched."""
     board = session.get(AtsBoard, board_id)
     if board is None:
         log.warning("board %s disappeared, skipped", board_id)
-        return None
+        return _Skipped.INCOMPLETE
+    if board.status not in POLLABLE_STATUSES:
+        log.warning("board %s is now %s, skipped", board_id, board.status)
+        return _Skipped.NOT_POLLABLE
     if board.ats == Ats.COMEET.value and not board.extra.get("api_token"):
         log.warning("board %s (comeet) has no api token: run check-boards first", board_id)
-        return None
+        return _Skipped.INCOMPLETE
     result = fetch_board(client, board)
     summary = record_poll(session, raw_store, board_id, result.to_poll_response(), now_fn())
     session.commit()
@@ -167,17 +188,24 @@ def poll_boards(
     with session_factory() as session:
         candidates = _select_boards(session, now_fn(), ats, board_ids, min_interval, limit, tally)
     for candidate in candidates:
+        outcome: PollSummary | _Skipped | None
         with session_factory() as session:
             try:
-                summary = _poll_one(session, client, raw_store, now_fn, candidate.board_id)
+                outcome = _poll_one(session, client, raw_store, now_fn, candidate.board_id)
             except Exception:
                 session.rollback()
                 log.exception("poll of board %s failed", candidate.board_id)
-                summary = None
-        if summary is None:
-            tally.add_failure()
-        else:
+                outcome = None
+        if outcome is _Skipped.NOT_POLLABLE:
+            continue
+        summary = outcome if isinstance(outcome, PollSummary) else None
+        if summary is not None:
             tally.add(summary)
+        elif outcome is _Skipped.INCOMPLETE:
+            tally.add_not_fetched()
+        else:  # it threw while fetching or saving
+            tally.polled += 1
+            tally.failed += 1
         if on_result is not None:
             on_result(candidate.board_id, summary)
     return tally.freeze()
