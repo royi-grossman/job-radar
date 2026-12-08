@@ -1,5 +1,5 @@
 import logging
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 
 import httpx
 import pytest
@@ -204,3 +204,73 @@ def test_close_and_context_manager_release_the_client() -> None:
         client.get("https://a.example.com/")
     with pytest.raises(RuntimeError):
         client.get("https://a.example.com/")
+
+
+def too_many(retry_after: str | None) -> Callable[[httpx.Request], httpx.Response]:
+    def handler(request: httpx.Request) -> httpx.Response:
+        headers = {} if retry_after is None else {"Retry-After": retry_after}
+        return httpx.Response(429, headers=headers)
+
+    return handler
+
+
+def test_a_429_without_retry_after_keeps_the_host_quiet_for_a_minute() -> None:
+    clock = FakeClock()
+    client = make_client(too_many(None), clock)
+    client.get("https://a.example.com/one")
+    client.get("https://a.example.com/two")
+    assert clock.sleeps == [pytest.approx(60)]
+
+
+def test_a_longer_retry_after_wins_over_the_minimum() -> None:
+    clock = FakeClock()
+    client = make_client(too_many("300"), clock)
+    client.get("https://a.example.com/one")
+    client.get("https://a.example.com/two")
+    assert clock.sleeps == [pytest.approx(300)]
+
+
+def test_a_shorter_retry_after_still_waits_a_minute() -> None:
+    clock = FakeClock()
+    client = make_client(too_many("5"), clock)
+    client.get("https://a.example.com/one")
+    client.get("https://a.example.com/two")
+    assert clock.sleeps == [pytest.approx(60)]
+
+
+@pytest.mark.parametrize("value", ["Wed, 21 Oct 2026 07:28:00 GMT", "soon", "-5", ""])
+def test_a_retry_after_that_is_not_a_number_of_seconds_is_ignored(value: str) -> None:
+    clock = FakeClock()
+    client = make_client(too_many(value), clock)
+    client.get("https://a.example.com/one")
+    client.get("https://a.example.com/two")
+    assert clock.sleeps == [pytest.approx(60)]
+
+
+def test_a_429_does_not_delay_other_hosts() -> None:
+    clock = FakeClock()
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(429 if request.url.host == "a.example.com" else 200, content=b"{}")
+
+    client = make_client(handler, clock)
+    client.get("https://a.example.com/")
+    client.get("https://b.example.com/")
+    assert clock.sleeps == []
+
+
+def test_the_host_is_free_again_once_the_backoff_has_passed() -> None:
+    clock = FakeClock()
+    client = make_client(too_many(None), clock)
+    client.get("https://a.example.com/one")
+    clock.advance(61)
+    client.get("https://a.example.com/two")
+    assert clock.sleeps == []
+
+
+def test_a_403_does_not_back_off_the_host() -> None:
+    clock = FakeClock()
+    client = make_client(lambda request: httpx.Response(403), clock)
+    client.get("https://a.example.com/one")
+    client.get("https://a.example.com/two")
+    assert clock.sleeps == [pytest.approx(1.0)]

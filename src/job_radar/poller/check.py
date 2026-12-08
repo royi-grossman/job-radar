@@ -8,7 +8,7 @@ from enum import StrEnum
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from job_radar.db.api import AtsBoard, BoardStatus, Company
+from job_radar.db.api import Ats, AtsBoard, BoardStatus, Company
 from job_radar.poller.endpoints import lookup_board_name
 from job_radar.poller.http import PoliteClient
 from job_radar.resolve.api import MatchOutcome, MatchThresholds, best_match
@@ -109,9 +109,12 @@ def check_pending_boards(
     client: PoliteClient,
     *,
     limit: int | None = None,
+    ats: Ats | None = None,
     t: MatchThresholds = _DEFAULT_THRESHOLDS,
 ) -> list[BoardCheck]:
     """Check boards waiting for review, lowest id first, one commit per board.
+
+    ``ats`` limits the run to one hiring system.
 
     A board that already has a match score was sent to the owner earlier, so it is skipped.
     """
@@ -124,6 +127,8 @@ def check_pending_boards(
             )
             .order_by(AtsBoard.id)
         )
+        if ats is not None:
+            query = query.where(AtsBoard.ats == ats.value)
         if limit is not None:
             query = query.limit(limit)
         board_ids = list(session.scalars(query))
