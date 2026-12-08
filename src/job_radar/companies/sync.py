@@ -8,6 +8,7 @@ from itertools import batched
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
+from job_radar.companies.boards import switch_off_boards, sync_boards
 from job_radar.companies.models import FileChange, InvalidCompanyFile, TechmapCompany
 from job_radar.companies.parse import parse_company_file
 from job_radar.companies.repo import TechmapRepo
@@ -85,7 +86,13 @@ def _apply_batch(
             counts.changed += 1
         else:
             counts.unchanged += 1
-    counts.deleted += len(retire_companies(session, deleted, now))
+    boards = sync_boards(session, stored)
+    counts.boards_created += boards.created
+    counts.boards_off += boards.off
+    counts.board_conflicts += boards.conflicts
+    retired = retire_companies(session, deleted, now)
+    counts.deleted += len(retired)
+    counts.boards_off += switch_off_boards(session, [item.company_id for item in retired])
 
 
 def _save_cursor(session: Session, head: str, now: datetime) -> None:
