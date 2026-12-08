@@ -24,6 +24,7 @@ from job_radar.db.api import Ats, AtsBoard, BoardStatus, Company, make_engine
 from job_radar.poller.api import (
     HttpSettings,
     PoliteClient,
+    PollRunSummary,
     check_pending_boards,
     poll_boards,
 )
@@ -98,9 +99,18 @@ def _print_board_result(board_id: int, summary: PollSummary | None) -> None:
 
 
 def _poll(args: argparse.Namespace) -> int:
-    raw_store = _make_raw_store()
-    with _database() as session_factory, _make_client() as client:
-        total = poll_boards(
+    with _database() as session_factory:
+        raw_store = _make_raw_store()
+        total = _run_poll(args, session_factory, raw_store)
+    print("poll: " + " ".join(f"{k}={v}" for k, v in asdict(total).items()))
+    return EXIT_OK
+
+
+def _run_poll(
+    args: argparse.Namespace, session_factory: sessionmaker[Session], raw_store: RawStore
+) -> PollRunSummary:
+    with _make_client() as client:
+        return poll_boards(
             session_factory,
             client,
             raw_store,
@@ -111,8 +121,6 @@ def _poll(args: argparse.Namespace) -> int:
             limit=args.limit,
             on_result=_print_board_result,
         )
-    print("poll: " + " ".join(f"{k}={v}" for k, v in asdict(total).items()))
-    return EXIT_OK
 
 
 def _boards_list(args: argparse.Namespace) -> int:
