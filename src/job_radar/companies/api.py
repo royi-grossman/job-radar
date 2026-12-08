@@ -5,6 +5,7 @@ from job_radar.companies.models import (
     FileChange,
     InvalidCompanyFile,
     RepoSnapshot,
+    SyncAlreadyRunning,
     TechmapCompany,
     TechmapSyncError,
 )
@@ -18,6 +19,7 @@ __all__ = [
     "FileChange",
     "InvalidCompanyFile",
     "RepoSnapshot",
+    "SyncAlreadyRunning",
     "TechmapCompany",
     "TechmapRepo",
     "TechmapSyncError",

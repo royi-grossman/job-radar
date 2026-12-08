@@ -15,6 +15,10 @@ class TechmapSyncError(RuntimeError):
     """A git command failed; the message holds the command and its stderr."""
 
 
+class SyncAlreadyRunning(RuntimeError):
+    """Another techmap sync holds the lock; nothing was changed."""
+
+
 class FileChange(StrEnum):
     """What happened to a company file between two commits."""
 

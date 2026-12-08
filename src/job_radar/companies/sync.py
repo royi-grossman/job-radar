@@ -1,11 +1,13 @@
 """``sync_techmap``: bring the database up to date with the techmap repository."""
 
 import logging
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from datetime import datetime
 from itertools import batched
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
@@ -15,6 +17,7 @@ from job_radar.companies.models import (
     FileChange,
     InvalidCompanyFile,
     RepoSnapshot,
+    SyncAlreadyRunning,
     TechmapCompany,
 )
 from job_radar.companies.parse import parse_company_file
@@ -25,6 +28,7 @@ from job_radar.db.api import CompanySourceRow, RunStatus, SourceCursor, SourceRu
 log = logging.getLogger(__name__)
 
 BATCH_SIZE = 500
+LOCK_ID = int.from_bytes(b"techmap", "big")  # fixed advisory-lock key
 _MAX_ERROR_LENGTH = 2000
 
 
@@ -69,7 +73,7 @@ def _read_batch(
             continue
         try:
             parsed.append(parse_company_file(number, repo.read(number)))
-        except (InvalidCompanyFile, OSError) as exc:
+        except InvalidCompanyFile as exc:
             counts.invalid += 1
             log.warning("skipping company file %s: %s", number, exc)
     return parsed, deleted
@@ -135,6 +139,26 @@ def _save_cursor(session: Session, head: str, now: datetime) -> None:
     )
 
 
+@contextmanager
+def _sync_lock(session: Session) -> Iterator[None]:
+    """Hold a Postgres advisory lock for the whole sync, on a connection of its own.
+
+    A session gives its connection back after every commit, so the lock needs a separate one.
+    Raises ``SyncAlreadyRunning`` when another sync holds it.
+    """
+    with session.get_bind().engine.connect() as conn:
+        if not conn.execute(text("SELECT pg_try_advisory_lock(:key)"), {"key": LOCK_ID}).scalar():
+            raise SyncAlreadyRunning("another techmap sync is running")
+        try:
+            yield
+        finally:
+            try:
+                conn.execute(text("SELECT pg_advisory_unlock(:key)"), {"key": LOCK_ID})
+            except Exception:
+                conn.invalidate()  # closing the connection drops the lock
+                log.warning("could not release the techmap sync lock", exc_info=True)
+
+
 def sync_techmap(
     session: Session, repo: TechmapRepo, now: datetime, *, batch_size: int = BATCH_SIZE
 ) -> CompanySyncSummary:
@@ -144,8 +168,16 @@ def sync_techmap(
     events included), then the finished run row. The cursor moves in the last batch's
     transaction, so only when every batch succeeded. If a batch fails, its writes roll back,
     the run is marked failed, the cursor stays and the error is raised. Every write is
-    idempotent, so a repeat is safe.
+    idempotent, so a repeat is safe. Only one sync runs at a time: a second raises
+    ``SyncAlreadyRunning`` without touching any data.
     """
+    with _sync_lock(session):
+        return _sync_locked(session, repo, now, batch_size)
+
+
+def _sync_locked(
+    session: Session, repo: TechmapRepo, now: datetime, batch_size: int
+) -> CompanySyncSummary:
     run = SourceRun(source_key=SOURCE_KEY, started_at=now, status=RunStatus.RUNNING.value)
     session.add(run)
     session.commit()
@@ -163,13 +195,16 @@ def sync_techmap(
         if not batches:
             _save_cursor(session, snapshot.head, now)
             session.commit()
-    except Exception as exc:
+    except BaseException as exc:  # also Ctrl-C: the run must not stay 'running'
         session.rollback()
         failed = session.get(SourceRun, run_id)
         if failed is not None:
             failed.status = RunStatus.FAILED.value
             failed.finished_at = now
             failed.error = str(exc)[:_MAX_ERROR_LENGTH]
+            failed.items_new = counts.created
+            failed.items_changed = counts.changed
+            failed.items_closed = counts.deleted
             session.commit()
         raise
     finished = session.get(SourceRun, run_id)
