@@ -56,7 +56,7 @@ _YEARS_PATTERN = re.compile(
     rf"|(?P<none>(?<![A-Za-z])no\s+experience|{HEBREW_START}ללא\s+ניסיון|{HEBREW_START}אין\s+צורך\s+בניסיון)"
     rf"|(?P<months>{_NUM}\s*{_MONTHS}|{HEBREW_START}חצי\s+שנה{HEBREW_END})"
     rf"|(?P<range>(?P<low>{_NUM}){_RANGE_SEPARATOR}{_NUM}\s*\+?\s*{_YEARS})"
-    rf"|(?P<plus>(?P<plus_n>{_NUM})(?:\s*\+|\s+or\s+more)\s*{_YEARS})"
+    rf"|(?P<plus>(?P<plus_n>{_NUM})(?:\s*\+|\s+plus|\s+or\s+more)\s*{_YEARS})"
     rf"|(?P<bare>(?P<bare_n>{_NUM})\s*{_YEARS})"
     rf"|(?P<one>{HEBREW_START}שנת\s+ניסיון|{HEBREW_START}ניסיון\s+של\s+שנה{HEBREW_END}|{HEBREW_START}שנה\s+(?:של\s+)?ניסיון)"
     rf"|(?P<two>{HEBREW_START}שנתיים{HEBREW_END})",
