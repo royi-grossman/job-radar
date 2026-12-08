@@ -65,6 +65,32 @@ def test_no_second_event_for_the_same_posting_and_none_for_change_or_reopen(
     assert len(_events(session, "posting.discovered")) == 1
 
 
+def test_no_event_for_a_stored_row_that_only_now_gets_its_golden_posting(
+    session: Session, raw_store: LocalRawStore
+) -> None:
+    board = make_board(session)
+    session.add(
+        PostingSourceRow(
+            source_key="greenhouse",
+            external_id="1",
+            board_id=board.id,
+            title="Backend Engineer",
+            url="https://boards.example.com/examplelabs/jobs/1",
+            payload={},
+            first_seen_at=T0,
+            last_seen_at=T0,
+        )
+    )
+    session.commit()
+    summary = record_poll(
+        session, raw_store, board.id, ok(job(1, location=ISRAEL), job(2, location=ISRAEL)), T1
+    )
+    golden = golden_rows(session)
+    assert (summary.new, summary.discovered) == (1, (golden["2"].id,))
+    assert golden["1"].first_seen_at == T0  # the golden row exists and is linked
+    assert [e.key for e in _events(session, "posting.discovered")] == [str(golden["2"].id)]
+
+
 def test_every_run_writes_one_source_run_event(session: Session, raw_store: LocalRawStore) -> None:
     board = make_board(session)
     responses = [

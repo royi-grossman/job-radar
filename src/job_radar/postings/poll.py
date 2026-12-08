@@ -89,7 +89,7 @@ def _apply_fetch(session: Session, board: AtsBoard, body: bytes, now: datetime) 
     closing = close_missing(session, open_rows, fetched_ids, now)
     close_golden(session, closing.closed_posting_ids, now)
     mark_seen(session, board.id, now)
-    discovered = announce_discovered(session, board, postings, created)
+    discovered = announce_discovered(session, board, postings, created, set(new_ids))
     return _Applied(
         new=len(new_ids),
         changed=len(changed_ids),

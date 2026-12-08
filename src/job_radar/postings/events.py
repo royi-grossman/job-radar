@@ -1,6 +1,6 @@
 """Events written to the outbox in the poll's transaction (D-021, D-023): ids only."""
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 
 from sqlalchemy.orm import Session
 
@@ -15,15 +15,19 @@ def announce_discovered(
     board: AtsBoard,
     postings: Sequence[FeedPosting],
     created: Mapping[str, NewGolden],
+    new_ids: Collection[str],
 ) -> tuple[int, ...]:
-    """Enqueue ``posting.discovered`` for each new golden posting in Israel; return their ids.
+    """Enqueue ``posting.discovered`` for each source row inserted in this run, if in Israel.
+
+    A stored row that only got its golden posting now (``posting_id`` was empty) is not new.
+    Returns the golden posting ids.
 
     Postings outside Israel are stored but not announced, so they cost no classifier work.
     """
     announced = [
         created[posting.external_id].posting_id
         for posting in postings
-        if posting.external_id in created and created[posting.external_id].in_israel
+        if posting.external_id in new_ids and created[posting.external_id].in_israel
     ]
     enqueue_many(
         session,
