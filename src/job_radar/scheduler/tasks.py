@@ -6,6 +6,7 @@ an expected failure is already counted by the code it calls, an unexpected one i
 and the task ends, because the next timetable run is the retry.
 """
 
+import atexit
 import functools
 import logging
 import os
@@ -16,16 +17,27 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Final
 
-from botocore.exceptions import BotoCoreError, ClientError
 from celery import shared_task
 from celery.signals import worker_process_init, worker_process_shutdown
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
-from job_radar.companies.api import SyncAlreadyRunning, TechmapRepo, sync_techmap
+from job_radar.companies.api import (
+    DEFAULT_TECHMAP_PATH,
+    DEFAULT_TECHMAP_URL,
+    SyncAlreadyRunning,
+    TechmapRepo,
+    sync_techmap,
+)
 from job_radar.db.api import Ats, make_engine
 from job_radar.poller.api import HttpSettings, PoliteClient, check_pending_boards, poll_boards
-from job_radar.rawstore.api import RawStore, S3RawStore, make_s3_client
+from job_radar.rawstore.api import (
+    BotoCoreError,
+    ClientError,
+    RawStore,
+    S3RawStore,
+    make_s3_client,
+)
 from job_radar.scheduler import timetable
 from job_radar.scheduler.timetable import (
     TASK_CHECK,
@@ -40,8 +52,7 @@ from job_radar.settings import RawStoreSettings, SettingsError, core_url_from_en
 
 log = logging.getLogger(__name__)
 
-DEFAULT_TECHMAP_URL: Final = "https://github.com/mluggy/techmap.git"
-DEFAULT_TECHMAP_PATH: Final = "./var/techmap"
+SYNC_TIME_LIMIT_S: Final = 3600
 
 
 class _Resources:
@@ -112,6 +123,10 @@ def _close_resources(**_: Any) -> None:
     _resources.session_factory = None
 
 
+# Without a prefork pool (the solo pool) there is no process-shutdown signal: close at exit.
+atexit.register(_close_resources)
+
+
 def _never_raises(func: Callable[..., None]) -> Callable[..., None]:
     """Log an unexpected exception once and end the task; there are no Celery retries."""
 
@@ -127,7 +142,12 @@ def _never_raises(func: Callable[..., None]) -> Callable[..., None]:
 
 def send_poll(board_id: int, ats: Ats) -> None:
     """Queue one poll on the queue of the board's hiring system."""
-    poll_board.apply_async(args=[board_id], queue=queue_for(ats).value)
+    poll_board.apply_async(
+        args=[board_id],
+        queue=queue_for(ats).value,
+        # A poll not started within one dispatch interval is dropped; the next dispatch resends it.
+        expires=get_settings().dispatch_every.total_seconds(),
+    )
 
 
 @shared_task(name=TASK_DISPATCH)
@@ -146,6 +166,7 @@ def dispatch_due_polls() -> None:
 @shared_task(name=TASK_POLL)
 @_never_raises
 def poll_board(board_id: int) -> None:
+    # Always sent with an explicit queue (only the dispatcher sends it); no routing rule exists.
     # A slow queue can make the dispatcher send a board twice; the second run is skipped as recent.
     summary = poll_boards(
         get_session_factory(),
@@ -167,7 +188,7 @@ def check_boards(ats: str) -> None:
     log.info("board check for %s finished: checked=%d %s", ats, len(results), dict(outcomes))
 
 
-@shared_task(name=TASK_SYNC)
+@shared_task(name=TASK_SYNC, time_limit=SYNC_TIME_LIMIT_S)
 @_never_raises
 def sync_companies() -> None:
     url = os.environ.get("RADAR_TECHMAP_URL") or DEFAULT_TECHMAP_URL

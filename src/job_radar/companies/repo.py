@@ -18,6 +18,8 @@ _GIT_ENV = {"GIT_TERMINAL_PROMPT": "0", "GIT_ASKPASS": "", "GCM_INTERACTIVE": "n
 _COMMIT_ID = re.compile(r"^[0-9a-f]{7,40}$")
 _STATUS_KINDS = {"A": FileChange.ADDED, "M": FileChange.MODIFIED, "T": FileChange.MODIFIED}
 DEFAULT_TIMEOUT_SECONDS = 300.0
+DEFAULT_TECHMAP_URL = "https://github.com/mluggy/techmap.git"
+DEFAULT_TECHMAP_PATH = "./var/techmap"
 
 
 def _company_number(path: str) -> str | None:

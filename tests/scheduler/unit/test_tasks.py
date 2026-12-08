@@ -84,18 +84,34 @@ def test_dispatch_sends_polls_with_an_explicit_queue(
     session: Session, requests_seen: list[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     board = add_board(session, ats="lever", token="a")
-    sent: list[tuple[list[int], str]] = []
+    sent: list[tuple[list[int], str, float]] = []
     monkeypatch.setattr(
         tasks.poll_board,
         "apply_async",
-        lambda args=None, **options: sent.append((list(args or []), options["queue"])),
+        lambda args=None, **options: sent.append(
+            (list(args or []), options["queue"], options["expires"])
+        ),
     )
     tasks.dispatch_due_polls()
-    assert sent == [([board], "poll.lever")]
+    assert sent == [([board], "poll.lever", SETTINGS.dispatch_every.total_seconds())]
 
 
 def test_send_poll_uses_the_queue_of_the_hiring_system(monkeypatch: pytest.MonkeyPatch) -> None:
-    sent: list[str] = []
-    monkeypatch.setattr(tasks.poll_board, "apply_async", lambda **kw: sent.append(kw["queue"]))
+    sent: list[tuple[list[int], str, float]] = []
+    monkeypatch.setattr(tasks, "get_settings", lambda: SETTINGS)
+    monkeypatch.setattr(
+        tasks.poll_board,
+        "apply_async",
+        lambda **kw: sent.append((kw["args"], kw["queue"], kw["expires"])),
+    )
     tasks.send_poll(1, Ats.COMEET)
-    assert sent == ["poll.comeet"]
+    assert sent == [([1], "poll.comeet", 300.0)]
+
+
+def test_an_unknown_hiring_system_is_logged_once_and_polls_nothing(
+    requests_seen: list[str], caplog: pytest.LogCaptureFixture
+) -> None:
+    with caplog.at_level(logging.DEBUG):
+        tasks.check_boards("workday")
+    assert requests_seen == []
+    assert len([r for r in caplog.records if r.levelno >= logging.ERROR]) == 1
