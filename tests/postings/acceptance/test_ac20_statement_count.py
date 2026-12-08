@@ -20,6 +20,7 @@ JOBS = 500
 LIMIT = 20
 ABROAD = "London, United Kingdom"  # no event per posting: only the batching is measured
 ISRAEL = "Tel Aviv, Israel"
+EVENT_EXTRA = 2  # the one batched posting.discovered insert, with a spare
 
 
 def _prepared(env: Env, scenario: str) -> tuple[int, int]:
@@ -68,9 +69,9 @@ def test_ac20_five_hundred_postings_need_at_most_twenty_statements(env: Env, sce
 
 
 def test_ac20_with_events_the_upsert_is_still_batched(env: Env) -> None:
-    """Each announcement is one ``enqueue`` call (one INSERT), so allow one statement per event.
+    """The announcements are one batched INSERT, so allow the base limit plus a small constant.
 
-    A per-posting upsert, golden insert and event would cost at least 3 * 500 statements.
+    A per-posting upsert, golden insert or event would cost at least 500 more statements.
     """
     board_id = env.new_board(Ats.GREENHOUSE)
 
@@ -79,4 +80,6 @@ def test_ac20_with_events_the_upsert_is_still_batched(env: Env) -> None:
 
     assert len(summary.discovered) == JOBS
     assert len(env.events("posting.discovered")) == JOBS
-    assert len(statements) <= LIMIT + JOBS, f"{len(statements)} statements:\n{short(statements)}"
+    assert len(statements) <= LIMIT + EVENT_EXTRA, (
+        f"{len(statements)} statements:\n{short(statements)}"
+    )
