@@ -5,6 +5,7 @@ from functools import cache
 
 from job_radar.classify.matching import HEBREW_END, HEBREW_START, build_matcher
 from job_radar.classify.models import Evidence, Field, NormalisedPosting
+from job_radar.classify.sections import SectionKind, line_kinds
 
 # Numbers above this are company ages or headcounts, not experience requirements.
 _MAX_YEARS = 15
@@ -33,39 +34,40 @@ _NUMBER_WORDS: dict[str, int] = {
 
 @cache
 def number_value(token: str) -> int | None:
-    """Value of a digit string or a one..ten word in English or Hebrew."""
-    if token.isdigit():
-        return int(token)
+    """Value of a digit string (decimals are floored) or a one..ten word, English or Hebrew."""
+    if token[:1].isdigit():
+        return int(token.split(".")[0])
     return _NUMBER_WORDS.get(token.lower())
 
 
 _ENGLISH_WORDS = "|".join(w for w in _NUMBER_WORDS if w.isascii())
 _HEBREW_WORDS = "|".join(w for w in _NUMBER_WORDS if not w.isascii())
 _NUM = (
-    r"(?:(?<![\d.,])\d{1,2}(?!\d)"
+    r"(?:(?<![\d.,])\d{1,2}(?:\.\d{1,2})?(?!\d)"
     rf"|(?<![A-Za-z])(?:{_ENGLISH_WORDS})(?![A-Za-z])"
     rf"|{HEBREW_START}(?:{_HEBREW_WORDS}){HEBREW_END})"
 )
+# "three (3) years" is one count: the bracketed digit repeats the word.
+_COUNT = rf"{_NUM}(?:\s*\(\d{{1,2}}\))?"
 _YEARS = rf"(?:(?:years?|yrs?)(?![A-Za-z])|(?:שנים|שנות){HEBREW_END})"
 _MONTHS = rf"(?:months?(?![A-Za-z])|חודשים{HEBREW_END}|חודש{HEBREW_END})"
 _RANGE_SEPARATOR = r"(?:\s*[-\u2013\u2014]\s*|\s+(?:to|עד)\s+)"
 
 # One alternation, so the leftmost form wins ("up to 2 years" is not read as "2 years").
 _YEARS_PATTERN = re.compile(
-    rf"(?P<upto>(?:(?<![A-Za-z])up\s+to|{HEBREW_START}עד)\s+(?:{_NUM}\s*{_YEARS}|שנתיים{HEBREW_END}))"
+    rf"(?P<upto>(?:(?<![A-Za-z])up\s+to|{HEBREW_START}עד)\s+(?:{_COUNT}\s*{_YEARS}|שנתיים{HEBREW_END}))"
     rf"|(?P<none>(?<![A-Za-z])no\s+experience|{HEBREW_START}ללא\s+ניסיון|{HEBREW_START}אין\s+צורך\s+בניסיון)"
-    rf"|(?P<months>{_NUM}\s*{_MONTHS}|{HEBREW_START}חצי\s+שנה{HEBREW_END})"
-    rf"|(?P<range>(?P<low>{_NUM}){_RANGE_SEPARATOR}{_NUM}\s*\+?\s*{_YEARS})"
-    rf"|(?P<plus>(?P<plus_n>{_NUM})(?:\s*\+|\s+plus|\s+or\s+more)\s*{_YEARS})"
-    rf"|(?P<bare>(?P<bare_n>{_NUM})\s*{_YEARS})"
+    rf"|(?P<months>(?P<months_n>{_COUNT})\s*{_MONTHS}|{HEBREW_START}חצי\s+שנה{HEBREW_END})"
+    rf"|(?P<range>(?P<low>{_COUNT}){_RANGE_SEPARATOR}{_COUNT}\s*(?:\+\s*)?{_YEARS})"
+    rf"|(?P<plus>(?P<plus_n>{_COUNT})(?:\s*\+|\s+plus|\s+or\s+more)\s*{_YEARS})"
+    rf"|(?P<bare>(?P<bare_n>{_COUNT})\s*{_YEARS})"
     rf"|(?P<one>{HEBREW_START}שנת\s+ניסיון|{HEBREW_START}ניסיון\s+של\s+שנה{HEBREW_END}|{HEBREW_START}שנה\s+(?:של\s+)?ניסיון)"
     rf"|(?P<two>{HEBREW_START}שנתיים{HEBREW_END})",
     re.IGNORECASE,
 )
-# Requirement-shaped forms count without an experience word in the sentence.
-_SELF_SUFFICIENT = ("range", "plus")
+_DIGITS = re.compile(r"\d+(?:\.\d+)?|[^\d\s()]+")
 
-_SENTENCE_END = re.compile(r"\n|[.;\u2022\u00b7](?=\s|$)")
+_SENTENCE_END = re.compile(r"[.;•·](?=\s|$)")
 _EXPERIENCE = build_matcher(("exp", "experience", "experienced", "ניסיון", "נסיון"))
 _NICE_TO_HAVE = build_matcher(
     ("advantage", "a plus", "nice to have", "preferred", "bonus", "יתרון", "רצוי")
@@ -91,15 +93,24 @@ def _without_nice_to_have(sentence: str) -> str:
     return ",".join(" " * len(c) if _NICE_TO_HAVE.first(c) else c for c in clauses)
 
 
+def _count(text: str) -> int | None:
+    """Value of a number with an optional bracketed repeat, such as "three (3)"."""
+    match = _DIGITS.match(text)
+    return None if match is None else number_value(match.group())
+
+
 def _value(m: re.Match[str]) -> int | None:
-    if m["upto"] is not None or m["none"] is not None or m["months"] is not None:
+    if m["upto"] is not None or m["none"] is not None:
         return 0
+    if m["months"] is not None:
+        months = _count(m["months_n"]) if m["months_n"] is not None else 0
+        return None if months is None else months // 12
     if m["range"] is not None:
-        return number_value(m["low"])
+        return _count(m["low"])
     if m["plus"] is not None:
-        return number_value(m["plus_n"])
+        return _count(m["plus_n"])
     if m["bare"] is not None:
-        return number_value(m["bare_n"])
+        return _count(m["bare_n"])
     if m["one"] is not None:
         return 1
     return 2 if m["two"] is not None else None
@@ -107,16 +118,20 @@ def _value(m: re.Match[str]) -> int | None:
 
 def _candidates(field: Field, text: str) -> list[tuple[int, Evidence]]:
     found: list[tuple[int, Evidence]] = []
-    for offset, sentence in _sentences(text):
-        mentions_experience = _EXPERIENCE.first(sentence) is not None
-        for m in _YEARS_PATTERN.finditer(_without_nice_to_have(sentence)):
-            if not mentions_experience and not any(m[g] is not None for g in _SELF_SUFFICIENT):
+    for line_start, line, kind in line_kinds(text):
+        if kind == SectionKind.NICE_TO_HAVE:
+            continue
+        in_requirements = kind == SectionKind.REQUIREMENTS
+        for sentence_start, sentence in _sentences(line):
+            if not (in_requirements or _EXPERIENCE.first(sentence)):
                 continue
-            value = _value(m)
-            if value is None or value > _MAX_YEARS:
-                continue
-            start, end = offset + m.start(), offset + m.end()
-            found.append((value, Evidence("min_years", field, start, end, text[start:end])))
+            offset = line_start + sentence_start
+            for m in _YEARS_PATTERN.finditer(_without_nice_to_have(sentence)):
+                value = _value(m)
+                if value is None or value > _MAX_YEARS:
+                    continue
+                start, end = offset + m.start(), offset + m.end()
+                found.append((value, Evidence("min_years", field, start, end, text[start:end])))
     return found
 
 

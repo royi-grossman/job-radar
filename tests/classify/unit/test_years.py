@@ -22,8 +22,8 @@ def years(body: str, title: str = "Developer") -> int | None:
         ("three years of experience", 3),
         ("0-2 years of experience", 0),
         ("1 to 3 years of experience", 1),
-        ("2\u20134 years", 2),
-        ("5+ years", 5),
+        ("2\u20134 years of experience", 2),
+        ("5+ years of experience", 5),
         ("Up to 2 years of experience", 0),
         ("No experience required", 0),
         ("6 months of experience", 0),
@@ -34,7 +34,7 @@ def years(body: str, title: str = "Developer") -> int | None:
         ("ניסיון של 4 שנים", 4),
         ("מעל 2 שנים של ניסיון", 2),
         ("3+ שנות ניסיון", 3),
-        ("1-2 שנים", 1),
+        ("ניסיון 1-2 שנים", 1),
         ("שלוש שנות ניסיון", 3),
         ("שנת ניסיון", 1),
         ("ניסיון של שנה", 1),
@@ -62,9 +62,11 @@ def test_no_years(body: str) -> None:
     assert years(body) is None
 
 
-def test_requirement_shaped_forms_need_no_experience_word() -> None:
-    assert years("Requirements: 3+ years in backend work") == 3
-    assert years("2-4 years in a similar role") == 2
+def test_range_and_plus_forms_need_experience_context() -> None:
+    assert years("10+ years in the market. Experience is welcome") is None
+    assert years("2-4 years in a similar role") is None
+    assert years("Requirements:\n3+ years in backend work") == 3
+    assert years("דרישות:\n2-4 שנים בפיתוח") == 2
 
 
 def test_largest_number_wins_across_sentences() -> None:
