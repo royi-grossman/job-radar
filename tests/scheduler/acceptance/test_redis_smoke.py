@@ -9,10 +9,11 @@ from testcontainers.core.waiting_utils import wait_for_logs
 
 from job_radar.feeds.api import Ats
 from job_radar.scheduler.api import Queue, make_celery, queue_for
+from tests.conftest import compose_image
 from tests.scheduler.acceptance.support import make_settings
 
 redis_lib = pytest.importorskip("redis")
-IMAGE = "redis:7-alpine"
+IMAGE = compose_image("redis:")
 
 
 @pytest.fixture(scope="module")
