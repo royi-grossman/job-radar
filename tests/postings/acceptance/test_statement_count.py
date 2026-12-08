@@ -34,7 +34,7 @@ def _prepared(env: Env, scenario: str) -> tuple[int, int]:
 
 
 @pytest.mark.parametrize("scenario", ["first", "same", "changed", "close", "not_modified"])
-def test_ac20_five_hundred_postings_need_at_most_twenty_statements(env: Env, scenario: str) -> None:
+def test_five_hundred_postings_need_at_most_twenty_statements(env: Env, scenario: str) -> None:
     board_id, hour = _prepared(env, scenario)
     response = {
         "first": ok(many_greenhouse(JOBS, ABROAD)),
@@ -68,7 +68,7 @@ def test_ac20_five_hundred_postings_need_at_most_twenty_statements(env: Env, sce
         assert {row["last_seen_at"] for row in env.sources().values()} == {at(hour)}
 
 
-def test_ac20_with_events_the_upsert_is_still_batched(env: Env) -> None:
+def test_with_events_the_upsert_is_still_batched(env: Env) -> None:
     """The announcements are one batched INSERT, so allow the base limit plus a small constant.
 
     A per-posting upsert, golden insert or event would cost at least 500 more statements.

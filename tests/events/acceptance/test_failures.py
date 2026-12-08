@@ -90,7 +90,7 @@ def _always_temporary(kind: TemporaryKind = TemporaryKind.OTHER) -> Callable[[in
 
 
 @pytest.mark.parametrize("make_error", [_operational, _interface], ids=["operational", "interface"])
-def test_ac26_dependency_down_pauses_without_loss_and_resumes_on_health(
+def test_dependency_down_pauses_without_loss_and_resumes_on_health(
     ev: EventsEnv, make_error: Callable[[], Exception]
 ) -> None:
     ev.ensure(DISCOVERED)
@@ -132,7 +132,7 @@ def test_ac26_dependency_down_pauses_without_loss_and_resumes_on_health(
 # ---------------------------------------------------------------- temporary errors
 
 
-def test_ac27_temporary_error_parks_the_event_in_the_retry_topic(ev: EventsEnv) -> None:
+def test_temporary_error_parks_the_event_in_the_retry_topic(ev: EventsEnv) -> None:
     ev.ensure(DISCOVERED)
     settings = ev.with_settings(retry_base_seconds=100.0)
     name = ev.consumer_name()
@@ -171,7 +171,7 @@ def test_ac27_temporary_error_parks_the_event_in_the_retry_topic(ev: EventsEnv) 
     ("new_retries", "expected_delay_seconds"),
     [(2, 40), (3, 50), (4, 50), (5, 50), (1100, 50)],
 )
-def test_ac28_each_park_doubles_the_delay_up_to_the_cap_and_keeps_first_failed(
+def test_each_park_doubles_the_delay_up_to_the_cap_and_keeps_first_failed(
     ev: EventsEnv, new_retries: int, expected_delay_seconds: int
 ) -> None:
     ev.ensure(DISCOVERED)
@@ -203,7 +203,7 @@ def test_ac28_each_park_doubles_the_delay_up_to_the_cap_and_keeps_first_failed(
     ) == (offset + 1)
 
 
-def test_ac28_repeated_temporary_errors_count_retries_and_wait_until_due(ev: EventsEnv) -> None:
+def test_repeated_temporary_errors_count_retries_and_wait_until_due(ev: EventsEnv) -> None:
     ev.ensure(DISCOVERED)
     settings = ev.with_settings(retry_base_seconds=0.3, retry_max_seconds=0.6)
     name = ev.consumer_name()
@@ -240,7 +240,7 @@ def test_ac28_repeated_temporary_errors_count_retries_and_wait_until_due(ev: Eve
         (TemporaryKind.OTHER, 50, Outcome.PARKED),
     ],
 )
-def test_ac28a_retry_limit_depends_on_the_kind_of_the_latest_error(
+def test_retry_limit_depends_on_the_kind_of_the_latest_error(
     ev: EventsEnv, kind: TemporaryKind, age_seconds: int, expected: Outcome
 ) -> None:
     ev.ensure(DISCOVERED)
@@ -278,7 +278,7 @@ def test_ac28a_retry_limit_depends_on_the_kind_of_the_latest_error(
         assert newest.number("first_failed_ms") == first_failed
 
 
-def test_ac29_retry_runner_leaves_a_message_that_is_not_due_yet(ev: EventsEnv) -> None:
+def test_retry_runner_leaves_a_message_that_is_not_due_yet(ev: EventsEnv) -> None:
     ev.ensure(DISCOVERED)
     name = ev.consumer_name()
     partition, _, _ = _seed_retry_message(
@@ -297,7 +297,7 @@ def test_ac29_retry_runner_leaves_a_message_that_is_not_due_yet(ev: EventsEnv) -
     assert committed_offset(ev.bootstrap, f"{name}.retry", topic, partition) is None
 
 
-def test_ac29_due_retry_is_handled_under_the_main_identity_and_the_retry_group(
+def test_due_retry_is_handled_under_the_main_identity_and_the_retry_group(
     ev: EventsEnv,
 ) -> None:
     ev.ensure(DISCOVERED)
@@ -321,7 +321,7 @@ def test_ac29_due_retry_is_handled_under_the_main_identity_and_the_retry_group(
 # ---------------------------------------------------------------- ordered topics
 
 
-def test_ac30_ordered_topic_pauses_only_the_failing_partition(ev: EventsEnv) -> None:
+def test_ordered_topic_pauses_only_the_failing_partition(ev: EventsEnv) -> None:
     ev.ensure(CLASSIFIED)
     name = ev.consumer_name()
     topic = ev.name(CLASSIFIED)
@@ -367,7 +367,7 @@ def test_ac30_ordered_topic_pauses_only_the_failing_partition(ev: EventsEnv) -> 
 # ---------------------------------------------------------------- poison events
 
 
-def test_ac31_poison_is_tried_max_attempts_times_then_dead_lettered(ev: EventsEnv) -> None:
+def test_poison_is_tried_max_attempts_times_then_dead_lettered(ev: EventsEnv) -> None:
     ev.ensure(DISCOVERED)
     name = ev.consumer_name()
     topic = ev.name(DISCOVERED)
@@ -402,7 +402,7 @@ def test_ac31_poison_is_tried_max_attempts_times_then_dead_lettered(ev: EventsEn
     assert processed_ids(ev.core, name) == [112]
 
 
-def test_ac31_attempt_limit_follows_the_setting(ev: EventsEnv) -> None:
+def test_attempt_limit_follows_the_setting(ev: EventsEnv) -> None:
     ev.ensure(DISCOVERED)
     settings = ev.with_settings(max_attempts=5)
     probe = Probe(ev.stem, _always_raise(lambda: ValueError("bad")))
@@ -417,7 +417,7 @@ def test_ac31_attempt_limit_follows_the_setting(ev: EventsEnv) -> None:
 
 
 @pytest.mark.parametrize("text", ["x" * 2000, "ש" * 2000], ids=["ascii", "hebrew"])
-def test_ac31_error_header_is_at_most_500_characters(ev: EventsEnv, text: str) -> None:
+def test_error_header_is_at_most_500_characters(ev: EventsEnv, text: str) -> None:
     ev.ensure(DISCOVERED)
 
     def script(_call: int, _event: Event) -> None:
@@ -434,7 +434,7 @@ def test_ac31_error_header_is_at_most_500_characters(ev: EventsEnv, text: str) -
     assert text[:10] in error
 
 
-def test_ac31_poison_in_the_retry_topic_goes_to_the_origin_topics_dlq(ev: EventsEnv) -> None:
+def test_poison_in_the_retry_topic_goes_to_the_origin_topics_dlq(ev: EventsEnv) -> None:
     ev.ensure(DISCOVERED)
     name = ev.consumer_name()
     partition, offset, value = _seed_retry_message(ev, 115, retries=2, first_failed_ms=now_ms())
@@ -455,7 +455,7 @@ def test_ac31_poison_in_the_retry_topic_goes_to_the_origin_topics_dlq(ev: Events
     )
 
 
-def test_ac32_a_handler_that_fails_once_then_succeeds_is_processed(ev: EventsEnv) -> None:
+def test_a_handler_that_fails_once_then_succeeds_is_processed(ev: EventsEnv) -> None:
     ev.ensure(DISCOVERED)
     name = ev.consumer_name()
 
@@ -475,7 +475,7 @@ def test_ac32_a_handler_that_fails_once_then_succeeds_is_processed(ev: EventsEnv
     assert read_topic(ev.bootstrap, ev.dlq_name(DISCOVERED)) == []
 
 
-def test_ac32_a_temporary_error_on_a_later_attempt_parks_at_once(ev: EventsEnv) -> None:
+def test_a_temporary_error_on_a_later_attempt_parks_at_once(ev: EventsEnv) -> None:
     ev.ensure(DISCOVERED)
 
     def script(call: int, _event: Event) -> None:
@@ -492,7 +492,7 @@ def test_ac32_a_temporary_error_on_a_later_attempt_parks_at_once(ev: EventsEnv) 
     assert read_topic(ev.bootstrap, ev.dlq_name(DISCOVERED)) == []
 
 
-def test_ac32_a_dependency_error_on_a_later_attempt_pauses_at_once(ev: EventsEnv) -> None:
+def test_a_dependency_error_on_a_later_attempt_pauses_at_once(ev: EventsEnv) -> None:
     ev.ensure(DISCOVERED)
 
     def script(call: int, _event: Event) -> None:
@@ -520,7 +520,7 @@ def _poison_ids(poison: set[int]) -> Callable[[int, Event], None]:
     return script
 
 
-def test_ac33_a_streak_of_dead_letters_pauses_the_runner_and_raises_an_alert(
+def test_a_streak_of_dead_letters_pauses_the_runner_and_raises_an_alert(
     ev: EventsEnv, caplog: pytest.LogCaptureFixture
 ) -> None:
     ev.ensure(DISCOVERED)
@@ -554,7 +554,7 @@ def test_ac33_a_streak_of_dead_letters_pauses_the_runner_and_raises_an_alert(
     assert processed_ids(ev.core, name) == [200, 202]
 
 
-def test_ac33_a_good_event_between_poison_events_resets_the_count(
+def test_a_good_event_between_poison_events_resets_the_count(
     ev: EventsEnv, caplog: pytest.LogCaptureFixture
 ) -> None:
     ev.ensure(DISCOVERED)
@@ -578,7 +578,7 @@ def test_ac33_a_good_event_between_poison_events_resets_the_count(
 # ---------------------------------------------------------------- the dead-letter topic is down
 
 
-def test_ac34_missing_dlq_pauses_then_writes_the_dead_letter_once_it_exists(ev: EventsEnv) -> None:
+def test_missing_dlq_pauses_then_writes_the_dead_letter_once_it_exists(ev: EventsEnv) -> None:
     topic = ev.name(DISCOVERED)
     create_topic_directly(ev.bootstrap, topic, partitions=1)
     name = ev.consumer_name()

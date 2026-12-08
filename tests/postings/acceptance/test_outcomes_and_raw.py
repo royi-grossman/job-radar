@@ -46,7 +46,7 @@ def _board_with_one_missed_run(env: Env, status: BoardStatus = BoardStatus.OK) -
 @pytest.mark.parametrize("code", [403, 429])
 @pytest.mark.parametrize("start", [BoardStatus.OK, BoardStatus.UNHEALTHY])
 @pytest.mark.parametrize("body", [None, b"<html>Too many requests</html>"])
-def test_ac8_blocked_pauses_the_board_and_touches_no_posting(
+def test_blocked_pauses_the_board_and_touches_no_posting(
     env: Env, code: int, start: BoardStatus, body: bytes | None
 ) -> None:
     board_id, _ = _board_with_one_missed_run(env, start)
@@ -97,7 +97,7 @@ FAILURE_IDS = [
 
 
 @pytest.mark.parametrize(("response", "error"), FAILURES, ids=FAILURE_IDS)
-def test_ac9_failure_counts_up_marks_unhealthy_and_recovers_without_touching_postings(
+def test_failure_counts_up_marks_unhealthy_and_recovers_without_touching_postings(
     env: Env, response: PollResponse, error: str | None
 ) -> None:
     board_id, target = _board_with_one_missed_run(env)
@@ -150,7 +150,7 @@ def test_ac9_failure_counts_up_marks_unhealthy_and_recovers_without_touching_pos
 
 
 @pytest.mark.parametrize("status", [BoardStatus.PAUSED, BoardStatus.OFF])
-def test_ac9_failures_do_not_change_a_paused_or_off_board(env: Env, status: BoardStatus) -> None:
+def test_failures_do_not_change_a_paused_or_off_board(env: Env, status: BoardStatus) -> None:
     board_id = env.new_board(Ats.GREENHOUSE, status=status)
 
     for hour in range(3):
@@ -161,7 +161,7 @@ def test_ac9_failures_do_not_change_a_paused_or_off_board(env: Env, status: Boar
     assert board["consecutive_failures"] == 3
 
 
-def test_ac9_the_unhealthy_flag_needs_failures_in_a_row(env: Env) -> None:
+def test_the_unhealthy_flag_needs_failures_in_a_row(env: Env) -> None:
     board_id = env.new_board(Ats.GREENHOUSE)
     body = fixture_body(Ats.GREENHOUSE, clean=True)
 
@@ -187,7 +187,7 @@ BAD_BODIES = [
 
 
 @pytest.mark.parametrize(("ats", "body"), BAD_BODIES)
-def test_ac10_an_unparsable_body_is_kept_and_its_key_logged(
+def test_an_unparsable_body_is_kept_and_its_key_logged(
     env: Env, ats: Ats, body: bytes
 ) -> None:
     board_id = env.new_board(ats)
@@ -205,7 +205,7 @@ def test_ac10_an_unparsable_body_is_kept_and_its_key_logged(
 
 
 @pytest.mark.parametrize("ats", ALL_ATS)
-def test_ac10_an_ok_body_is_stored_byte_for_byte_under_the_documented_key(
+def test_an_ok_body_is_stored_byte_for_byte_under_the_documented_key(
     env: Env, ats: Ats
 ) -> None:
     board_id = env.new_board(ats)
@@ -218,7 +218,7 @@ def test_ac10_an_ok_body_is_stored_byte_for_byte_under_the_documented_key(
     assert env.runs()[0]["raw_key"] == summary.raw_key
 
 
-def test_ac10_the_raw_body_is_stored_in_the_utc_day_of_the_fetch(env: Env) -> None:
+def test_the_raw_body_is_stored_in_the_utc_day_of_the_fetch(env: Env) -> None:
     now = datetime(2026, 12, 8, 1, 30, 0, tzinfo=timezone(timedelta(hours=2)))  # 7 Dec in UTC
     board_id = env.new_board(Ats.LEVER)
 
@@ -254,7 +254,7 @@ class _BrokenStore:
 
 
 @pytest.mark.parametrize("error", [OSError("disk full"), RuntimeError("s3 is down")])
-def test_ac11_a_raw_store_that_raises_does_not_lose_the_poll(
+def test_a_raw_store_that_raises_does_not_lose_the_poll(
     env: Env, error: Exception, caplog: pytest.LogCaptureFixture
 ) -> None:
     board_id = env.new_board(Ats.GREENHOUSE)
@@ -279,7 +279,7 @@ def test_ac11_a_raw_store_that_raises_does_not_lose_the_poll(
     assert env.board(board_id)["last_polled_at"] == NOW
 
 
-def test_ac11_a_broken_raw_store_does_not_hide_a_parse_failure(env: Env) -> None:
+def test_a_broken_raw_store_does_not_hide_a_parse_failure(env: Env) -> None:
     board_id = env.new_board(Ats.GREENHOUSE)
     with Session(env.db.core) as session:
         summary = record_poll(

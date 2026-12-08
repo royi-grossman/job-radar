@@ -27,7 +27,7 @@ EMPTY = empty_body(Ats.GREENHOUSE)
 
 @pytest.mark.parametrize("response", [ok(EMPTY), NOT_MODIFIED], ids=["200", "304"])
 @pytest.mark.parametrize(("days", "tier"), [(91, "stale"), (89, "normal")])
-def test_ac15_a_board_whose_newest_posting_is_old_goes_stale(
+def test_a_board_whose_newest_posting_is_old_goes_stale(
     env: Env, response: PollResponse, days: int, tier: str
 ) -> None:
     newest = NOW - timedelta(days=days)
@@ -40,7 +40,7 @@ def test_ac15_a_board_whose_newest_posting_is_old_goes_stale(
     assert board["newest_posting_at"] == newest  # a run without new rows leaves it alone
 
 
-def test_ac15_a_new_posting_brings_a_stale_board_back_to_normal(env: Env) -> None:
+def test_a_new_posting_brings_a_stale_board_back_to_normal(env: Env) -> None:
     board_id = env.new_board(
         Ats.GREENHOUSE,
         tier=BoardTier.STALE,
@@ -54,7 +54,7 @@ def test_ac15_a_new_posting_brings_a_stale_board_back_to_normal(env: Env) -> Non
     assert board["newest_posting_at"] == NOW
 
 
-def test_ac15_a_stale_board_without_new_postings_stays_stale(env: Env) -> None:
+def test_a_stale_board_without_new_postings_stays_stale(env: Env) -> None:
     board_id = env.new_board(
         Ats.GREENHOUSE,
         tier=BoardTier.STALE,
@@ -66,7 +66,7 @@ def test_ac15_a_stale_board_without_new_postings_stays_stale(env: Env) -> None:
     assert env.board(board_id)["tier"] == "stale"
 
 
-def test_ac15_a_reopened_posting_is_not_a_new_posting(env: Env) -> None:
+def test_a_reopened_posting_is_not_a_new_posting(env: Env) -> None:
     ats = Ats.GREENHOUSE
     board_id = env.new_board(ats)
     body = fixture_body(ats, clean=True)
@@ -83,7 +83,7 @@ def test_ac15_a_reopened_posting_is_not_a_new_posting(env: Env) -> None:
 
 
 @pytest.mark.parametrize(("days", "tier"), [(91, "stale"), (89, "normal")])
-def test_ac15_without_newest_posting_the_first_ok_run_is_the_yardstick(
+def test_without_newest_posting_the_first_ok_run_is_the_yardstick(
     env: Env, days: int, tier: str
 ) -> None:
     board_id = env.new_board(Ats.GREENHOUSE)
@@ -97,7 +97,7 @@ def test_ac15_without_newest_posting_the_first_ok_run_is_the_yardstick(
     assert env.board(board_id)["tier"] == tier
 
 
-def test_ac15_runs_that_were_not_ok_do_not_start_the_clock(env: Env) -> None:
+def test_runs_that_were_not_ok_do_not_start_the_clock(env: Env) -> None:
     board_id = env.new_board(Ats.GREENHOUSE)
     env.poll(board_id, PollResponse(500), NOW - timedelta(days=120))
     env.poll(board_id, NOT_MODIFIED, NOW - timedelta(days=119))
@@ -108,7 +108,7 @@ def test_ac15_runs_that_were_not_ok_do_not_start_the_clock(env: Env) -> None:
 
 
 @pytest.mark.parametrize("response", [PollResponse(500), PollResponse(403), PollResponse(None)])
-def test_ac15_failed_and_blocked_runs_never_change_the_tier(
+def test_failed_and_blocked_runs_never_change_the_tier(
     env: Env, response: PollResponse
 ) -> None:
     board_id = env.new_board(
@@ -120,7 +120,7 @@ def test_ac15_failed_and_blocked_runs_never_change_the_tier(
     assert env.board(board_id)["tier"] == "normal"
 
 
-def test_ac15_a_fast_board_with_new_postings_stays_fast(env: Env) -> None:
+def test_a_fast_board_with_new_postings_stays_fast(env: Env) -> None:
     board_id = env.new_board(Ats.GREENHOUSE, tier=BoardTier.FAST)
 
     env.poll(board_id, ok(fixture_body(Ats.GREENHOUSE)), NOW)
@@ -131,7 +131,7 @@ def test_ac15_a_fast_board_with_new_postings_stays_fast(env: Env) -> None:
 # ------------------------------------------------------------------ criterion 17
 
 
-def test_ac17_the_etag_of_a_200_is_saved_and_a_missing_one_clears_it(env: Env) -> None:
+def test_the_etag_of_a_200_is_saved_and_a_missing_one_clears_it(env: Env) -> None:
     board_id = env.new_board(Ats.GREENHOUSE)
     body = fixture_body(Ats.GREENHOUSE, clean=True)
 
@@ -145,7 +145,7 @@ def test_ac17_the_etag_of_a_200_is_saved_and_a_missing_one_clears_it(env: Env) -
     assert env.board(board_id)["etag"] is None
 
 
-def test_ac17_etags_belong_to_their_own_board(env: Env) -> None:
+def test_etags_belong_to_their_own_board(env: Env) -> None:
     board_a = env.new_board(Ats.GREENHOUSE, "board-a")
     board_b = env.new_board(Ats.LEVER, "board-b")
 
@@ -156,7 +156,7 @@ def test_ac17_etags_belong_to_their_own_board(env: Env) -> None:
     assert env.board(board_b)["etag"] == "tag-b"
 
 
-def test_ac17_a_304_with_an_etag_in_the_response_keeps_the_saved_one(env: Env) -> None:
+def test_a_304_with_an_etag_in_the_response_keeps_the_saved_one(env: Env) -> None:
     board_id = env.new_board(Ats.GREENHOUSE)
     env.poll(board_id, ok(EMPTY, "saved"), at(0))
 
@@ -173,7 +173,7 @@ def test_ac17_a_304_with_an_etag_in_the_response_keeps_the_saved_one(env: Env) -
     [BoardStatus.PAUSED, BoardStatus.OFF, BoardStatus.PENDING_REVIEW, BoardStatus.STALE],
 )
 @pytest.mark.parametrize("response", [ok(EMPTY), NOT_MODIFIED], ids=["200", "304"])
-def test_ac18_an_ok_run_leaves_these_statuses_alone(
+def test_an_ok_run_leaves_these_statuses_alone(
     env: Env, status: BoardStatus, response: PollResponse
 ) -> None:
     board_id = env.new_board(Ats.GREENHOUSE, status=status, failures=1)
@@ -186,7 +186,7 @@ def test_ac18_an_ok_run_leaves_these_statuses_alone(
     assert board["last_polled_at"] == NOW
 
 
-def test_ac18_an_ok_run_on_a_healthy_board_keeps_it_ok(env: Env) -> None:
+def test_an_ok_run_on_a_healthy_board_keeps_it_ok(env: Env) -> None:
     board_id = env.new_board(Ats.GREENHOUSE, status=BoardStatus.OK)
 
     env.poll(board_id, ok(EMPTY), NOW)

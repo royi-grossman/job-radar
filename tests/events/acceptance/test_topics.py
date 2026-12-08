@@ -31,7 +31,7 @@ def _logical(names: set[str] | tuple[str, ...], prefix: str) -> set[str]:
     return {name.removeprefix(prefix) for name in names}
 
 
-def test_ac17_creates_all_topics_with_partitions_retention_dlq_and_one_retry(
+def test_creates_all_topics_with_partitions_retention_dlq_and_one_retry(
     ev: EventsEnv,
 ) -> None:
     created = ev.ensure(*Topic)
@@ -53,7 +53,7 @@ def test_ac17_creates_all_topics_with_partitions_retention_dlq_and_one_retry(
             assert topic_config(ev.bootstrap, full)["retention.ms"] == retention, child
 
 
-def test_ac17_second_call_creates_nothing_and_raises_nothing(ev: EventsEnv) -> None:
+def test_second_call_creates_nothing_and_raises_nothing(ev: EventsEnv) -> None:
     ev.ensure(*Topic)
     before = topic_names(ev.bootstrap, ev.prefix)
 
@@ -63,14 +63,14 @@ def test_ac17_second_call_creates_nothing_and_raises_nothing(ev: EventsEnv) -> N
     assert topic_names(ev.bootstrap, ev.prefix) == before
 
 
-def test_ac17_default_is_every_topic(ev: EventsEnv) -> None:
+def test_default_is_every_topic(ev: EventsEnv) -> None:
     created = ensure_topics(ev.settings)
 
     assert len(created) == 11
     assert len(topic_names(ev.bootstrap, ev.prefix)) == 11
 
 
-def test_ac17_requested_subset_creates_only_its_topics(ev: EventsEnv) -> None:
+def test_requested_subset_creates_only_its_topics(ev: EventsEnv) -> None:
     created = ev.ensure(Topic.SOURCE_RUN)
 
     assert _logical(created, ev.prefix) == {"source.run", "source.run.dlq"}
@@ -83,7 +83,7 @@ def test_ac17_requested_subset_creates_only_its_topics(ev: EventsEnv) -> None:
     )
 
 
-def test_ac17_existing_topic_is_left_unchanged(ev: EventsEnv) -> None:
+def test_existing_topic_is_left_unchanged(ev: EventsEnv) -> None:
     create_topic_directly(ev.bootstrap, f"{ev.prefix}posting.discovered", partitions=1)
 
     created = ev.ensure(Topic.POSTING_DISCOVERED)
@@ -92,7 +92,7 @@ def test_ac17_existing_topic_is_left_unchanged(ev: EventsEnv) -> None:
     assert partition_count(ev.bootstrap, f"{ev.prefix}posting.discovered") == 1
 
 
-def test_ac17_producing_to_an_uncreated_topic_fails(ev: EventsEnv) -> None:
+def test_producing_to_an_uncreated_topic_fails(ev: EventsEnv) -> None:
     topic = f"{ev.prefix}posting.discovered"
 
     error = try_produce(ev.bootstrap, topic)

@@ -22,7 +22,7 @@ ETAG_2 = 'W/"second"'
 
 
 @pytest.mark.parametrize("ats", ALL_ATS)
-def test_ac7_304_keeps_seen_rows_open_and_closes_the_one_already_missing(
+def test_304_keeps_seen_rows_open_and_closes_the_one_already_missing(
     env: Env, ats: Ats
 ) -> None:
     board_id = env.new_board(ats)
@@ -63,7 +63,7 @@ def test_ac7_304_keeps_seen_rows_open_and_closes_the_one_already_missing(
     assert env.events("posting.discovered") == announced
 
 
-def test_ac7_many_304s_in_a_row_never_close_rows_that_were_in_the_last_fetch(env: Env) -> None:
+def test_many_304s_in_a_row_never_close_rows_that_were_in_the_last_fetch(env: Env) -> None:
     board_id = env.new_board(Ats.GREENHOUSE)
     env.poll(board_id, ok(fixture_body(Ats.GREENHOUSE, clean=True), ETAG_1), at(0))
 
@@ -79,7 +79,7 @@ def test_ac7_many_304s_in_a_row_never_close_rows_that_were_in_the_last_fetch(env
     assert len(env.raw_keys(Ats.GREENHOUSE)) == 1
 
 
-def test_ac7_a_row_missing_from_the_last_fetch_closes_after_two_304s(env: Env) -> None:
+def test_a_row_missing_from_the_last_fetch_closes_after_two_304s(env: Env) -> None:
     ats = Ats.GREENHOUSE
     board_id = env.new_board(ats)
     full = fixture_body(ats, clean=True)
@@ -96,7 +96,7 @@ def test_ac7_a_row_missing_from_the_last_fetch_closes_after_two_304s(env: Env) -
     assert env.sources()[target]["last_seen_at"] == at(0)
 
 
-def test_ac7_a_304_on_a_board_without_rows_is_a_valid_run(env: Env) -> None:
+def test_a_304_on_a_board_without_rows_is_a_valid_run(env: Env) -> None:
     board_id = env.new_board(Ats.LEVER)
 
     summary = env.poll(board_id, NOT_MODIFIED, at(0))
@@ -106,7 +106,7 @@ def test_ac7_a_304_on_a_board_without_rows_is_a_valid_run(env: Env) -> None:
     assert env.board(board_id)["last_polled_at"] == at(0)
 
 
-def test_ac7_a_304_clears_failures_and_brings_an_unhealthy_board_back(env: Env) -> None:
+def test_a_304_clears_failures_and_brings_an_unhealthy_board_back(env: Env) -> None:
     board_id = env.new_board(Ats.GREENHOUSE, status=BoardStatus.UNHEALTHY, failures=3)
 
     env.poll(board_id, NOT_MODIFIED, at(0))

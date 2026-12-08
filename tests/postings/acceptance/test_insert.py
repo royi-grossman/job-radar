@@ -28,7 +28,7 @@ pytestmark = pytest.mark.integration
 
 
 @pytest.mark.parametrize("ats", ALL_ATS)
-def test_ac1_ac2_one_source_row_and_one_golden_posting_per_job(env: Env, ats: Ats) -> None:
+def test_one_source_row_and_one_golden_posting_per_job(env: Env, ats: Ats) -> None:
     board_id = env.new_board(ats)
     body = fixture_body(ats)
     expected = parse(ats, body)
@@ -152,7 +152,7 @@ def test_every_timestamp_uses_the_given_now_whatever_its_timezone(env: Env) -> N
 
 
 @pytest.mark.parametrize("ats", ALL_ATS)
-def test_ac16_duplicate_external_ids_in_one_body_give_one_row(
+def test_duplicate_external_ids_in_one_body_give_one_row(
     env: Env, ats: Ats, caplog: pytest.LogCaptureFixture
 ) -> None:
     def add_duplicate(items: list[dict[str, Any]]) -> None:

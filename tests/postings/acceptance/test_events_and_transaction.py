@@ -33,7 +33,7 @@ FOUR_FIELDS = {"posting_id", "company_id", "board_id", "source_key"}
 
 
 @pytest.mark.parametrize("ats", ALL_ATS)
-def test_ac12_one_discovered_event_per_new_israeli_posting(env: Env, ats: Ats) -> None:
+def test_one_discovered_event_per_new_israeli_posting(env: Env, ats: Ats) -> None:
     board_id = env.new_board(ats)
     body = fixture_body(ats)
     expected = parse(ats, body)
@@ -70,7 +70,7 @@ def test_ac12_one_discovered_event_per_new_israeli_posting(env: Env, ats: Ats) -
         assert env.golden_of(ext_id)["in_israel"] is True
 
 
-def test_ac12_blank_hebrew_and_us_state_locations(env: Env) -> None:
+def test_blank_hebrew_and_us_state_locations(env: Env) -> None:
     hebrew = "תל אביב, ישראל"
     chicago = "Chicago, IL"  # "IL" here is Illinois
 
@@ -96,7 +96,7 @@ def test_ac12_blank_hebrew_and_us_state_locations(env: Env) -> None:
     assert summary.discovered == (env.golden_of(postings[0].external_id)["id"],)
 
 
-def test_ac12_an_event_is_written_once_even_when_the_posting_changes_later(env: Env) -> None:
+def test_an_event_is_written_once_even_when_the_posting_changes_later(env: Env) -> None:
     board_id = env.new_board(Ats.GREENHOUSE)
     env.poll(board_id, ok(fixture_body(Ats.GREENHOUSE)), at(0))
     announced = env.events("posting.discovered")
@@ -126,7 +126,7 @@ OUTCOME_IDS = ["ok", "304", "403", "429", "500", "no-answer", "bad-body"]
 
 
 @pytest.mark.parametrize(("response", "status", "http_status"), OUTCOMES, ids=OUTCOME_IDS)
-def test_ac13_every_call_writes_one_run_row_and_one_source_run_event(
+def test_every_call_writes_one_run_row_and_one_source_run_event(
     env: Env, response: PollResponse | None, status: RunStatus, http_status: int | None
 ) -> None:
     ats = Ats.GREENHOUSE
@@ -167,7 +167,7 @@ def test_ac13_every_call_writes_one_run_row_and_one_source_run_event(
     assert set(event["payload"]) - {"v", "replay"} == {"run_id", "board_id", "source_key"}
 
 
-def test_ac13_summary_counts_match_the_run_row(env: Env) -> None:
+def test_summary_counts_match_the_run_row(env: Env) -> None:
     ats = Ats.LEVER
     board_id = env.new_board(ats)
     body = fixture_body(ats, clean=True)
@@ -189,7 +189,7 @@ def test_ac13_summary_counts_match_the_run_row(env: Env) -> None:
 # ------------------------------------------------------------------ criterion 14
 
 
-def test_ac14_rolling_back_the_callers_transaction_leaves_nothing(env: Env) -> None:
+def test_rolling_back_the_callers_transaction_leaves_nothing(env: Env) -> None:
     board_id = env.new_board(Ats.GREENHOUSE)
     before = env.board(board_id)
 
@@ -212,7 +212,7 @@ def test_ac14_rolling_back_the_callers_transaction_leaves_nothing(env: Env) -> N
     assert env.board(board_id) == before
 
 
-def test_ac14_record_poll_does_not_commit_by_itself(env: Env) -> None:
+def test_record_poll_does_not_commit_by_itself(env: Env) -> None:
     board_id = env.new_board(Ats.GREENHOUSE)
 
     with Session(env.db.core) as session:
@@ -226,7 +226,7 @@ def test_ac14_record_poll_does_not_commit_by_itself(env: Env) -> None:
     assert env.row_counts()["core.posting"] > 0
 
 
-def test_ac14_rolling_back_a_later_poll_keeps_the_earlier_committed_state(env: Env) -> None:
+def test_rolling_back_a_later_poll_keeps_the_earlier_committed_state(env: Env) -> None:
     ats = Ats.GREENHOUSE
     board_id = env.new_board(ats)
     full = fixture_body(ats, clean=True)
@@ -245,7 +245,7 @@ def test_ac14_rolling_back_a_later_poll_keeps_the_earlier_committed_state(env: E
     assert env.board(board_id) == board
 
 
-def test_ac14_a_failed_run_is_rolled_back_too(env: Env) -> None:
+def test_a_failed_run_is_rolled_back_too(env: Env) -> None:
     board_id = env.new_board(Ats.GREENHOUSE)
     before = env.board(board_id)
 
@@ -266,7 +266,7 @@ def test_ac14_a_failed_run_is_rolled_back_too(env: Env) -> None:
     [ok(b'{"jobs": []}'), NOT_MODIFIED, PollResponse(500), PollResponse(403)],
     ids=["ok", "304", "500", "403"],
 )
-def test_ac19_unknown_board_raises_lookup_error_and_writes_nothing(
+def test_unknown_board_raises_lookup_error_and_writes_nothing(
     env: Env, response: PollResponse
 ) -> None:
     board_id = env.new_board(Ats.GREENHOUSE)
@@ -286,7 +286,7 @@ def test_ac19_unknown_board_raises_lookup_error_and_writes_nothing(
     [ok(fixture_body(Ats.GREENHOUSE)), NOT_MODIFIED, PollResponse(500), PollResponse(429)],
     ids=["ok", "304", "500", "429"],
 )
-def test_ac19_naive_now_raises_value_error_and_writes_nothing(
+def test_naive_now_raises_value_error_and_writes_nothing(
     env: Env, response: PollResponse
 ) -> None:
     board_id = env.new_board(Ats.GREENHOUSE)

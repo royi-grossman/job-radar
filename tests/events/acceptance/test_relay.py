@@ -47,7 +47,7 @@ pytestmark = pytest.mark.integration
 DISCOVERED = Topic.POSTING_DISCOVERED
 
 
-def test_ac5_publishes_in_id_order_with_the_documented_message(ev: EventsEnv) -> None:
+def test_publishes_in_id_order_with_the_documented_message(ev: EventsEnv) -> None:
     ev.ensure(DISCOVERED, Topic.POSTING_CLASSIFIED)
     wanted: dict[Topic, list[int]] = {DISCOVERED: [], Topic.POSTING_CLASSIFIED: []}
     for i in range(6):
@@ -84,7 +84,7 @@ def test_ac5_publishes_in_id_order_with_the_documented_message(ev: EventsEnv) ->
     assert (second.published, second.locked_out, second.failed_id) == (0, False, None)
 
 
-def test_ac5_unicode_and_null_values_survive_the_relay(ev: EventsEnv) -> None:
+def test_unicode_and_null_values_survive_the_relay(ev: EventsEnv) -> None:
     ev.ensure(DISCOVERED)
     hebrew = "תל-אביב-" + "ש" * 20
     enqueue_commit(ev.core, DISCOVERED, "1", {"source_key": hebrew, "company_id": None})
@@ -98,7 +98,7 @@ def test_ac5_unicode_and_null_values_survive_the_relay(ev: EventsEnv) -> None:
     }
 
 
-def test_ac5_replay_flag_is_carried_into_the_message(ev: EventsEnv) -> None:
+def test_replay_flag_is_carried_into_the_message(ev: EventsEnv) -> None:
     ev.ensure(DISCOVERED)
     enqueue_commit(ev.core, DISCOVERED, "1", {"posting_id": 1}, replay=True)
     assert ev.relay().published == 1
@@ -106,7 +106,7 @@ def test_ac5_replay_flag_is_carried_into_the_message(ev: EventsEnv) -> None:
     assert message.payload()["replay"] is True
 
 
-def test_ac6_each_keys_events_stay_in_outbox_order_per_partition(ev: EventsEnv) -> None:
+def test_each_keys_events_stay_in_outbox_order_per_partition(ev: EventsEnv) -> None:
     ev.ensure(DISCOVERED)
     keys = ["key-a", "key-b", "key-c"]
     by_key: dict[str, list[int]] = {k: [] for k in keys}
@@ -124,7 +124,7 @@ def test_ac6_each_keys_events_stay_in_outbox_order_per_partition(ev: EventsEnv) 
         assert event_ids(of_key) == ids
 
 
-def test_ac7_timestamp_is_the_created_at_in_milliseconds_exactly(ev: EventsEnv) -> None:
+def test_timestamp_is_the_created_at_in_milliseconds_exactly(ev: EventsEnv) -> None:
     ev.ensure(DISCOVERED)
     event_id = enqueue_commit(ev.core, DISCOVERED, "1", {"posting_id": 1})
     with ev.db.owner.begin() as conn:
@@ -140,7 +140,7 @@ def test_ac7_timestamp_is_the_created_at_in_milliseconds_exactly(ev: EventsEnv) 
     assert message.timestamp_ms == expected
 
 
-def test_ac7_timestamp_of_a_fresh_row_matches_its_created_at(ev: EventsEnv) -> None:
+def test_timestamp_of_a_fresh_row_matches_its_created_at(ev: EventsEnv) -> None:
     ev.ensure(DISCOVERED)
     event_id = enqueue_commit(ev.core, DISCOVERED, "1", {"posting_id": 1})
     created_at = scalar(ev.db.owner, "SELECT created_at FROM ops.outbox WHERE id = :i", i=event_id)
@@ -149,7 +149,7 @@ def test_ac7_timestamp_of_a_fresh_row_matches_its_created_at(ev: EventsEnv) -> N
     assert abs(message.timestamp_ms - round(created_at.timestamp() * 1000)) <= 1
 
 
-def test_ac8_batch_size_limits_each_pass(ev: EventsEnv) -> None:
+def test_batch_size_limits_each_pass(ev: EventsEnv) -> None:
     ev.ensure(DISCOVERED)
     settings = ev.with_settings(relay_batch_size=10)
     ids = [enqueue_commit(ev.core, DISCOVERED, "1", {"posting_id": i}) for i in range(25)]
@@ -161,7 +161,7 @@ def test_ac8_batch_size_limits_each_pass(ev: EventsEnv) -> None:
     assert event_ids(read_topic(ev.bootstrap, ev.name(DISCOVERED))) == ids
 
 
-def test_ac9_a_failed_row_stops_the_pass_and_later_rows_wait(ev: EventsEnv) -> None:
+def test_a_failed_row_stops_the_pass_and_later_rows_wait(ev: EventsEnv) -> None:
     ev.ensure(DISCOVERED)
     r1 = enqueue_commit(ev.core, DISCOVERED, "5", {"posting_id": 1})
     r2 = enqueue_commit(ev.core, DISCOVERED, "5", {"posting_id": 2})
@@ -187,7 +187,7 @@ def test_ac9_a_failed_row_stops_the_pass_and_later_rows_wait(ev: EventsEnv) -> N
     assert event_ids(read_topic(ev.bootstrap, ev.name(Topic.COMPANY_CHANGED))) == [r3]
 
 
-def test_ac9_a_row_with_an_unknown_topic_value_fails_and_is_logged(
+def test_a_row_with_an_unknown_topic_value_fails_and_is_logged(
     ev: EventsEnv, caplog: pytest.LogCaptureFixture
 ) -> None:
     ev.ensure(DISCOVERED)
@@ -213,7 +213,7 @@ def test_ac9_a_row_with_an_unknown_topic_value_fails_and_is_logged(
     assert errors, "expected an ERROR log naming the outbox id of the bad row"
 
 
-def test_ac10_unreachable_broker_marks_nothing_and_keeps_the_rows(ev: EventsEnv) -> None:
+def test_unreachable_broker_marks_nothing_and_keeps_the_rows(ev: EventsEnv) -> None:
     ev.ensure(DISCOVERED)
     ids = [enqueue_commit(ev.core, DISCOVERED, "1", {"posting_id": i}) for i in range(3)]
     closed = ev.with_settings(kafka_bootstrap_servers=f"127.0.0.1:{free_port()}")
@@ -232,7 +232,7 @@ def test_ac10_unreachable_broker_marks_nothing_and_keeps_the_rows(ev: EventsEnv)
     assert event_ids(read_topic(ev.bootstrap, ev.name(DISCOVERED))) == ids
 
 
-def test_ac11_relay_crash_window_duplicates_are_handled_once(ev: EventsEnv) -> None:
+def test_relay_crash_window_duplicates_are_handled_once(ev: EventsEnv) -> None:
     ev.ensure(DISCOVERED)
     ids = [enqueue_commit(ev.core, DISCOVERED, str(i), {"posting_id": i}) for i in range(3)]
     assert ev.relay().published == 3
@@ -259,7 +259,7 @@ def test_ac11_relay_crash_window_duplicates_are_handled_once(ev: EventsEnv) -> N
     assert processed_ids(ev.core, name) == sorted(ids)
 
 
-def test_ac13_a_held_lock_locks_the_relay_out_until_that_connection_dies(ev: EventsEnv) -> None:
+def test_a_held_lock_locks_the_relay_out_until_that_connection_dies(ev: EventsEnv) -> None:
     ev.ensure(DISCOVERED)
     ids = [enqueue_commit(ev.core, DISCOVERED, "1", {"posting_id": i}) for i in range(2)]
     holder = ev.core.connect()
@@ -288,7 +288,7 @@ def test_ac13_a_held_lock_locks_the_relay_out_until_that_connection_dies(ev: Eve
     assert event_ids(read_topic(ev.bootstrap, ev.name(DISCOVERED))) == ids
 
 
-def test_ac14_two_relays_at_once_publish_every_row_exactly_once_in_order(ev: EventsEnv) -> None:
+def test_two_relays_at_once_publish_every_row_exactly_once_in_order(ev: EventsEnv) -> None:
     ev.ensure(DISCOVERED)
     settings = ev.with_settings(relay_batch_size=10)
     ids = [enqueue_commit(ev.core, DISCOVERED, "1", {"posting_id": i}) for i in range(50)]
@@ -319,7 +319,7 @@ def test_ac14_two_relays_at_once_publish_every_row_exactly_once_in_order(ev: Eve
     assert event_ids(read_topic(ev.bootstrap, ev.name(DISCOVERED))) == ids
 
 
-def test_ac15_relay_and_consumer_work_as_the_radar_core_role(ev: EventsEnv) -> None:
+def test_relay_and_consumer_work_as_the_radar_core_role(ev: EventsEnv) -> None:
     assert scalar(ev.core, "SELECT current_user") == "radar_core"
     ev.ensure(DISCOVERED)
     event_id = enqueue_commit(ev.core, DISCOVERED, "1", {"posting_id": 1})
@@ -349,7 +349,7 @@ def relay_thread(ev: EventsEnv) -> Iterator[tuple[threading.Thread, threading.Ev
         thread.join(timeout=20)
 
 
-def test_ac16_run_relay_publishes_a_row_inserted_while_running(
+def test_run_relay_publishes_a_row_inserted_while_running(
     ev: EventsEnv, relay_thread: tuple[threading.Thread, threading.Event]
 ) -> None:
     thread, stop = relay_thread
@@ -367,7 +367,7 @@ def test_ac16_run_relay_publishes_a_row_inserted_while_running(
     assert time.monotonic() - stopped_at < 10
 
 
-def test_ac16_run_relay_returns_promptly_even_with_a_long_poll_interval(ev: EventsEnv) -> None:
+def test_run_relay_returns_promptly_even_with_a_long_poll_interval(ev: EventsEnv) -> None:
     ev.ensure(DISCOVERED)
     settings = ev.with_settings(relay_poll_seconds=60.0)
     event_id = enqueue_commit(ev.core, DISCOVERED, "1", {"posting_id": 1})
@@ -388,7 +388,7 @@ def test_ac16_run_relay_returns_promptly_even_with_a_long_poll_interval(ev: Even
         stop.set()
 
 
-def test_ac16_cli_once_publishes_pending_rows_and_exits_zero(ev: EventsEnv) -> None:
+def test_cli_once_publishes_pending_rows_and_exits_zero(ev: EventsEnv) -> None:
     ev.ensure(DISCOVERED)
     ids = [enqueue_commit(ev.core, DISCOVERED, "1", {"posting_id": i}) for i in range(3)]
 

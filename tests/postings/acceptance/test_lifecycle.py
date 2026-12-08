@@ -27,7 +27,7 @@ pytestmark = pytest.mark.integration
 
 
 @pytest.mark.parametrize("ats", ALL_ATS)
-def test_ac3_same_response_twice_changes_nothing_but_last_seen(env: Env, ats: Ats) -> None:
+def test_same_response_twice_changes_nothing_but_last_seen(env: Env, ats: Ats) -> None:
     board_id = env.new_board(ats)
     body = fixture_body(ats)
     first = env.poll(board_id, ok(body), at(0))
@@ -63,7 +63,7 @@ def test_ac3_same_response_twice_changes_nothing_but_last_seen(env: Env, ats: At
     assert len(env.raw_keys(ats)) == 2
 
 
-def test_ac3_fields_the_feed_changes_on_every_fetch_are_not_changes(env: Env) -> None:
+def test_fields_the_feed_changes_on_every_fetch_are_not_changes(env: Env) -> None:
     def touch(items: list[dict[str, Any]]) -> None:
         for job in items:
             job["updated_at"] = "2026-12-01T00:00:00-05:00"
@@ -82,7 +82,7 @@ def test_ac3_fields_the_feed_changes_on_every_fetch_are_not_changes(env: Env) ->
 
 
 @pytest.mark.parametrize("ats", ALL_ATS)
-def test_ac4_changed_title_is_counted_and_written_to_both_rows(env: Env, ats: Ats) -> None:
+def test_changed_title_is_counted_and_written_to_both_rows(env: Env, ats: Ats) -> None:
     board_id = env.new_board(ats)
     first_body = fixture_body(ats, clean=True)
     target = parse(ats, first_body)[0].external_id
@@ -119,7 +119,7 @@ def test_ac4_changed_title_is_counted_and_written_to_both_rows(env: Env, ats: At
     assert env.runs()[1]["items_changed"] == 1
 
 
-def test_ac4_several_fields_of_one_job_count_as_one_change(env: Env) -> None:
+def test_several_fields_of_one_job_count_as_one_change(env: Env) -> None:
     board_id = env.new_board(Ats.GREENHOUSE)
     env.poll(board_id, ok(fixture_body(Ats.GREENHOUSE, clean=True)), at(0))
 
@@ -134,7 +134,7 @@ def test_ac4_several_fields_of_one_job_count_as_one_change(env: Env) -> None:
     assert summary.changed == 2
 
 
-def test_ac4_a_changed_published_date_is_a_content_change(env: Env) -> None:
+def test_a_changed_published_date_is_a_content_change(env: Env) -> None:
     board_id = env.new_board(Ats.GREENHOUSE)
     env.poll(board_id, ok(fixture_body(Ats.GREENHOUSE, clean=True)), at(0))
 
@@ -155,7 +155,7 @@ def test_ac4_a_changed_published_date_is_a_content_change(env: Env) -> None:
         ("London, United Kingdom", "Tel Aviv, Israel"),
     ],
 )
-def test_ac4_in_israel_follows_the_location_but_a_change_is_never_announced(
+def test_in_israel_follows_the_location_but_a_change_is_never_announced(
     env: Env, old_location: str, new_location: str
 ) -> None:
     def set_to(location: str) -> bytes:
@@ -179,7 +179,7 @@ def test_ac4_in_israel_follows_the_location_but_a_change_is_never_announced(
     assert env.events("posting.discovered") == announced
 
 
-def test_ac4_a_job_that_moves_to_another_board_of_the_same_ats_follows_it(env: Env) -> None:
+def test_a_job_that_moves_to_another_board_of_the_same_ats_follows_it(env: Env) -> None:
     board_a = env.new_board(Ats.GREENHOUSE, "board-a")
     board_b = env.new_board(Ats.GREENHOUSE, "board-b")
     body = fixture_body(Ats.GREENHOUSE, clean=True)
@@ -199,7 +199,7 @@ def test_ac4_a_job_that_moves_to_another_board_of_the_same_ats_follows_it(env: E
 
 
 @pytest.mark.parametrize("ats", ALL_ATS)
-def test_ac5_missing_from_two_consecutive_polls_closes_the_posting(env: Env, ats: Ats) -> None:
+def test_missing_from_two_consecutive_polls_closes_the_posting(env: Env, ats: Ats) -> None:
     board_id = env.new_board(ats)
     full = fixture_body(ats, clean=True)
     target = parse(ats, full)[0].external_id
@@ -243,7 +243,7 @@ def test_ac5_missing_from_two_consecutive_polls_closes_the_posting(env: Env, ats
 
 
 @pytest.mark.parametrize("ats", ALL_ATS)
-def test_ac5_missing_from_one_poll_only_does_not_close(env: Env, ats: Ats) -> None:
+def test_missing_from_one_poll_only_does_not_close(env: Env, ats: Ats) -> None:
     board_id = env.new_board(ats)
     full = fixture_body(ats, clean=True)
     target = parse(ats, full)[0].external_id
@@ -266,7 +266,7 @@ def test_ac5_missing_from_one_poll_only_does_not_close(env: Env, ats: Ats) -> No
 
 
 @pytest.mark.parametrize("ats", ALL_ATS)
-def test_ac5_an_empty_but_valid_body_counts_as_a_miss_for_every_open_posting(
+def test_an_empty_but_valid_body_counts_as_a_miss_for_every_open_posting(
     env: Env, ats: Ats
 ) -> None:
     board_id = env.new_board(ats)
@@ -287,7 +287,7 @@ def test_ac5_an_empty_but_valid_body_counts_as_a_miss_for_every_open_posting(
     assert {row["closed_at"] for row in env.postings().values()} == {at(2)}
 
 
-def test_ac5_closing_only_looks_at_the_polled_board(env: Env) -> None:
+def test_closing_only_looks_at_the_polled_board(env: Env) -> None:
     board_a = env.new_board(Ats.GREENHOUSE, "board-a")
     board_b = env.new_board(Ats.GREENHOUSE, "board-b")
 
@@ -315,7 +315,7 @@ def test_ac5_closing_only_looks_at_the_polled_board(env: Env) -> None:
 
 
 @pytest.mark.parametrize("ats", ALL_ATS)
-def test_ac6_a_closed_posting_that_comes_back_is_reopened_quietly(env: Env, ats: Ats) -> None:
+def test_a_closed_posting_that_comes_back_is_reopened_quietly(env: Env, ats: Ats) -> None:
     board_id = env.new_board(ats)
     full = fixture_body(ats, clean=True)
     target = parse(ats, full)[0].external_id
@@ -346,7 +346,7 @@ def test_ac6_a_closed_posting_that_comes_back_is_reopened_quietly(env: Env, ats:
     assert env.runs()[3]["items_changed"] == 1
 
 
-def test_ac6_a_reopened_posting_with_a_new_title_is_one_change_not_two(env: Env) -> None:
+def test_a_reopened_posting_with_a_new_title_is_one_change_not_two(env: Env) -> None:
     ats = Ats.GREENHOUSE
     board_id = env.new_board(ats)
     full = fixture_body(ats, clean=True)

@@ -15,7 +15,7 @@ pytestmark = pytest.mark.integration
 COUNT_ALL = "SELECT count(*) FROM ops.outbox"
 
 
-def test_ac1_row_is_invisible_to_other_connections_before_commit(migrated_db: MigratedDb) -> None:
+def test_row_is_invisible_to_other_connections_before_commit(migrated_db: MigratedDb) -> None:
     with Session(migrated_db.core) as session:
         event_id = enqueue(session, Topic.POSTING_DISCOVERED, 1, {"posting_id": 1})
         assert isinstance(event_id, int)
@@ -31,14 +31,14 @@ def test_ac1_row_is_invisible_to_other_connections_before_commit(migrated_db: Mi
     )
 
 
-def test_ac1_rollback_leaves_no_row(migrated_db: MigratedDb) -> None:
+def test_rollback_leaves_no_row(migrated_db: MigratedDb) -> None:
     with Session(migrated_db.core) as session:
         enqueue(session, Topic.POSTING_DISCOVERED, 1, {"posting_id": 1})
         session.rollback()
     assert scalar(migrated_db.owner, COUNT_ALL) == 0
 
 
-def test_ac1_ids_are_distinct_and_increasing(migrated_db: MigratedDb) -> None:
+def test_ids_are_distinct_and_increasing(migrated_db: MigratedDb) -> None:
     with Session(migrated_db.core) as session:
         first = enqueue(session, Topic.POSTING_DISCOVERED, 1, {})
         second = enqueue(session, Topic.POSTING_DISCOVERED, 1, {})
@@ -47,7 +47,7 @@ def test_ac1_ids_are_distinct_and_increasing(migrated_db: MigratedDb) -> None:
 
 
 @pytest.mark.parametrize("replay", [False, True])
-def test_ac2_committed_row_has_topic_text_key_and_payload(
+def test_committed_row_has_topic_text_key_and_payload(
     migrated_db: MigratedDb, replay: bool
 ) -> None:
     fields: dict[str, int | str | None] = {
@@ -72,7 +72,7 @@ def test_ac2_committed_row_has_topic_text_key_and_payload(
 @pytest.mark.parametrize(
     ("key", "stored"), [(0, "0"), ("abc-7", "abc-7"), (10**12, "1000000000000")]
 )
-def test_ac2_key_is_stored_as_text(migrated_db: MigratedDb, key: int | str, stored: str) -> None:
+def test_key_is_stored_as_text(migrated_db: MigratedDb, key: int | str, stored: str) -> None:
     with Session(migrated_db.core) as session:
         event_id = enqueue(session, Topic.COMPANY_CHANGED, key, {"company_id": 1})
         session.commit()
@@ -81,7 +81,7 @@ def test_ac2_key_is_stored_as_text(migrated_db: MigratedDb, key: int | str, stor
     )
 
 
-def test_ac2_value_of_exactly_64_characters_is_accepted(migrated_db: MigratedDb) -> None:
+def test_value_of_exactly_64_characters_is_accepted(migrated_db: MigratedDb) -> None:
     hebrew = "ש" * 64
     with Session(migrated_db.core) as session:
         event_id = enqueue(session, Topic.POSTING_DISCOVERED, 1, {"source_key": hebrew})
@@ -116,7 +116,7 @@ BAD_CALLS: list[Any] = [
 
 
 @pytest.mark.parametrize(("topic", "key", "fields", "error"), BAD_CALLS)
-def test_ac3_invalid_input_raises_and_writes_no_row(
+def test_invalid_input_raises_and_writes_no_row(
     migrated_db: MigratedDb, topic: Any, key: Any, fields: Any, error: type[Exception]
 ) -> None:
     with Session(migrated_db.core) as session:
@@ -126,7 +126,7 @@ def test_ac3_invalid_input_raises_and_writes_no_row(
     assert scalar(migrated_db.owner, COUNT_ALL) == 0
 
 
-def test_ac4_core_row_and_event_are_atomic(migrated_db: MigratedDb) -> None:
+def test_core_row_and_event_are_atomic(migrated_db: MigratedDb) -> None:
     insert_company = text("INSERT INTO core.company (name) VALUES ('Acme')")
     with Session(migrated_db.core) as session:
         session.execute(insert_company)

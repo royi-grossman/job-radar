@@ -19,7 +19,7 @@ def _flags(probe: Probe) -> dict[int, bool]:
     return {event.event_id: event.replay for event in probe.calls}
 
 
-def test_ac37_events_before_the_first_run_of_this_version_are_catching_up(ev: EventsEnv) -> None:
+def test_events_before_the_first_run_of_this_version_are_catching_up(ev: EventsEnv) -> None:
     ev.ensure(DISCOVERED)
     name = ev.consumer_name()
     first_run = datetime.now(UTC) - timedelta(hours=1)
@@ -45,7 +45,7 @@ def test_ac37_events_before_the_first_run_of_this_version_are_catching_up(ev: Ev
     assert _flags(probe) == {1: True, 2: False, 3: False}
 
 
-def test_ac37_with_no_earlier_rows_the_runner_start_is_the_first_run(ev: EventsEnv) -> None:
+def test_with_no_earlier_rows_the_runner_start_is_the_first_run(ev: EventsEnv) -> None:
     ev.ensure(DISCOVERED)
     topic = ev.name(DISCOVERED)
     now = now_ms()
@@ -59,7 +59,7 @@ def test_ac37_with_no_earlier_rows_the_runner_start_is_the_first_run(ev: EventsE
     assert _flags(probe) == {1: True, 2: False}
 
 
-def test_ac37_a_payload_that_already_says_replay_stays_replay(ev: EventsEnv) -> None:
+def test_a_payload_that_already_says_replay_stays_replay(ev: EventsEnv) -> None:
     ev.ensure(DISCOVERED)
     send_event(
         ev.bootstrap,
@@ -77,7 +77,7 @@ def test_ac37_a_payload_that_already_says_replay_stays_replay(ev: EventsEnv) -> 
     assert _flags(probe) == {1: True}
 
 
-def test_ac37_events_emitted_while_catching_up_carry_replay_true(ev: EventsEnv) -> None:
+def test_events_emitted_while_catching_up_carry_replay_true(ev: EventsEnv) -> None:
     ev.ensure(DISCOVERED)
     topic = ev.name(DISCOVERED)
     now = now_ms()
