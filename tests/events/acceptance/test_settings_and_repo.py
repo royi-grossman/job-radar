@@ -256,6 +256,7 @@ PUBLIC_NAMES = {
     "PAYLOAD_VERSION",
     "ALLOWED_FIELDS",
     "enqueue",
+    "enqueue_many",  # added by task 05 (batched outbox insert)
     "RELAY_LOCK_ID",
     "RelayResult",
     "make_producer",
