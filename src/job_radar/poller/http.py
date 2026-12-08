@@ -20,7 +20,8 @@ TOO_LARGE: Final = "response too large"
 NOT_MODIFIED: Final = 304
 
 # httpx logs every request URL at INFO, and a Comeet URL carries a token in its query string.
-logging.getLogger("httpx").setLevel(logging.WARNING)
+_URL_LOGGERS: Final = ("httpx", "httpcore")
+TIMED_OUT: Final = "timed out"
 
 
 @dataclass(slots=True, frozen=True)
@@ -69,8 +70,9 @@ class PoliteClient:
     """A single ``httpx.Client`` with a pause between requests to one host.
 
     The pause counts from the start of the previous request to that host. Hosts reached
-    only through a redirect are not paced. No automatic retries; ``get`` never raises
-    for network trouble.
+    only through a redirect are not paced. A request must finish within ``timeout_s`` in
+    total, not only between reads. No automatic retries; ``get`` never raises for network
+    trouble.
     """
 
     __slots__ = ("_client", "_clock", "_last_start", "_settings", "_sleep")
@@ -83,6 +85,9 @@ class PoliteClient:
         clock: Callable[[], float] = time.monotonic,
         sleep: Callable[[float], None] = time.sleep,
     ) -> None:
+        for name in _URL_LOGGERS:
+            url_log = logging.getLogger(name)
+            url_log.setLevel(max(url_log.level, logging.WARNING))
         self._settings = settings
         self._clock = clock
         self._sleep = sleep
@@ -120,6 +125,7 @@ class PoliteClient:
     def get(self, url: str, *, etag: str | None = None) -> FetchResult:
         self._wait_for_host(urlsplit(url).hostname or "")
         headers = {"If-None-Match": etag} if etag else None
+        started = self._clock()
         try:
             with self._client.stream("GET", url, headers=headers) as response:
                 status = response.status_code
@@ -132,6 +138,9 @@ class PoliteClient:
                         log.warning("response from %s is over the size cap", safe_url(url))
                         return FetchResult(status, None, response_etag, TOO_LARGE)
                     chunks.append(chunk)
+                    if self._clock() - started > self._settings.timeout_s:
+                        log.warning("response from %s took too long", safe_url(url))
+                        return FetchResult(None, None, None, TIMED_OUT)
         except httpx.HTTPError as exc:
             message = _error_text(exc)
             log.warning("request to %s failed: %s", safe_url(url), message)

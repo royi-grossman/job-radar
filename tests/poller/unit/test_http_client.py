@@ -1,4 +1,5 @@
 import logging
+from collections.abc import Iterator
 
 import httpx
 import pytest
@@ -168,8 +169,34 @@ def test_failures_do_not_log_query_strings(caplog: pytest.LogCaptureFixture) -> 
     assert "secret" not in caplog.text
 
 
-def test_httpx_request_logging_is_kept_below_info() -> None:
-    assert logging.getLogger("httpx").getEffectiveLevel() >= logging.WARNING
+def test_creating_a_client_keeps_httpx_and_httpcore_logging_below_info() -> None:
+    for name in ("httpx", "httpcore"):
+        logging.getLogger(name).setLevel(logging.NOTSET)
+    make_client(ok)
+    for name in ("httpx", "httpcore"):
+        assert logging.getLogger(name).getEffectiveLevel() >= logging.WARNING
+
+
+def test_a_stricter_log_level_is_left_alone() -> None:
+    logging.getLogger("httpx").setLevel(logging.ERROR)
+    make_client(ok)
+    assert logging.getLogger("httpx").level == logging.ERROR
+
+
+def test_a_slow_trickle_is_cut_off_at_the_total_deadline() -> None:
+    clock = FakeClock()
+
+    class Trickle(httpx.SyncByteStream):
+        def __iter__(self) -> Iterator[bytes]:
+            while True:
+                clock.advance(8)  # each read is quick, but they never end
+                yield b"x"
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, stream=Trickle())
+
+    result = make_client(handler, clock, HttpSettings(timeout_s=20)).get("https://a.example.com/")
+    assert (result.status, result.body, result.error) == (None, None, "timed out")
 
 
 def test_close_and_context_manager_release_the_client() -> None:
