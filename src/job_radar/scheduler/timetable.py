@@ -1,17 +1,25 @@
 """What runs when: queues, poll tiers and the settings behind them."""
 
+import logging
 import os
 import re
-from collections.abc import Mapping
+from collections import Counter
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import Final, Self
 
-from job_radar.db.api import Ats, AtsBoard, BoardTier, Company
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from job_radar.db.api import Ats, AtsBoard, BoardStatus, BoardTier, Company
 from job_radar.settings import SettingsError
 
+log = logging.getLogger(__name__)
+
 TIMEZONE: Final = "Asia/Jerusalem"
+POLLABLE: Final = (BoardStatus.OK.value, BoardStatus.STALE.value, BoardStatus.UNHEALTHY.value)
 _SYNC_AT = re.compile(r"([01]\d|2[0-3]):([0-5]\d)")
 
 
@@ -100,3 +108,75 @@ def tier_interval(tier: BoardTier, s: ScheduleSettings) -> timedelta:
             return s.normal_every
         case BoardTier.STALE:
             return s.stale_every
+
+
+@dataclass(slots=True, frozen=True)
+class DispatchSummary:
+    """What one dispatch run found and sent."""
+
+    due: int
+    queued: dict[Queue, int]
+    skipped_no_token: int
+
+
+@dataclass(slots=True, frozen=True)
+class _Due:
+    board_id: int
+    ats: Ats
+    has_token: bool
+
+
+def _due_rows(session: Session, now: datetime, s: ScheduleSettings) -> list[_Due]:
+    """One query for every pollable board; the tier rule decides which are due."""
+    token = func.coalesce(AtsBoard.extra["api_token"].as_string(), "")
+    query = (
+        select(
+            AtsBoard.id,
+            AtsBoard.ats,
+            AtsBoard.tier,
+            AtsBoard.last_polled_at,
+            Company.watchlisted,
+            (token != "").label("has_token"),
+        )
+        .join(Company, Company.id == AtsBoard.company_id)
+        .where(AtsBoard.status.in_(POLLABLE))
+        .order_by(AtsBoard.id)
+    )
+    due: list[_Due] = []
+    for row in session.execute(query):
+        tier = BoardTier.FAST if row.watchlisted else BoardTier(row.tier)
+        # A little early is fine: a board due in a few minutes goes out now, not a run late.
+        if (
+            row.last_polled_at is None
+            or now - row.last_polled_at >= tier_interval(tier, s) - s.dispatch_every
+        ):
+            due.append(_Due(row.id, Ats(row.ats), row.has_token))
+    return due
+
+
+def due_boards(session: Session, now: datetime, s: ScheduleSettings) -> list[tuple[int, Ats]]:
+    """Boards whose tier interval has passed (or never polled), lowest id first."""
+    return [(d.board_id, d.ats) for d in _due_rows(session, now, s)]
+
+
+def dispatch_due_polls(
+    session_factory: Callable[[], Session],
+    send: Callable[[int, Ats], None],
+    now_fn: Callable[[], datetime],
+    s: ScheduleSettings,
+) -> DispatchSummary:
+    """Send one poll message per due board. Comeet boards without a token are not sent."""
+    with session_factory() as session:
+        rows = _due_rows(session, now_fn(), s)
+    queued: Counter[Queue] = Counter()
+    skipped = 0
+    for row in rows:
+        if row.ats is Ats.COMEET and not row.has_token:
+            skipped += 1
+            continue
+        send(row.board_id, row.ats)
+        queued[queue_for(row.ats)] += 1
+    if skipped:
+        log.info("%d comeet boards have no token yet and were not sent", skipped)
+    log.info("dispatch: %d due, %d sent", len(rows), sum(queued.values()))
+    return DispatchSummary(due=len(rows), queued=dict(queued), skipped_no_token=skipped)
