@@ -4,6 +4,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
 from job_radar.rawstore.api import LocalRawStore
@@ -19,3 +20,8 @@ def session(migrated_db: MigratedDb) -> Iterator[Session]:
 @pytest.fixture
 def raw_store(tmp_path: Path) -> LocalRawStore:
     return LocalRawStore(tmp_path / "raw")
+
+
+@pytest.fixture
+def migrated_db_engine(migrated_db: MigratedDb) -> Engine:
+    return migrated_db.core

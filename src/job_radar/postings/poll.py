@@ -1,15 +1,23 @@
 """``record_poll``: save one board's poll response in the caller's transaction."""
 
+from dataclasses import dataclass
 from datetime import datetime
 
 from sqlalchemy.orm import Session
 
 from job_radar.db.api import AtsBoard, RunStatus, SourceRun
+from job_radar.feeds.api import FeedParseError
 from job_radar.postings.models import (
     BLOCKED_STATUSES,
     NOT_MODIFIED_STATUS,
     PollResponse,
     PollSummary,
+)
+from job_radar.postings.source_rows import (
+    classify,
+    load_existing,
+    parse_postings,
+    upsert_source_rows,
 )
 from job_radar.rawstore.api import RawStore
 
@@ -26,6 +34,21 @@ def _status_for(response: PollResponse) -> RunStatus:
     if http_status in BLOCKED_STATUSES:
         return RunStatus.BLOCKED
     return RunStatus.FAILED
+
+
+@dataclass(slots=True, frozen=True)
+class _Fetched:
+    new: int
+    changed: int
+
+
+def _apply_fetch(session: Session, board: AtsBoard, body: bytes, now: datetime) -> _Fetched:
+    """Save a 200 body. Parsing comes first, so a bad body writes nothing."""
+    postings = parse_postings(board, body)
+    existing = load_existing(session, board.ats, [p.external_id for p in postings])
+    new_ids, changed_ids = classify(postings, existing)
+    upsert_source_rows(session, board, postings, {}, now)
+    return _Fetched(new=len(new_ids), changed=len(changed_ids))
 
 
 def record_poll(
@@ -47,6 +70,13 @@ def record_poll(
     if board is None:
         raise LookupError(f"unknown board id {board_id}")
     status = _status_for(response)
+    error: str | None = None
+    fetched = _Fetched(new=0, changed=0)
+    if status is RunStatus.OK and response.body is not None:
+        try:
+            fetched = _apply_fetch(session, board, response.body, now)
+        except FeedParseError as exc:
+            status, error = RunStatus.FAILED, str(exc)
     run = SourceRun(
         source_key=board.ats,
         board_id=board.id,
@@ -55,19 +85,19 @@ def record_poll(
         status=status.value,
         http_status=response.http_status,
         requests=1,
-        items_new=0,
-        items_changed=0,
+        items_new=fetched.new,
+        items_changed=fetched.changed,
         items_closed=0,
         raw_key=None,
-        error=None,
+        error=error,
     )
     session.add(run)
     session.flush()
     return PollSummary(
         run_id=run.id,
         status=status,
-        new=0,
-        changed=0,
+        new=fetched.new,
+        changed=fetched.changed,
         closed=0,
         raw_key=None,
         discovered=(),

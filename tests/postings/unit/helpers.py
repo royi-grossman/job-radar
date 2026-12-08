@@ -5,9 +5,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from job_radar.db.api import AtsBoard, Company
+from job_radar.db.api import AtsBoard, Company, PostingSourceRow
 from job_radar.postings.api import PollResponse
 
 FIXTURES = Path(__file__).resolve().parents[2] / "fixtures" / "feeds"
@@ -47,3 +48,10 @@ def ok(*jobs: Any, etag: str | None = None) -> PollResponse:
 
 def fixture_bytes(name: str) -> bytes:
     return (FIXTURES / name).read_bytes()
+
+
+def source_rows(session: Session) -> dict[str, Any]:
+    """The source rows by external id (re-read from the database)."""
+    session.expire_all()
+    rows = session.scalars(select(PostingSourceRow).order_by(PostingSourceRow.id))
+    return {row.external_id: row for row in rows}
