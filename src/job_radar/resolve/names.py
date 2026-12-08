@@ -45,9 +45,10 @@ _SUFFIX_END = re.compile(
     )
     + r")$"
 )
-_TRAILING_PUNCTUATION = re.compile(r"[^\w)]+$")
+_TRAILING_PUNCTUATION = re.compile(r"[^\w)+#]+$")
+_INNER_QUOTES = re.compile(r"(?<=\w)[\"']+(?=\w)")
 _HAS_WORD = re.compile(r"\w")
-_PUNCTUATION = re.compile(r"[^\w\s]|_")
+_PUNCTUATION = re.compile(r"(?<![\w+#])[+#]+|[^\w\s+#]|_")
 _SPACES = re.compile(r"\s+")
 
 
@@ -55,6 +56,8 @@ _SPACES = re.compile(r"\s+")
 def normalise_company_name(name: str) -> str:
     """Casefolded, punctuation-free name without trailing legal suffixes."""
     text = unicodedata.normalize("NFKC", name).casefold().translate(_QUOTE_MAP).strip()
+    text = "".join(ch for ch in text if unicodedata.category(ch) != "Mn")  # niqqud, accents
+    text = _INNER_QUOTES.sub("", text)  # gershayim: בע"מ is one word
     text = _TRAILING_PUNCTUATION.sub("", text)
     while (stripped := _TRAILING_PUNCTUATION.sub("", _SUFFIX_END.sub("", text, count=1))) != text:
         if not _HAS_WORD.search(stripped):
