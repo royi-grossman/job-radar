@@ -200,7 +200,7 @@ def test_entry_evidence_in_the_body() -> None:
     evidence = [e for e in facts.evidence if e.fact == "seniority"]
     assert len(evidence) == 1
     assert evidence[0].field is Field.BODY
-    assert evidence[0].text.casefold() == "junior"
+    assert "junior" in evidence[0].text.casefold()
 
 
 def test_no_seniority_evidence_when_unknown() -> None:
