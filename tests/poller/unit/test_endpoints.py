@@ -123,7 +123,7 @@ def test_comeet_name_token_and_changed_uid_come_from_the_page() -> None:
         client, board("comeet", "acme/12.345", {"slug": "acme", "uid": "12.345"})
     )
     assert found.name == "Acme {Labs}"
-    assert dict(found.extra) == {"api_token": "tok123", "uid": "99.AAA"}
+    assert dict(found.extra) == {"api_token": "tok123", "api_uid": "99.AAA"}
     assert urls == ["https://www.comeet.com/jobs/acme/12.345"]
 
 
@@ -153,3 +153,18 @@ def test_lever_name_is_the_slug_and_needs_no_request() -> None:
     found = lookup_board_name(client, board("lever", "acme-labs"))
     assert found.name == "acme labs"
     assert urls == []
+
+
+def test_jobs_url_prefers_the_uid_found_on_the_page_over_the_synced_one() -> None:
+    extra = {"slug": "acme", "uid": "1.2", "api_uid": "9.A", "api_token": "tk"}
+    assert "/company/9.A/positions?" in (jobs_url(board("comeet", "acme/1.2", extra)) or "")
+
+
+def test_company_data_skips_a_nameless_or_broken_first_block() -> None:
+    page = (
+        b'COMPANY_DATA = {"token": "t"}; COMPANY_DATA = {broken; '
+        b'COMPANY_DATA = {"name": "Acme", "token": "t2"};'
+    )
+    data = company_data(page)
+    assert data is not None
+    assert data["token"] == "t2"

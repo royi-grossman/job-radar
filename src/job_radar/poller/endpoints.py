@@ -58,7 +58,8 @@ def jobs_url(board: AtsBoard) -> str | None:
         case Ats.LEVER:
             return f"{LEVER_API}/{_segment(token)}?mode=json"
         case Ats.COMEET:
-            uid, api_token = board.extra.get("uid"), board.extra.get("api_token")
+            uid = board.extra.get("api_uid") or board.extra.get("uid")
+            api_token = board.extra.get("api_token")
             if not uid or not api_token:
                 return None
             query = urlencode({"token": api_token, "details": "true"})
@@ -92,16 +93,16 @@ def _greenhouse_name(body: bytes) -> str | None:
 
 
 def company_data(html: bytes) -> dict[str, Any] | None:
-    """The object assigned to ``COMPANY_DATA`` in a Comeet careers page, if it parses."""
+    """The first ``COMPANY_DATA`` object with a name in a Comeet careers page, if any parses."""
     page = html.decode("utf-8", errors="replace")
-    found = _COMPANY_DATA.search(page)
-    if found is None:
-        return None
-    try:
-        data, _ = _JSON_DECODER.raw_decode(page, found.end())
-    except ValueError:
-        return None
-    return data if isinstance(data, dict) else None
+    for found in _COMPANY_DATA.finditer(page):
+        try:
+            data, _ = _JSON_DECODER.raw_decode(page, found.end())
+        except ValueError:
+            continue
+        if isinstance(data, dict) and _text(data.get("name")) is not None:
+            return data
+    return None
 
 
 def _comeet_lookup(client: PoliteClient, board: AtsBoard) -> NameLookup:
@@ -122,7 +123,7 @@ def _comeet_lookup(client: PoliteClient, board: AtsBoard) -> NameLookup:
     extra = {"api_token": api_token}
     page_uid = _text(data.get("company_uid")) or _text(data.get("uid"))
     if page_uid is not None and page_uid != uid:
-        extra["uid"] = page_uid
+        extra["api_uid"] = page_uid  # kept apart: a re-sync rewrites the techmap ``uid``
     return NameLookup(name, extra)
 
 

@@ -76,11 +76,18 @@ def test_domain_stem() -> None:
     assert domain_stem("") is None
 
 
-def test_comeet_stores_the_api_token_and_a_changed_uid(session: Session) -> None:
+def test_comeet_stores_the_api_token_and_a_changed_uid_apart_from_the_synced_uid(
+    session: Session,
+) -> None:
     board = add_board(session, "comeet", "acme/1.2", extra={"slug": "acme", "uid": "1.2"})
     result = check_board(session, answering(COMEET_PAGE), board.id)
     assert result.outcome is CheckOutcome.APPROVED
-    assert reload(session, board).extra == {"slug": "acme", "uid": "9.A", "api_token": "tk"}
+    assert reload(session, board).extra == {
+        "slug": "acme",
+        "uid": "1.2",
+        "api_uid": "9.A",
+        "api_token": "tk",
+    }
 
 
 def test_comeet_page_without_company_data_fails_and_changes_nothing(session: Session) -> None:
