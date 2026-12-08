@@ -1,0 +1,230 @@
+"""The ``job-radar`` command line: sync companies, check boards, poll, review boards."""
+
+import argparse
+import logging
+import os
+import sys
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
+from dataclasses import asdict
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+from sqlalchemy import select
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.orm import Session, sessionmaker
+
+from job_radar.companies.api import (
+    SyncAlreadyRunning,
+    TechmapRepo,
+    TechmapSyncError,
+    sync_techmap,
+)
+from job_radar.db.api import Ats, AtsBoard, BoardStatus, Company, make_engine
+from job_radar.poller.api import (
+    HttpSettings,
+    PoliteClient,
+    check_pending_boards,
+    poll_boards,
+)
+from job_radar.postings.api import PollSummary
+from job_radar.rawstore.api import RawStore, S3RawStore, make_s3_client
+from job_radar.settings import RawStoreSettings, SettingsError, core_url_from_env
+
+DEFAULT_TECHMAP_URL = "https://github.com/mluggy/techmap.git"
+DEFAULT_TECHMAP_PATH = "./var/techmap"
+DEFAULT_MIN_INTERVAL_MINUTES = 10.0
+
+EXIT_OK = 0
+EXIT_FAILURE = 1
+EXIT_USAGE = 2
+
+Handler = Callable[[argparse.Namespace], int]
+
+
+@contextmanager
+def _database() -> Iterator[sessionmaker[Session]]:
+    """A session factory for the ``app_core`` role; the engine is closed afterwards."""
+    engine = make_engine(core_url_from_env())
+    try:
+        yield sessionmaker(engine)
+    finally:
+        engine.dispose()
+
+
+def _make_raw_store() -> RawStore:
+    settings = RawStoreSettings.from_env()
+    return S3RawStore(make_s3_client(settings), settings.bucket)
+
+
+def _make_client() -> PoliteClient:
+    return PoliteClient(HttpSettings())
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+def _sync_companies(args: argparse.Namespace) -> int:
+    url = os.environ.get("RADAR_TECHMAP_URL") or DEFAULT_TECHMAP_URL
+    path = args.path or Path(os.environ.get("RADAR_TECHMAP_PATH") or DEFAULT_TECHMAP_PATH)
+    with _database() as session_factory, session_factory() as session:
+        summary = sync_techmap(session, TechmapRepo(url, path), _now())
+    print("sync-companies: " + " ".join(f"{k}={v}" for k, v in asdict(summary).items()))
+    return EXIT_OK
+
+
+def _check_boards(args: argparse.Namespace) -> int:
+    with _database() as session_factory, _make_client() as client:
+        results = check_pending_boards(session_factory, client, limit=args.limit)
+    for result in results:
+        score = "-" if result.score is None else f"{result.score:.0f}"
+        print(
+            f"board {result.board_id}: {result.outcome} score={score} "
+            f"name={result.board_name!r} ({result.reason})"
+        )
+    print(f"checked {len(results)} boards")
+    return EXIT_OK
+
+
+def _print_board_result(board_id: int, summary: PollSummary | None) -> None:
+    if summary is None:
+        print(f"board {board_id}: failed (not polled)")
+    else:
+        print(
+            f"board {board_id}: {summary.status} new={summary.new} "
+            f"changed={summary.changed} closed={summary.closed}"
+        )
+
+
+def _poll(args: argparse.Namespace) -> int:
+    raw_store = _make_raw_store()
+    with _database() as session_factory, _make_client() as client:
+        total = poll_boards(
+            session_factory,
+            client,
+            raw_store,
+            _now,
+            ats=Ats(args.ats) if args.ats else None,
+            board_ids=args.board,
+            min_interval=timedelta(minutes=args.min_interval_minutes),
+            limit=args.limit,
+            on_result=_print_board_result,
+        )
+    print("poll: " + " ".join(f"{k}={v}" for k, v in asdict(total).items()))
+    return EXIT_OK
+
+
+def _boards_list(args: argparse.Namespace) -> int:
+    query = (
+        select(AtsBoard, Company.name)
+        .join(Company, Company.id == AtsBoard.company_id)
+        .order_by(AtsBoard.id)
+    )
+    if args.status:
+        query = query.where(AtsBoard.status == args.status)
+    if args.ats:
+        query = query.where(AtsBoard.ats == args.ats)
+    with _database() as session_factory, session_factory() as session:
+        rows = session.execute(query).all()
+        for board, company in rows:
+            score = "-" if board.match_score is None else f"{board.match_score:.0f}"
+            print(f"{board.id}\t{board.ats}\t{board.token}\t{company}\t{board.status}\t{score}")
+    return EXIT_OK
+
+
+def _set_board_status(board_id: int, status: BoardStatus) -> int:
+    with _database() as session_factory, session_factory() as session:
+        board = session.get(AtsBoard, board_id)
+        if board is None:
+            print(f"unknown board id {board_id}", file=sys.stderr)
+            return EXIT_FAILURE
+        before = board.status
+        board.status = status.value
+        session.commit()
+    print(f"board {board_id}: {before} -> {status.value}")
+    return EXIT_OK
+
+
+def _boards_approve(args: argparse.Namespace) -> int:
+    return _set_board_status(args.board_id, BoardStatus.OK)
+
+
+def _boards_reject(args: argparse.Namespace) -> int:
+    return _set_board_status(args.board_id, BoardStatus.OFF)
+
+
+def _positive_int(text: str) -> int:
+    value = int(text)
+    if value < 1:
+        raise argparse.ArgumentTypeError("must be at least 1")
+    return value
+
+
+def _non_negative_float(text: str) -> float:
+    value = float(text)
+    if value < 0:
+        raise argparse.ArgumentTypeError("must be zero or more")
+    return value
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="job-radar", description="Job radar command line.")
+    commands = parser.add_subparsers(dest="command", required=True)
+    ats_choices = [ats.value for ats in Ats]
+
+    sync = commands.add_parser("sync-companies", help="update companies and boards from techmap")
+    sync.add_argument("--path", type=Path, help="where the techmap clone lives")
+    sync.set_defaults(handler=_sync_companies)
+
+    check = commands.add_parser("check-boards", help="check the names of boards waiting for review")
+    check.add_argument("--limit", type=_positive_int, help="check at most this many boards")
+    check.set_defaults(handler=_check_boards)
+
+    poll = commands.add_parser("poll", help="poll every pollable board once")
+    poll.add_argument("--ats", choices=ats_choices)
+    poll.add_argument("--board", type=_positive_int, nargs="+", help="only these board ids")
+    poll.add_argument("--limit", type=_positive_int, help="poll at most this many boards")
+    poll.add_argument(
+        "--min-interval-minutes",
+        type=_non_negative_float,
+        default=DEFAULT_MIN_INTERVAL_MINUTES,
+        help="skip boards polled more recently than this (default: %(default)s)",
+    )
+    poll.set_defaults(handler=_poll)
+
+    boards = commands.add_parser("boards", help="list and review boards")
+    board_commands = boards.add_subparsers(dest="boards_command", required=True)
+    listing = board_commands.add_parser("list", help="list boards")
+    listing.add_argument("--status", choices=[status.value for status in BoardStatus])
+    listing.add_argument("--ats", choices=ats_choices)
+    listing.set_defaults(handler=_boards_list)
+    approve = board_commands.add_parser("approve", help="mark a board ok so it is polled")
+    approve.add_argument("board_id", type=int)
+    approve.set_defaults(handler=_boards_approve)
+    reject = board_commands.add_parser("reject", help="switch a board off")
+    reject.add_argument("board_id", type=int)
+    reject.set_defaults(handler=_boards_reject)
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Run one command; returns the exit code (0 ok, 1 failure, 2 usage or settings)."""
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    parser = build_parser()
+    try:
+        args = parser.parse_args(argv)
+    except SystemExit as exc:  # argparse exits on bad usage and on --help
+        return exc.code if isinstance(exc.code, int) else EXIT_OK
+    handler: Handler = args.handler
+    try:
+        return handler(args)
+    except SettingsError as exc:
+        print(f"settings error: {exc}", file=sys.stderr)
+        return EXIT_USAGE
+    except (TechmapSyncError, SyncAlreadyRunning) as exc:
+        print(f"sync failed: {exc}", file=sys.stderr)
+        return EXIT_FAILURE
+    except OperationalError:
+        print("cannot reach the database", file=sys.stderr)
+        return EXIT_FAILURE

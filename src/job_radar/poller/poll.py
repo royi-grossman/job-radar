@@ -155,10 +155,13 @@ def poll_boards(
     board_ids: Sequence[int] | None = None,
     min_interval: timedelta = DEFAULT_MIN_INTERVAL,
     limit: int | None = None,
+    on_result: Callable[[int, PollSummary | None], None] | None = None,
 ) -> PollRunSummary:
     """Poll every pollable board once, committing after each board.
 
     A board that fails (or throws) is counted and logged; the run goes on.
+    ``on_result`` is called after each board with its id and its summary, or None when the
+    board could not be polled at all.
     """
     tally = _Tally()
     with session_factory() as session:
@@ -175,4 +178,6 @@ def poll_boards(
             tally.add_failure()
         else:
             tally.add(summary)
+        if on_result is not None:
+            on_result(candidate.board_id, summary)
     return tally.freeze()

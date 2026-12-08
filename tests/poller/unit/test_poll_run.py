@@ -263,3 +263,23 @@ def test_comeet_board_with_a_token_is_fetched_and_the_token_is_never_logged(
     assert summary.failed == 1
     assert run.requests[0].url.params["token"] == "secret-token"
     assert "secret-token" not in caplog.text
+
+
+def test_each_board_result_is_reported_as_it_finishes(
+    session: Session, session_factory: sessionmaker[Session], raw_store: LocalRawStore
+) -> None:
+    good = add_board(session, token="good", status="ok")
+    bad = add_board(session, "comeet", "a/1", status="ok", extra={"slug": "a", "uid": "1"})
+    seen: list[tuple[int, str | None]] = []
+    run = Run(session_factory, raw_store)
+    poll_boards(
+        session_factory,
+        run.client,
+        raw_store,
+        lambda: T0,
+        min_interval=timedelta(0),
+        on_result=lambda board_id, summary: seen.append(
+            (board_id, summary.status.value if summary else None)
+        ),
+    )
+    assert sorted(seen) == [(good.id, "ok"), (bad.id, None)]

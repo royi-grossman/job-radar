@@ -7,6 +7,7 @@ import pytest
 from sqlalchemy.orm import Session, sessionmaker
 
 from job_radar.rawstore.api import LocalRawStore
+from tests.companies.unit.gitrepo import FakeTechmap
 from tests.conftest import MigratedDb
 
 
@@ -24,3 +25,8 @@ def session(session_factory: sessionmaker[Session]) -> Iterator[Session]:
 @pytest.fixture
 def raw_store(tmp_path: Path) -> LocalRawStore:
     return LocalRawStore(tmp_path / "raw")
+
+
+@pytest.fixture
+def upstream(tmp_path: Path) -> FakeTechmap:
+    return FakeTechmap(tmp_path / "upstream")
