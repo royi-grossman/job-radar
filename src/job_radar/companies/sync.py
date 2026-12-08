@@ -9,6 +9,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from job_radar.companies.boards import switch_off_boards, sync_boards
+from job_radar.companies.events import announce_companies
 from job_radar.companies.models import FileChange, InvalidCompanyFile, TechmapCompany
 from job_radar.companies.parse import parse_company_file
 from job_radar.companies.repo import TechmapRepo
@@ -93,6 +94,7 @@ def _apply_batch(
     retired = retire_companies(session, deleted, now)
     counts.deleted += len(retired)
     counts.boards_off += switch_off_boards(session, [item.company_id for item in retired])
+    announce_companies(session, stored, retired)
 
 
 def _save_cursor(session: Session, head: str, now: datetime) -> None:

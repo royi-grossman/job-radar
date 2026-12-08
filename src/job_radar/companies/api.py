@@ -10,9 +10,11 @@ from job_radar.companies.models import (
 )
 from job_radar.companies.parse import parse_company_file
 from job_radar.companies.repo import TechmapRepo
+from job_radar.companies.sync import CompanySyncSummary, sync_techmap
 
 __all__ = [
     "BoardRef",
+    "CompanySyncSummary",
     "FileChange",
     "InvalidCompanyFile",
     "RepoSnapshot",
@@ -20,4 +22,5 @@ __all__ = [
     "TechmapRepo",
     "TechmapSyncError",
     "parse_company_file",
+    "sync_techmap",
 ]
