@@ -1,0 +1,179 @@
+import logging
+
+import httpx
+import pytest
+
+from job_radar import __version__
+from job_radar.poller.api import HttpSettings
+from tests.poller.unit.helpers import FakeClock, make_client
+
+
+def ok(request: httpx.Request) -> httpx.Response:
+    return httpx.Response(200, content=b"{}")
+
+
+def test_second_request_to_the_same_host_waits_out_the_interval() -> None:
+    clock = FakeClock()
+    client = make_client(ok, clock)
+    client.get("https://a.example.com/one")
+    clock.advance(0.25)
+    client.get("https://a.example.com/two")
+    assert clock.sleeps == [pytest.approx(0.75)]
+
+
+def test_no_wait_when_the_interval_has_already_passed() -> None:
+    clock = FakeClock()
+    client = make_client(ok, clock)
+    client.get("https://a.example.com/one")
+    clock.advance(1.5)
+    client.get("https://a.example.com/two")
+    assert clock.sleeps == []
+
+
+def test_different_hosts_do_not_wait_for_each_other() -> None:
+    clock = FakeClock()
+    client = make_client(ok, clock)
+    client.get("https://a.example.com/")
+    client.get("https://b.example.com/")
+    assert clock.sleeps == []
+
+
+def test_the_pause_follows_the_configured_interval() -> None:
+    clock = FakeClock()
+    client = make_client(ok, clock, HttpSettings(min_interval_s=3))
+    client.get("https://a.example.com/")
+    client.get("https://a.example.com/")
+    assert clock.sleeps == [pytest.approx(3)]
+
+
+def test_user_agent_is_generic_and_sent_on_every_request() -> None:
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.headers["user-agent"])
+        return httpx.Response(200, content=b"x")
+
+    make_client(handler).get("https://a.example.com/")
+    assert seen == [f"job-radar/{__version__}"]
+
+
+def test_etag_is_sent_as_if_none_match_and_the_response_etag_is_returned() -> None:
+    seen: list[str | None] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.headers.get("if-none-match"))
+        return httpx.Response(200, content=b"[]", headers={"ETag": 'W/"abc"'})
+
+    client = make_client(handler)
+    first = client.get("https://a.example.com/")
+    second = client.get("https://a.example.com/", etag='"old"')
+    assert seen == [None, '"old"']
+    assert (first.status, first.body, first.etag, first.error) == (200, b"[]", 'W/"abc"', None)
+    assert second.etag == 'W/"abc"'
+
+
+def test_not_modified_has_no_body() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(304, headers={"ETag": '"abc"'})
+
+    result = make_client(handler).get("https://a.example.com/", etag='"abc"')
+    poll = result.to_poll_response()
+    assert (poll.http_status, poll.body, poll.etag, poll.error) == (304, None, '"abc"', None)
+
+
+def test_a_body_over_the_cap_is_dropped_with_an_error() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, content=b"x" * 101)
+
+    result = make_client(handler, settings=HttpSettings(max_bytes=100)).get(
+        "https://a.example.com/"
+    )
+    assert (result.status, result.body, result.error) == (200, None, "response too large")
+
+
+def test_a_body_exactly_at_the_cap_is_kept() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, content=b"x" * 100)
+
+    result = make_client(handler, settings=HttpSettings(max_bytes=100)).get(
+        "https://a.example.com/"
+    )
+    assert result.body == b"x" * 100
+
+
+def test_the_cap_applies_while_streaming_not_after_reading_everything() -> None:
+    pulled = 0
+
+    class Endless(httpx.SyncByteStream):
+        def __iter__(self):  # type: ignore[no-untyped-def]
+            nonlocal pulled
+            while True:
+                pulled += 1
+                yield b"x" * 100
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, stream=Endless())
+
+    result = make_client(handler, settings=HttpSettings(max_bytes=250)).get(
+        "https://a.example.com/"
+    )
+    assert result.error == "response too large"
+    assert pulled == 3
+
+
+def test_timeout_becomes_an_error_result_without_the_url() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ReadTimeout("slow", request=request)
+
+    result = make_client(handler).get("https://a.example.com/x?token=secret")
+    assert (result.status, result.body, result.error) == (None, None, "timeout")
+
+
+def test_connection_error_becomes_an_error_result_without_the_url() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("refused", request=request)
+
+    result = make_client(handler).get("https://a.example.com/x?token=secret")
+    assert result.status is None
+    assert result.error == "network error (ConnectError)"
+    assert "secret" not in str(result.error)
+
+
+def test_redirects_are_followed() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/old":
+            return httpx.Response(302, headers={"Location": "https://a.example.com/new"})
+        return httpx.Response(200, content=b"moved")
+
+    result = make_client(handler).get("https://a.example.com/old")
+    assert (result.status, result.body) == (200, b"moved")
+
+
+def test_a_redirect_loop_gives_an_error_without_the_url() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(302, headers={"Location": "https://a.example.com/loop?token=secret"})
+
+    result = make_client(handler).get("https://a.example.com/loop?token=secret")
+    assert result.status is None
+    assert result.error == "too many redirects"
+
+
+def test_failures_do_not_log_query_strings(caplog: pytest.LogCaptureFixture) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("refused", request=request)
+
+    with caplog.at_level(logging.DEBUG):
+        make_client(handler).get("https://a.example.com/jobs?token=secret")
+    assert "a.example.com/jobs" in caplog.text
+    assert "secret" not in caplog.text
+
+
+def test_httpx_request_logging_is_kept_below_info() -> None:
+    assert logging.getLogger("httpx").getEffectiveLevel() >= logging.WARNING
+
+
+def test_close_and_context_manager_release_the_client() -> None:
+    with make_client(ok) as client:
+        client.get("https://a.example.com/")
+    with pytest.raises(RuntimeError):
+        client.get("https://a.example.com/")
