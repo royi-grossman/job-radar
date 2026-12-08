@@ -90,3 +90,11 @@ def test_from_mapping_missing_keys_use_defaults() -> None:
 def test_from_mapping_rejects_bad_input(data: dict[str, object]) -> None:
     with pytest.raises(ValueError):
         Profile.from_mapping(data)
+
+
+def test_profile_rejects_unknown_keys() -> None:
+    with pytest.raises(ValueError, match="max_year"):
+        Profile.from_mapping({"max_year": 1})
+    assert Profile.from_mapping({"max_years": 1}).target_families == (
+        DEFAULT_PROFILE.target_families
+    )

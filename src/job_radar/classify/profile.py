@@ -15,12 +15,18 @@ class Profile:
     @classmethod
     def from_mapping(cls, data: Mapping[str, object]) -> Self:
         """Build a profile from plain config data; missing keys take the default value."""
+        unknown = sorted(set(data) - _KEYS)
+        if unknown:
+            raise ValueError(f"unknown profile keys: {', '.join(unknown)}")
         families = _parse_families(data["target_families"]) if "target_families" in data else None
         max_years = _parse_max_years(data["max_years"]) if "max_years" in data else None
         return cls(
             target_families=DEFAULT_PROFILE.target_families if families is None else families,
             max_years=DEFAULT_PROFILE.max_years if max_years is None else max_years,
         )
+
+
+_KEYS = frozenset({"target_families", "max_years"})
 
 
 def _parse_families(value: object) -> frozenset[RoleFamily]:
