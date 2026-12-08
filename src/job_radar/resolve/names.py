@@ -39,9 +39,14 @@ LEGAL_SUFFIXES: tuple[str, ...] = (
 
 _SUFFIX_END = re.compile(
     r"[\s,]+(?:"
-    + "|".join(re.escape(s) for s in sorted(LEGAL_SUFFIXES, key=len, reverse=True))
-    + r")\s*$"
+    + "|".join(
+        re.escape(s.removesuffix(".")) + r"\.?"
+        for s in sorted(LEGAL_SUFFIXES, key=len, reverse=True)
+    )
+    + r")$"
 )
+_TRAILING_PUNCTUATION = re.compile(r"[^\w)]+$")
+_HAS_WORD = re.compile(r"\w")
 _PUNCTUATION = re.compile(r"[^\w\s]|_")
 _SPACES = re.compile(r"\s+")
 
@@ -50,8 +55,11 @@ _SPACES = re.compile(r"\s+")
 def normalise_company_name(name: str) -> str:
     """Casefolded, punctuation-free name without trailing legal suffixes."""
     text = unicodedata.normalize("NFKC", name).casefold().translate(_QUOTE_MAP).strip()
-    while (stripped := _SUFFIX_END.sub("", text, count=1)) != text:
-        text = stripped.strip()
+    text = _TRAILING_PUNCTUATION.sub("", text)
+    while (stripped := _TRAILING_PUNCTUATION.sub("", _SUFFIX_END.sub("", text, count=1))) != text:
+        if not _HAS_WORD.search(stripped):
+            break  # a suffix is removed only when another word remains
+        text = stripped
     return _SPACES.sub(" ", _PUNCTUATION.sub(" ", text)).strip()
 
 

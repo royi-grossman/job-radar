@@ -26,6 +26,10 @@ from job_radar.resolve.api import (
         ("אקמי בע\u05f4מ", "אקמי"),
         ("אקמי בע\u201dמ", "אקמי"),
         ("Ltd", "ltd"),
+        ("Inc.", "inc"),
+        ("Ltd Inc", "ltd"),
+        ("Acme Ltd,", "acme"),
+        ("Acme Co., Ltd.", "acme"),
         ("  Acme   Labs  ", "acme labs"),
     ],
 )
@@ -57,7 +61,7 @@ def test_hebrew_suffix_is_ignored() -> None:
 
 
 def test_empty_name_is_rejected_with_zero() -> None:
-    match = match_names("Ltd", "Acme")
+    match = match_names(" , ", "Acme")
     assert (match.score, match.outcome) == (0, MatchOutcome.REJECT)
     assert match_names("", "").outcome is MatchOutcome.REJECT
 
@@ -93,6 +97,6 @@ def test_best_match_takes_the_highest_score() -> None:
 
 
 def test_best_match_without_usable_names_is_rejected() -> None:
-    for names in ([], ["", "Ltd"]):
+    for names in ([], ["", " , "]):
         match = best_match("Acme", names)
         assert (match.score, match.outcome) == (0, MatchOutcome.REJECT)
