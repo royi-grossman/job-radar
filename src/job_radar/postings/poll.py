@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from job_radar.db.api import AtsBoard, RunStatus, SourceRun
 from job_radar.feeds.api import FeedParseError
 from job_radar.postings.closing import close_missing, load_open_rows, repeat_last_fetch
+from job_radar.postings.events import announce_discovered, announce_run
 from job_radar.postings.golden import (
     close_golden,
     create_golden,
@@ -39,6 +40,7 @@ class _Applied:
     new: int = 0
     changed: int = 0
     closed: int = 0
+    discovered: tuple[int, ...] = ()
 
 
 def _status_for(response: PollResponse) -> RunStatus:
@@ -67,7 +69,13 @@ def _apply_fetch(session: Session, board: AtsBoard, body: bytes, now: datetime) 
     closing = close_missing(session, open_rows, fetched_ids, now)
     close_golden(session, closing.closed_posting_ids, now)
     mark_seen(session, board.id, now)
-    return _Applied(new=len(new_ids), changed=len(changed_ids), closed=closing.closed)
+    discovered = announce_discovered(session, board, postings, created)
+    return _Applied(
+        new=len(new_ids),
+        changed=len(changed_ids),
+        closed=closing.closed,
+        discovered=discovered,
+    )
 
 
 def record_poll(
@@ -119,6 +127,7 @@ def record_poll(
     )
     session.add(run)
     session.flush()
+    announce_run(session, board, run.id)
     return PollSummary(
         run_id=run.id,
         status=status,
@@ -126,5 +135,5 @@ def record_poll(
         changed=applied.changed,
         closed=applied.closed,
         raw_key=None,
-        discovered=(),
+        discovered=applied.discovered,
     )
