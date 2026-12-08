@@ -1,0 +1,149 @@
+"""One shared HTTP client that waits between requests to the same host."""
+
+import logging
+import time
+from collections.abc import Callable
+from dataclasses import dataclass
+from types import TracebackType
+from typing import Final, Self
+from urllib.parse import urlsplit
+
+import httpx
+
+from job_radar import __version__
+from job_radar.postings.api import PollResponse
+
+log = logging.getLogger(__name__)
+
+MAX_REDIRECTS: Final = 5
+TOO_LARGE: Final = "response too large"
+NOT_MODIFIED: Final = 304
+
+# httpx logs every request URL at INFO, and a Comeet URL carries a token in its query string.
+_URL_LOGGERS: Final = ("httpx", "httpcore")
+TIMED_OUT: Final = "timed out"
+
+
+@dataclass(slots=True, frozen=True)
+class HttpSettings:
+    """How the client behaves: time limit, pause per host, body size cap, User-Agent."""
+
+    timeout_s: float = 20
+    min_interval_s: float = 1.0
+    max_bytes: int = 20_000_000
+    user_agent: str = f"job-radar/{__version__}"
+
+
+@dataclass(slots=True, frozen=True)
+class FetchResult:
+    """The outcome of one request. ``status`` None means no answer at all."""
+
+    status: int | None
+    body: bytes | None = None
+    etag: str | None = None
+    error: str | None = None
+
+    def to_poll_response(self) -> PollResponse:
+        return PollResponse(
+            http_status=self.status, body=self.body, etag=self.etag, error=self.error
+        )
+
+
+def safe_url(url: str) -> str:
+    """Host and path only, for logs: the query string may hold a token."""
+    parts = urlsplit(url)
+    return f"{parts.hostname or ''}{parts.path}"
+
+
+def _error_text(exc: httpx.HTTPError) -> str:
+    """A short message that never contains the URL (some httpx messages do)."""
+    if isinstance(exc, httpx.TimeoutException):
+        return "timeout"
+    if isinstance(exc, httpx.TooManyRedirects):
+        return "too many redirects"
+    if isinstance(exc, httpx.TransportError):
+        return f"network error ({type(exc).__name__})"
+    return f"request failed ({type(exc).__name__})"
+
+
+class PoliteClient:
+    """A single ``httpx.Client`` with a pause between requests to one host.
+
+    The pause counts from the start of the previous request to that host. Hosts reached
+    only through a redirect are not paced. A request must finish within ``timeout_s`` in
+    total, not only between reads. No automatic retries; ``get`` never raises for network
+    trouble.
+    """
+
+    __slots__ = ("_client", "_clock", "_last_start", "_settings", "_sleep")
+
+    def __init__(
+        self,
+        settings: HttpSettings,
+        *,
+        transport: httpx.BaseTransport | None = None,
+        clock: Callable[[], float] = time.monotonic,
+        sleep: Callable[[float], None] = time.sleep,
+    ) -> None:
+        for name in _URL_LOGGERS:
+            url_log = logging.getLogger(name)
+            url_log.setLevel(max(url_log.level, logging.WARNING))
+        self._settings = settings
+        self._clock = clock
+        self._sleep = sleep
+        self._last_start: dict[str, float] = {}
+        self._client = httpx.Client(
+            timeout=settings.timeout_s,
+            follow_redirects=True,
+            max_redirects=MAX_REDIRECTS,
+            headers={"User-Agent": settings.user_agent},
+            transport=transport,
+        )
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        tb: TracebackType | None,
+    ) -> None:
+        self.close()
+
+    def close(self) -> None:
+        self._client.close()
+
+    def _wait_for_host(self, host: str) -> None:
+        last = self._last_start.get(host)
+        if last is not None:
+            wait = self._settings.min_interval_s - (self._clock() - last)
+            if wait > 0:
+                self._sleep(wait)
+        self._last_start[host] = self._clock()
+
+    def get(self, url: str, *, etag: str | None = None) -> FetchResult:
+        self._wait_for_host(urlsplit(url).hostname or "")
+        headers = {"If-None-Match": etag} if etag else None
+        started = self._clock()
+        try:
+            with self._client.stream("GET", url, headers=headers) as response:
+                status = response.status_code
+                response_etag = response.headers.get("etag")
+                chunks: list[bytes] = []
+                size = 0
+                for chunk in response.iter_bytes():
+                    size += len(chunk)
+                    if size > self._settings.max_bytes:
+                        log.warning("response from %s is over the size cap", safe_url(url))
+                        return FetchResult(status, None, response_etag, TOO_LARGE)
+                    chunks.append(chunk)
+                    if self._clock() - started > self._settings.timeout_s:
+                        log.warning("response from %s took too long", safe_url(url))
+                        return FetchResult(None, None, None, TIMED_OUT)
+        except httpx.HTTPError as exc:
+            message = _error_text(exc)
+            log.warning("request to %s failed: %s", safe_url(url), message)
+            return FetchResult(None, None, None, message)
+        body = None if status == NOT_MODIFIED else b"".join(chunks)
+        return FetchResult(status, body, response_etag, None)
