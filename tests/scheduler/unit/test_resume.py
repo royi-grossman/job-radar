@@ -30,12 +30,12 @@ def test_a_board_paused_a_moment_ago_stays_paused(
     assert status_of(session, board) == "paused"
 
 
-def test_a_paused_board_that_was_never_polled_comes_back(
+def test_a_paused_board_that_was_never_polled_goes_back_to_review(
     session: Session, session_factory: sessionmaker[Session]
 ) -> None:
     board = add_board(session, status="paused")
     assert resume_paused_boards(session_factory, lambda: NOW, SETTINGS) == 1
-    assert status_of(session, board) == "ok"
+    assert status_of(session, board) == "pending_review"
 
 
 @pytest.mark.parametrize("status", ["off", "pending_review", "ok", "stale", "unhealthy"])

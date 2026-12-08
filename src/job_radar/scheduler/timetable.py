@@ -12,7 +12,7 @@ from typing import Any, Final, Self
 
 from celery import Celery
 from celery.schedules import crontab
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import case, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from job_radar.db.api import Ats, AtsBoard, BoardStatus, BoardTier, Company
@@ -21,6 +21,7 @@ from job_radar.settings import SettingsError
 log = logging.getLogger(__name__)
 
 TIMEZONE: Final = "Asia/Jerusalem"
+RESUME_EVERY: Final = timedelta(hours=1)
 TASK_DISPATCH: Final = "radar.dispatch_due_polls"
 TASK_POLL: Final = "radar.poll_board"
 TASK_CHECK: Final = "radar.check_boards"
@@ -84,11 +85,14 @@ class ScheduleSettings:
             raise SettingsError(f"sync_at must look like 03:00, got {self.sync_at!r}")
 
     @classmethod
-    def from_env(cls, env: Mapping[str, str] | None = None) -> Self:
-        """Read ``RADAR_REDIS_URL`` (required) and the ``RADAR_TIER_*_MINUTES`` overrides."""
+    def from_env(cls, env: Mapping[str, str] | None = None, *, require_redis: bool = True) -> Self:
+        """Read ``RADAR_REDIS_URL`` and the ``RADAR_TIER_*_MINUTES`` overrides.
+
+        Commands that never talk to the broker pass ``require_redis=False``.
+        """
         source = os.environ if env is None else env
-        redis_url = source.get("RADAR_REDIS_URL")
-        if not redis_url:
+        redis_url = source.get("RADAR_REDIS_URL") or ""
+        if require_redis and not redis_url:
             raise SettingsError("Missing environment variables: RADAR_REDIS_URL")
         defaults = cls(redis_url=redis_url)
         return cls(
@@ -166,6 +170,16 @@ def due_boards(session: Session, now: datetime, s: ScheduleSettings) -> list[tup
     return [(d.board_id, d.ats) for d in _due_rows(session, now, s)]
 
 
+def due_summary(session: Session, now: datetime, s: ScheduleSettings) -> DispatchSummary:
+    """What a dispatch would send right now, without sending anything."""
+    rows = _due_rows(session, now, s)
+    sendable = [row for row in rows if row.ats is not Ats.COMEET or row.has_token]
+    queued = Counter(queue_for(row.ats) for row in sendable)
+    return DispatchSummary(
+        due=len(rows), queued=dict(queued), skipped_no_token=len(rows) - len(sendable)
+    )
+
+
 def dispatch_due_polls(
     session_factory: Callable[[], Session],
     send: Callable[[int, Ats], None],
@@ -185,7 +199,7 @@ def dispatch_due_polls(
         queued[queue_for(row.ats)] += 1
     if skipped:
         log.info("%d comeet boards have no token yet and were not sent", skipped)
-    log.info("dispatch: %d due, %d sent", len(rows), sum(queued.values()))
+    log.debug("dispatch: %d due, %d sent", len(rows), sum(queued.values()))
     return DispatchSummary(due=len(rows), queued=dict(queued), skipped_no_token=skipped)
 
 
@@ -194,10 +208,12 @@ def resume_paused_boards(
     now_fn: Callable[[], datetime],
     s: ScheduleSettings,
 ) -> int:
-    """Put paused boards back to ``ok`` once they have rested for ``resume_paused_after``.
+    """Un-pause boards that have rested for ``resume_paused_after``.
 
-    A refusal is usually temporary. A board that is refused again simply pauses again.
-    Boards that are ``off`` or waiting for review are never touched. Returns how many resumed.
+    A refusal is usually temporary. A board that is refused again simply pauses again. A board
+    never polled was paused by its name check, so it goes back to ``pending_review`` and the
+    next check retries it; a polled one goes back to ``ok``. Boards that are ``off`` or waiting
+    for review are never touched. Returns how many resumed.
     """
     cutoff = now_fn() - s.resume_paused_after
     query = (
@@ -206,7 +222,12 @@ def resume_paused_boards(
             AtsBoard.status == BoardStatus.PAUSED.value,
             or_(AtsBoard.last_polled_at.is_(None), AtsBoard.last_polled_at < cutoff),
         )
-        .values(status=BoardStatus.OK.value)
+        .values(
+            status=case(
+                (AtsBoard.last_polled_at.is_(None), BoardStatus.PENDING_REVIEW.value),
+                else_=BoardStatus.OK.value,
+            )
+        )
         .returning(AtsBoard.id)
     )
     with session_factory() as session:
@@ -250,7 +271,7 @@ def beat_schedule(s: ScheduleSettings) -> dict[str, dict[str, Any]]:
         },
         "resume-paused-boards": {
             "task": TASK_RESUME,
-            "schedule": timedelta(hours=1),
+            "schedule": RESUME_EVERY,
             "options": control,
         },
     }

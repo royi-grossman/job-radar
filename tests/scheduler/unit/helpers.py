@@ -24,7 +24,7 @@ def add_board(
     tier: str = "normal",
     last_polled_at: datetime | None = None,
     watchlisted: bool = False,
-    extra: dict[str, str] | None = None,
+    extra: dict[str, str | None] | None = None,
 ) -> int:
     """A company with one board, committed; returns the board id."""
     company = Company(name=f"Co {token}", watchlisted=watchlisted)

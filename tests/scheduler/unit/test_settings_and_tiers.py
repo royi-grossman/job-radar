@@ -80,10 +80,23 @@ def test_an_empty_override_keeps_the_default() -> None:
     assert s.fast_every == timedelta(minutes=30)
 
 
-@pytest.mark.parametrize("value", ["3:00", "24:00", "03:60", "noon", ""])
+@pytest.mark.parametrize("value", ["3:00", "24:00", "25:99", "03:60", "3am", "noon", ""])
 def test_a_malformed_sync_time_is_refused(value: str) -> None:
     with pytest.raises(SettingsError, match="sync_at"):
         ScheduleSettings(redis_url=REDIS, sync_at=value)
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["RADAR_TIER_FAST_MINUTES", "RADAR_TIER_NORMAL_MINUTES", "RADAR_TIER_STALE_MINUTES"],
+)
+def test_each_empty_tier_variable_gives_the_default(name: str) -> None:
+    s = ScheduleSettings.from_env({"RADAR_REDIS_URL": REDIS, name: ""})
+    assert s == ScheduleSettings(redis_url=REDIS)
+
+
+def test_the_redis_url_is_optional_for_commands_that_do_not_need_it() -> None:
+    assert ScheduleSettings.from_env({}, require_redis=False).redis_url == ""
 
 
 def test_the_redis_url_never_shows_in_the_repr() -> None:

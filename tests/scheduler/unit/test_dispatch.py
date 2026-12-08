@@ -94,9 +94,9 @@ def test_dispatch_sends_each_due_board_to_its_queue(
     assert summary.skipped_no_token == 0
 
 
-@pytest.mark.parametrize("extra", [{}, {"api_token": ""}])
+@pytest.mark.parametrize("extra", [{}, {"api_token": ""}, {"api_token": None}])
 def test_a_comeet_board_without_a_token_is_counted_not_sent(
-    session: Session, session_factory: sessionmaker[Session], extra: dict[str, str]
+    session: Session, session_factory: sessionmaker[Session], extra: dict[str, str | None]
 ) -> None:
     add_board(session, ats="comeet", token="c", extra=extra)
     sent: list[tuple[int, Ats]] = []
@@ -106,6 +106,7 @@ def test_a_comeet_board_without_a_token_is_counted_not_sent(
     assert sent == []
     assert summary.skipped_no_token == 1
     assert summary.queued == {}
+    assert summary.due == sum(summary.queued.values()) + summary.skipped_no_token
 
 
 def test_dispatch_with_nothing_due_sends_nothing(session_factory: sessionmaker[Session]) -> None:
@@ -114,3 +115,18 @@ def test_dispatch_with_nothing_due_sends_nothing(session_factory: sessionmaker[S
         session_factory, lambda i, a: sent.append((i, a)), lambda: NOW, SETTINGS
     )
     assert (sent, summary.due) == ([], 0)
+
+
+def test_a_comeet_board_without_a_token_is_still_listed_as_due(session: Session) -> None:
+    board = add_board(session, ats="comeet", token="c")
+    assert due_boards(session, NOW, SETTINGS) == [(board, Ats.COMEET)]
+
+
+def test_due_counts_every_due_board_including_those_not_sent(
+    session: Session, session_factory: sessionmaker[Session]
+) -> None:
+    add_board(session, ats="greenhouse", token="a")
+    add_board(session, ats="comeet", token="b")
+    summary = dispatch_due_polls(session_factory, lambda i, a: None, lambda: NOW, SETTINGS)
+    assert summary.due == 2
+    assert summary.due == sum(summary.queued.values()) + summary.skipped_no_token

@@ -35,10 +35,10 @@ def test_board_paused_for_less_than_a_day_stays_paused(env: Env) -> None:
     assert env.board(board_id)["status"] == BoardStatus.PAUSED.value
 
 
-def test_paused_board_that_was_never_polled_comes_back(env: Env) -> None:
+def test_paused_board_that_was_never_polled_goes_back_to_review(env: Env) -> None:
     board_id = board(env, status=BoardStatus.PAUSED)
     assert resume(env) == 1
-    assert env.board(board_id)["status"] == BoardStatus.OK.value
+    assert env.board(board_id)["status"] == BoardStatus.PENDING_REVIEW.value
 
 
 @pytest.mark.parametrize(
