@@ -185,3 +185,60 @@ def test_sync_failure_exits_with_1_and_no_stack_trace(
 def test_the_default_client_is_a_polite_client() -> None:
     with cli._make_client() as client:
         assert isinstance(client, PoliteClient)
+
+
+def test_poll_exits_with_1_when_every_fetched_board_failed(
+    session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    add_board(session, token="one", status="ok")
+    monkeypatch.setattr(
+        cli, "_make_client", lambda: make_client(lambda request: httpx.Response(500))
+    )
+    monkeypatch.setattr(cli, "_make_raw_store", lambda: LocalRawStore(tmp_path / "raw"))
+    assert cli.main(["poll"]) == 1
+    assert "failed=1" in capsys.readouterr().out
+
+
+def test_poll_exits_with_0_when_some_boards_worked(
+    session: Session, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    add_board(session, token="one", status="ok")
+    fake_network(monkeypatch, tmp_path)
+    assert cli.main(["poll"]) == 0
+
+
+def test_poll_with_nothing_to_poll_exits_with_0(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    fake_network(monkeypatch, tmp_path)
+    assert cli.main(["poll"]) == 0
+
+
+def test_an_unusable_storage_setting_exits_with_2_and_one_line(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("RADAR_S3_ENDPOINT", "unused")
+    monkeypatch.setenv("RADAR_S3_ACCESS_KEY", "a")
+    monkeypatch.setenv("RADAR_S3_SECRET_KEY", "b")
+    monkeypatch.setenv("RADAR_S3_BUCKET", "c")
+    assert cli.main(["poll"]) == 2
+    err = capsys.readouterr().err
+    assert "cannot set up the raw store" in err
+    assert "Traceback" not in err
+
+
+def test_an_invalid_url_exits_with_2_and_no_stack_trace(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def broken(*args: object) -> None:
+        raise httpx.InvalidURL("bad")
+
+    fake_network(monkeypatch, tmp_path)
+    monkeypatch.setattr(cli, "_run_poll", broken)
+    assert cli.main(["poll"]) == 2
+    err = capsys.readouterr().err
+    assert "invalid" in err
+    assert "Traceback" not in err

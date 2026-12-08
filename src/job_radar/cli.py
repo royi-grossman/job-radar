@@ -10,6 +10,8 @@ from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+import httpx
+from botocore.exceptions import BotoCoreError, ClientError
 from sqlalchemy import select
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, sessionmaker
@@ -55,7 +57,10 @@ def _database() -> Iterator[sessionmaker[Session]]:
 
 def _make_raw_store() -> RawStore:
     settings = RawStoreSettings.from_env()
-    return S3RawStore(make_s3_client(settings), settings.bucket)
+    try:
+        return S3RawStore(make_s3_client(settings), settings.bucket)
+    except (BotoCoreError, ClientError, ValueError) as exc:
+        raise SettingsError(f"cannot set up the raw store ({type(exc).__name__})") from None
 
 
 def _make_client() -> PoliteClient:
@@ -103,6 +108,8 @@ def _poll(args: argparse.Namespace) -> int:
         raw_store = _make_raw_store()
         total = _run_poll(args, session_factory, raw_store)
     print("poll: " + " ".join(f"{k}={v}" for k, v in asdict(total).items()))
+    if total.polled > 0 and total.ok + total.not_modified == 0:
+        return EXIT_FAILURE  # every board that was fetched failed or was refused
     return EXIT_OK
 
 
@@ -236,3 +243,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     except OperationalError:
         print("cannot reach the database", file=sys.stderr)
         return EXIT_FAILURE
+    except (BotoCoreError, ClientError) as exc:
+        print(f"storage error ({type(exc).__name__})", file=sys.stderr)
+        return EXIT_USAGE
+    except httpx.InvalidURL:
+        print("a board URL is invalid", file=sys.stderr)
+        return EXIT_USAGE
