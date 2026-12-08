@@ -1,7 +1,8 @@
 """``record_poll``: save one board's poll response in the caller's transaction."""
 
+import logging
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 
 from sqlalchemy.orm import Session
 
@@ -15,7 +16,7 @@ from job_radar.postings.golden import (
     mark_seen,
     update_changed_golden,
 )
-from job_radar.postings.health import run_error, update_board_state
+from job_radar.postings.health import run_error, update_board_state, update_tier
 from job_radar.postings.models import (
     BLOCKED_STATUSES,
     NOT_MODIFIED_STATUS,
@@ -29,6 +30,8 @@ from job_radar.postings.source_rows import (
     upsert_source_rows,
 )
 from job_radar.rawstore.api import RawStore
+
+log = logging.getLogger(__name__)
 
 _OK_STATUS = 200
 
@@ -53,6 +56,23 @@ def _status_for(response: PollResponse) -> RunStatus:
     if http_status in BLOCKED_STATUSES:
         return RunStatus.BLOCKED
     return RunStatus.FAILED
+
+
+def _store_raw(raw_store: RawStore, board: AtsBoard, body: bytes, now: datetime) -> str | None:
+    """Keep the raw body so a parser bug can be fixed and replayed (D-020).
+
+    The raw copy is a convenience: if the store fails, the poll goes on without it.
+    """
+    try:
+        return raw_store.put(
+            source_key=board.ats,
+            name=f"board-{board.id}-{now.astimezone(UTC):%H%M%S%f}",
+            body=body,
+            fetched_at=now,
+        )
+    except Exception:
+        log.warning("raw store failed for board %s", board.id, exc_info=True)
+        return None
 
 
 def _apply_fetch(session: Session, board: AtsBoard, body: bytes, now: datetime) -> _Applied:
@@ -99,7 +119,9 @@ def record_poll(
     status = _status_for(response)
     parse_error: str | None = None
     applied = _Applied()
+    raw_key: str | None = None
     if status is RunStatus.OK and response.body is not None:
+        raw_key = _store_raw(raw_store, board, response.body, now)  # before parsing
         try:
             applied = _apply_fetch(session, board, response.body, now)
         except FeedParseError as exc:
@@ -122,11 +144,12 @@ def record_poll(
         items_new=applied.new,
         items_changed=applied.changed,
         items_closed=applied.closed,
-        raw_key=None,
+        raw_key=raw_key,
         error=error,
     )
     session.add(run)
     session.flush()
+    update_tier(session, board, status, applied.new > 0, now)
     announce_run(session, board, run.id)
     return PollSummary(
         run_id=run.id,
@@ -134,6 +157,6 @@ def record_poll(
         new=applied.new,
         changed=applied.changed,
         closed=applied.closed,
-        raw_key=None,
+        raw_key=raw_key,
         discovered=applied.discovered,
     )

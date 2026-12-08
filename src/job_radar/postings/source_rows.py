@@ -2,7 +2,7 @@
 
 import logging
 from collections.abc import Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, fields, replace
 from datetime import datetime
 from operator import attrgetter
 from typing import Any, Final
@@ -39,9 +39,19 @@ class UpsertResult:
     changed_ids: tuple[str, ...]
 
 
+def _without_nul(posting: Posting) -> Posting:
+    """Postgres text (and jsonb strings) reject NUL, so drop it from every text field."""
+    cleaned: dict[str, Any] = {
+        field.name: value.replace("\x00", "")
+        for field in fields(posting)
+        if type(value := getattr(posting, field.name)) is str and "\x00" in value
+    }
+    return replace(posting, **cleaned) if cleaned else posting
+
+
 def parse_postings(board: AtsBoard, body: bytes) -> list[Posting]:
     """Parse the whole body (``FeedParseError`` on a bad one), keeping the first of any id."""
-    parsed = list(PARSERS[Ats(board.ats)].parse(board.token, body))
+    parsed = [_without_nul(p) for p in PARSERS[Ats(board.ats)].parse(board.token, body)]
     unique: dict[str, Posting] = {}
     for posting in parsed:
         if posting.external_id in unique:
