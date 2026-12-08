@@ -8,6 +8,12 @@ from sqlalchemy.orm import Session
 from job_radar.db.api import AtsBoard, RunStatus, SourceRun
 from job_radar.feeds.api import FeedParseError
 from job_radar.postings.closing import close_missing, load_open_rows, repeat_last_fetch
+from job_radar.postings.golden import (
+    close_golden,
+    create_golden,
+    mark_seen,
+    update_changed_golden,
+)
 from job_radar.postings.health import run_error, update_board_state
 from job_radar.postings.models import (
     BLOCKED_STATUSES,
@@ -54,8 +60,13 @@ def _apply_fetch(session: Session, board: AtsBoard, body: bytes, now: datetime) 
     open_rows = load_open_rows(session, board.id)
     existing = load_existing(session, board.ats, [posting.external_id for posting in postings])
     new_ids, changed_ids = classify(postings, existing)
-    upsert_source_rows(session, board, postings, {}, now)
+    created = create_golden(session, board, postings, existing, now)
+    links = {external_id: golden.posting_id for external_id, golden in created.items()}
+    upsert_source_rows(session, board, postings, links, now)
+    update_changed_golden(session, postings, existing, changed_ids, created, now)
     closing = close_missing(session, open_rows, fetched_ids, now)
+    close_golden(session, closing.closed_posting_ids, now)
+    mark_seen(session, board.id, now)
     return _Applied(new=len(new_ids), changed=len(changed_ids), closed=closing.closed)
 
 
@@ -86,7 +97,10 @@ def record_poll(
         except FeedParseError as exc:
             status, parse_error = RunStatus.FAILED, str(exc)
     elif status is RunStatus.NOT_MODIFIED:
-        applied = _Applied(closed=repeat_last_fetch(session, board.id, now).closed)
+        closing = repeat_last_fetch(session, board.id, now)
+        close_golden(session, closing.closed_posting_ids, now)
+        mark_seen(session, board.id, now)
+        applied = _Applied(closed=closing.closed)
     update_board_state(board, status, response, now)
     error = run_error(status, response, parse_error)
     run = SourceRun(
