@@ -206,7 +206,8 @@ def test_comeet_uid_that_differs_is_stored(env: Env, site: Site, clock: FakeTime
     board_id = comeet_board(env)
     site.add(f"{COMEET_PAGE}/acme-robotics/41.AB1", content=comeet_page(uid="99.ZZ9"))
     check_one(env, site, board_id, clock)
-    assert env.board(board_id)["extra"]["uid"] == "99.ZZ9"
+    extra = env.board(board_id)["extra"]
+    assert (extra["api_uid"], extra["uid"]) == ("99.ZZ9", "41.AB1")
 
 
 def test_comeet_page_may_call_the_id_uid(env: Env, site: Site, clock: FakeTime) -> None:
