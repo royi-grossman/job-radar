@@ -85,3 +85,8 @@ def test_normalise_posting_normalises_both_fields() -> None:
     result = normalise_posting(PostingForClassify(title=" מפתח/ת ", body_text="a  b"))
     assert result.title == "מפתח מפתחת"
     assert result.body_text == "a b"
+
+
+def test_zero_width_and_bidi_marks_are_removed_and_crlf_becomes_lf() -> None:
+    assert normalise("a\u200bb\u200c\u200dc\u2066d\u2069\ufeffe") == "abcde"
+    assert normalise("x\r\ny\rz") == "x\ny\nz"

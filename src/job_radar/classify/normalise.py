@@ -10,7 +10,7 @@ _HEBREW = "\u05d0-\u05ea"
 # Niqqud and cantillation marks. Maqaf (U+05BE) is not in this set; it becomes a hyphen.
 _MARKS = re.compile("[\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7]")
 # NUL, zero-width space, BOM and the bidirectional control characters.
-_INVISIBLE = re.compile("[\x00\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]")
+_INVISIBLE = re.compile("[\x00\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]")
 _LINE_BREAKS = re.compile("\r\n|[\r\x0b\x0c\x1c-\x1e\x85\u2028\u2029]")
 _SPACES = re.compile(r"[^\S\n]+")
 _PUNCTUATION = str.maketrans(
