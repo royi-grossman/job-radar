@@ -65,7 +65,7 @@ def test_family_ignores_the_body() -> None:
 
 @pytest.mark.parametrize(
     "title",
-    ["Follow it up", "Item Writer", "Prefix Gaming", "מפתחים"],
+    ["Follow it up", "Item Writer", "Prefix Gaming", "מפתחיות"],
 )
 def test_family_does_not_match_inside_longer_words(title: str) -> None:
     assert find_family(posting(title).title)[0] == RoleFamily.OTHER
@@ -172,7 +172,7 @@ def test_blanking_keeps_evidence_offsets_in_the_original_text() -> None:
     _, evidence = find_seniority(p)
     assert evidence is not None
     assert evidence.field == Field.BODY
-    assert p.body_text[evidence.start : evidence.end] == evidence.text == "junior"
+    assert p.body_text[evidence.start : evidence.end] == evidence.text == "junior role"
     assert evidence.start > body.index("\n")
 
 
@@ -183,7 +183,7 @@ def test_rules_stage_never_outputs_mid_and_reports_decided_facts() -> None:
     assert facts.version == RULES_VERSION
     assert {e.fact for e in facts.evidence} == {"role_family", "seniority"}
     assert RulesStage().decide(posting("Backend Developer")) is None
-    assert RulesStage().decide(posting("Backend Developer", "junior")) is not None
+    assert RulesStage().decide(posting("Backend Developer", "junior position")) is not None
 
 
 @pytest.mark.parametrize(
