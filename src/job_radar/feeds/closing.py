@@ -1,4 +1,4 @@
-"""The closing rule: a posting is closed after it is missing from N runs in a row (D-016)."""
+"""The closing rule: a posting is closed after it is missing from N runs in a row."""
 
 from collections.abc import Mapping, Set
 from dataclasses import dataclass
@@ -25,7 +25,7 @@ def reconcile(
     ``open_misses`` maps each open posting's external id to how many runs in a row it has
     been missing. Seen ids reset to 0, missing ids go up by 1, and ids that reach
     ``threshold`` are returned in ``to_close``. ``new_ids`` are fetched ids never seen
-    before (D-015).
+    before.
     """
     open_ids = open_misses.keys()
     seen = open_ids & fetched_ids

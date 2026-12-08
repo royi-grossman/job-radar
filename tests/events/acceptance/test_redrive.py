@@ -1,4 +1,4 @@
-"""Acceptance criteria 35-36: redrive of dead letters."""
+"""Redrive of dead letters."""
 
 import re
 
@@ -31,7 +31,7 @@ def _copies(before: list[Msg], after: list[Msg]) -> list[Msg]:
     return [m for m in after if (m.partition, m.offset) not in known]
 
 
-def test_ac35_redrive_republishes_dead_letters_and_the_runners_process_them(
+def test_redrive_republishes_dead_letters_and_the_runners_process_them(
     ev: EventsEnv,
 ) -> None:
     ev.ensure(DISCOVERED)
@@ -96,13 +96,13 @@ def test_ac35_redrive_republishes_dead_letters_and_the_runners_process_them(
     assert probe_a.called_ids().count(301) == 4  # 3 failed attempts + 1 success, no more
 
 
-def test_ac35_redrive_of_an_empty_dead_letter_topic_returns_zero(ev: EventsEnv) -> None:
+def test_redrive_of_an_empty_dead_letter_topic_returns_zero(ev: EventsEnv) -> None:
     ev.ensure(DISCOVERED)
     assert redrive(ev.settings, DISCOVERED) == 0
     assert read_topic(ev.bootstrap, ev.name(DISCOVERED)) == []
 
 
-def test_ac35_redrive_only_touches_the_requested_topic(ev: EventsEnv) -> None:
+def test_redrive_only_touches_the_requested_topic(ev: EventsEnv) -> None:
     ev.ensure(DISCOVERED, Topic.POSTING_CLASSIFIED)
     send_event(ev.bootstrap, ev.dlq_name(Topic.POSTING_CLASSIFIED), event_id=1, key="1")
     send_event(ev.bootstrap, ev.dlq_name(DISCOVERED), event_id=2, key="2")
@@ -113,7 +113,7 @@ def test_ac35_redrive_only_touches_the_requested_topic(ev: EventsEnv) -> None:
     assert read_topic(ev.bootstrap, ev.name(Topic.POSTING_CLASSIFIED)) == []
 
 
-def test_ac36_cli_prints_the_count_and_exits_zero(ev: EventsEnv) -> None:
+def test_cli_prints_the_count_and_exits_zero(ev: EventsEnv) -> None:
     ev.ensure(DISCOVERED)
     for event_id in (401, 402):
         produce_raw(
@@ -137,7 +137,7 @@ def test_ac36_cli_prints_the_count_and_exits_zero(ev: EventsEnv) -> None:
     assert sorted(event_ids(read_topic(ev.bootstrap, ev.name(DISCOVERED)))) == [401, 402]
 
 
-def test_ac36_cli_rejects_an_unknown_topic_with_exit_code_two(ev: EventsEnv) -> None:
+def test_cli_rejects_an_unknown_topic_with_exit_code_two(ev: EventsEnv) -> None:
     env = {
         "RADAR_KAFKA_BOOTSTRAP_SERVERS": ev.bootstrap,
         "RADAR_TOPIC_PREFIX": ev.prefix,

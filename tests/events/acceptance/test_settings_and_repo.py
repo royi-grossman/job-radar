@@ -1,7 +1,7 @@
-"""Acceptance criteria 40-44: settings, compose, Makefile and the public surface.
+"""Settings, compose, Makefile and the public surface.
 
-Criterion 41's second half (stop and start the stack, data survives) and the
-``make check`` half of 44 are manual checks. These tests need no Docker.
+The second half of the compose checks (stop and start the stack, data survives) and
+the ``make check`` half of the CI checks are manual checks. These tests need no Docker.
 """
 
 import importlib
@@ -66,20 +66,20 @@ SECONDS_VARIABLES = [
 ]
 
 
-# ------------------------------------------------------------------ criterion 40
+# ------------------------------------------------------------------ settings
 
 
-def test_ac40_empty_environment_gives_the_documented_defaults() -> None:
+def test_empty_environment_gives_the_documented_defaults() -> None:
     assert asdict(EventSettings.from_env({})) == DEFAULTS
 
 
-def test_ac40_empty_values_use_the_defaults() -> None:
+def test_empty_values_use_the_defaults() -> None:
     env = {name: "" for name, _, _, _ in VARIABLES}
     assert asdict(EventSettings.from_env(env)) == DEFAULTS
 
 
 @pytest.mark.parametrize(("variable", "raw", "field", "parsed"), VARIABLES)
-def test_ac40_each_variable_is_read_with_the_right_type(
+def test_each_variable_is_read_with_the_right_type(
     variable: str, raw: str, field: str, parsed: Any
 ) -> None:
     value = asdict(EventSettings.from_env({variable: raw}))[field]
@@ -91,7 +91,7 @@ def test_ac40_each_variable_is_read_with_the_right_type(
     assert others == {k: v for k, v in DEFAULTS.items() if k != field}
 
 
-def test_ac40_without_an_argument_the_process_environment_is_read(
+def test_without_an_argument_the_process_environment_is_read(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv("RADAR_RELAY_BATCH_SIZE", "7")
@@ -103,23 +103,23 @@ def test_ac40_without_an_argument_the_process_environment_is_read(
 
 @pytest.mark.parametrize("value", ["abc", "0", "-3"])
 @pytest.mark.parametrize("variable", COUNT_VARIABLES)
-def test_ac40_a_bad_count_raises_and_names_the_variable(variable: str, value: str) -> None:
+def test_a_bad_count_raises_and_names_the_variable(variable: str, value: str) -> None:
     with pytest.raises(SettingsError, match=variable):
         EventSettings.from_env({variable: value})
 
 
 @pytest.mark.parametrize("value", ["abc", "-1", "nan"])
 @pytest.mark.parametrize("variable", SECONDS_VARIABLES)
-def test_ac40_a_bad_duration_raises_and_names_the_variable(variable: str, value: str) -> None:
+def test_a_bad_duration_raises_and_names_the_variable(variable: str, value: str) -> None:
     with pytest.raises(SettingsError, match=variable):
         EventSettings.from_env({variable: value})
 
 
-def test_ac40_one_is_a_valid_count() -> None:
+def test_one_is_a_valid_count() -> None:
     assert EventSettings.from_env({"RADAR_RELAY_BATCH_SIZE": "1"}).relay_batch_size == 1
 
 
-# ------------------------------------------------------------------ criterion 41 (compose)
+# ------------------------------------------------------------------ compose
 
 
 def _compose() -> dict[str, Any]:
@@ -136,7 +136,7 @@ def _environment(service: dict[str, Any]) -> dict[str, str]:
     return {key: str(value) for key, value in raw.items()}
 
 
-def test_ac41_kafka_data_is_on_a_named_volume_at_the_log_dir() -> None:
+def test_kafka_data_is_on_a_named_volume_at_the_log_dir() -> None:
     compose = _compose()
     kafka = compose["services"]["kafka"]
     log_dir = _environment(kafka)["KAFKA_LOG_DIRS"]
@@ -145,18 +145,18 @@ def test_ac41_kafka_data_is_on_a_named_volume_at_the_log_dir() -> None:
     assert "kafkadata" in compose["volumes"]
 
 
-def test_ac41_topic_auto_creation_is_off() -> None:
+def test_topic_auto_creation_is_off() -> None:
     kafka = _compose()["services"]["kafka"]
     assert _environment(kafka)["KAFKA_AUTO_CREATE_TOPICS_ENABLE"].lower() == "false"
 
 
-def test_ac41_healthcheck_uses_the_binary_that_exists_in_the_image() -> None:
+def test_healthcheck_uses_the_binary_that_exists_in_the_image() -> None:
     check = _compose()["services"]["kafka"]["healthcheck"]["test"]
     command = check if isinstance(check, str) else " ".join(check)
     assert "/opt/kafka/bin/kafka-broker-api-versions.sh" in command
 
 
-def test_ac41_every_published_port_binds_to_localhost() -> None:
+def test_every_published_port_binds_to_localhost() -> None:
     ports = [
         (name, port)
         for name, service in _compose()["services"].items()
@@ -168,14 +168,14 @@ def test_ac41_every_published_port_binds_to_localhost() -> None:
         assert host_ip == "127.0.0.1", f"{name}: {port}"
 
 
-# ------------------------------------------------------------------ criterion 42 (repository)
+# ------------------------------------------------------------------ repository
 
 # Built from parts so this file does not contain the strings it searches for.
 FORBIDDEN_WORDS = ["sea" + "glass", "bypass" + "_idempotency"]
 
 
 @pytest.mark.parametrize("word", FORBIDDEN_WORDS)
-def test_ac42_tracked_files_do_not_contain_the_removed_names(word: str) -> None:
+def test_tracked_files_do_not_contain_the_removed_names(word: str) -> None:
     done = subprocess.run(
         ["git", "grep", "-i", "-l", word],
         cwd=ROOT,
@@ -186,7 +186,7 @@ def test_ac42_tracked_files_do_not_contain_the_removed_names(word: str) -> None:
     assert done.returncode == 1, f"found in: {done.stdout}"
 
 
-def test_ac42_no_tracked_file_is_named_after_the_removed_marker() -> None:
+def test_no_tracked_file_is_named_after_the_removed_marker() -> None:
     done = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True)
     assert [p for p in done.stdout.splitlines() if FORBIDDEN_WORDS[0] in p.lower()] == []
 
@@ -209,7 +209,7 @@ def _recipe(target: str) -> str:
     return "\n".join(block)
 
 
-def test_ac42_makefile_has_the_new_targets_running_existing_modules() -> None:
+def test_makefile_has_the_new_targets_running_existing_modules() -> None:
     expected = {
         "init-events": "job_radar.events.topics",
         "relay": "job_radar.events.relay",
@@ -222,13 +222,13 @@ def test_ac42_makefile_has_the_new_targets_running_existing_modules() -> None:
     assert "$(TOPIC)" in _recipe("redrive")
 
 
-def test_ac42_up_runs_init_events_after_migrate() -> None:
+def test_up_runs_init_events_after_migrate() -> None:
     recipe = _recipe("up")
     assert "init-events" in recipe
     assert recipe.index("init-events") > recipe.index("migrate")
 
 
-def test_ac42_the_replay_command_is_gone_and_phony_lists_only_real_targets() -> None:
+def test_the_replay_command_is_gone_and_phony_lists_only_real_targets() -> None:
     makefile = _makefile()
     assert "replay-classifier" not in makefile
     targets = set(re.findall(r"^([A-Za-z0-9_.-]+)\s*:(?!=)", makefile, re.MULTILINE))
@@ -238,12 +238,12 @@ def test_ac42_the_replay_command_is_gone_and_phony_lists_only_real_targets() -> 
     assert phony <= targets, sorted(phony - targets)
 
 
-def test_ac42_env_example_documents_the_bootstrap_address() -> None:
+def test_env_example_documents_the_bootstrap_address() -> None:
     lines = (ROOT / ".env.example").read_text(encoding="utf-8").splitlines()
     assert "RADAR_KAFKA_BOOTSTRAP_SERVERS=127.0.0.1:9092" in lines
 
 
-# ------------------------------------------------------------------ criterion 43 (public surface)
+# ------------------------------------------------------------------ public surface
 
 PUBLIC_NAMES = {
     "Topic",
@@ -256,6 +256,7 @@ PUBLIC_NAMES = {
     "PAYLOAD_VERSION",
     "ALLOWED_FIELDS",
     "enqueue",
+    "enqueue_many",  # batched outbox insert
     "RELAY_LOCK_ID",
     "RelayResult",
     "make_producer",
@@ -272,11 +273,11 @@ PUBLIC_NAMES = {
     "delete_published_outbox",
     "delete_processed_events",
 }
-# The spec lists these in job_radar.settings; whether api re-exports them is not stated.
+# These are defined in job_radar.settings; whether api re-exports them is not stated.
 MAY_BE_EXPORTED = {"EventSettings", "SettingsError"}
 
 
-def test_ac43_api_exports_exactly_the_public_names_of_the_spec() -> None:
+def test_api_exports_exactly_the_public_names_of_the_spec() -> None:
     names = list(api.__all__)
     assert len(names) == len(set(names))
     assert set(names) >= PUBLIC_NAMES, sorted(PUBLIC_NAMES - set(names))
@@ -304,7 +305,7 @@ def _signatures(obj: Any) -> list[tuple[str, inspect.Signature]]:
     return []
 
 
-def test_ac43_no_public_function_takes_a_catch_all_keyword_argument() -> None:
+def test_no_public_function_takes_a_catch_all_keyword_argument() -> None:
     checked = 0
     for name in api.__all__:
         for label, signature in _signatures(getattr(api, name)):
@@ -314,10 +315,10 @@ def test_ac43_no_public_function_takes_a_catch_all_keyword_argument() -> None:
     assert checked > 10
 
 
-# ------------------------------------------------------------------ criterion 44 (CI)
+# ------------------------------------------------------------------ CI
 
 
-def test_ac44_ci_runs_the_whole_suite_and_requires_docker() -> None:
+def test_ci_runs_the_whole_suite_and_requires_docker() -> None:
     yaml: Any = importlib.import_module("yaml")
     workflow = yaml.safe_load(Path(ROOT / ".github" / "workflows" / "ci.yml").read_text("utf-8"))
     steps = [s for job in workflow["jobs"].values() for s in job["steps"]]

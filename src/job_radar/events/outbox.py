@@ -2,15 +2,16 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
-from typing import Final
+from collections.abc import Iterable, Mapping
+from typing import Any, Final
 
+from sqlalchemy import insert
 from sqlalchemy.orm import Session
 
 from job_radar.db.models import Outbox
 from job_radar.events.topics import Topic
 
-__all__ = ["ALLOWED_FIELDS", "PAYLOAD_VERSION", "enqueue"]
+__all__ = ["ALLOWED_FIELDS", "PAYLOAD_VERSION", "enqueue", "enqueue_many"]
 
 PAYLOAD_VERSION: Final = 1
 ALLOWED_FIELDS: Final[frozenset[str]] = frozenset(
@@ -31,6 +32,23 @@ def _check_field(name: str, value: object) -> None:
     raise ValueError(f"field {name!r} must be an int, a short str or None")
 
 
+def _row_values(
+    topic: Topic, key: int | str, fields: Mapping[str, int | str | None], replay: bool
+) -> dict[str, Any]:
+    """Validate one event and build its ``ops.outbox`` column values."""
+    if not isinstance(topic, Topic):
+        raise TypeError(f"topic must be a Topic, got {type(topic).__name__}")
+    if isinstance(key, bool) or not isinstance(key, int | str) or key == "":
+        raise ValueError("key must be a non-empty str or an int")
+    for name, value in fields.items():
+        _check_field(name, value)
+    return {
+        "topic": topic.value,
+        "key": str(key),
+        "payload": {"v": PAYLOAD_VERSION, "replay": replay, **fields},
+    }
+
+
 def enqueue(
     session: Session,
     topic: Topic,
@@ -44,17 +62,26 @@ def enqueue(
     The id is the event id. The row is flushed, never committed; a rollback removes it.
     Nothing is written when the topic, key or fields are invalid.
     """
-    if not isinstance(topic, Topic):
-        raise TypeError(f"topic must be a Topic, got {type(topic).__name__}")
-    if isinstance(key, bool) or not isinstance(key, int | str) or key == "":
-        raise ValueError("key must be a non-empty str or an int")
-    for name, value in fields.items():
-        _check_field(name, value)
-    row = Outbox(
-        topic=topic.value,
-        key=str(key),
-        payload={"v": PAYLOAD_VERSION, "replay": replay, **fields},
-    )
+    row = Outbox(**_row_values(topic, key, fields, replay))
     session.add(row)
     session.flush()
     return row.id
+
+
+def enqueue_many(
+    session: Session,
+    topic: Topic,
+    events: Iterable[tuple[int | str, Mapping[str, int | str | None]]],
+    *,
+    replay: bool = False,
+) -> list[int]:
+    """Write many ``ops.outbox`` rows of one topic with one INSERT; return their ids in order.
+
+    Same validation and payload as ``enqueue``. Every event is checked before anything is
+    written, so one invalid event writes nothing.
+    """
+    rows = [_row_values(topic, key, fields, replay) for key, fields in events]
+    if not rows:
+        return []
+    ids = session.scalars(insert(Outbox).returning(Outbox.id, sort_by_parameter_order=True), rows)
+    return list(ids)

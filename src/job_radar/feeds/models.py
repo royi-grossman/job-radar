@@ -22,7 +22,7 @@ class Posting:
     """One job posting, with only what the source itself tells us.
 
     ``first_seen_at``, ``last_seen_at`` and ``closed_at`` are set by us when
-    storing (D-015), so they are not part of this shape.
+    storing, so they are not part of this shape.
     """
 
     ats: Ats

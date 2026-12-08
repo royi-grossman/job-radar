@@ -1,4 +1,4 @@
-"""Acceptance criteria 38-39: cleanup functions (database only)."""
+"""Cleanup functions (database only)."""
 
 from datetime import UTC, datetime, timedelta
 
@@ -18,7 +18,7 @@ def _remaining_outbox_ids(db: MigratedDb) -> list[int]:
         return [int(r[0]) for r in conn.execute(text("SELECT id FROM ops.outbox ORDER BY id"))]
 
 
-def test_ac38_deletes_only_rows_published_more_than_seven_days_ago(migrated_db: MigratedDb) -> None:
+def test_deletes_only_rows_published_more_than_seven_days_ago(migrated_db: MigratedDb) -> None:
     core = migrated_db.core
     old = enqueue_commit(core, Topic.POSTING_DISCOVERED, "1", {"posting_id": 1})
     recent = enqueue_commit(core, Topic.POSTING_DISCOVERED, "2", {"posting_id": 2})
@@ -47,7 +47,7 @@ def test_ac38_deletes_only_rows_published_more_than_seven_days_ago(migrated_db: 
     assert _remaining_outbox_ids(migrated_db) == [recent, unsent]
 
 
-def test_ac38_it_does_not_commit_so_a_rollback_restores_the_rows(migrated_db: MigratedDb) -> None:
+def test_it_does_not_commit_so_a_rollback_restores_the_rows(migrated_db: MigratedDb) -> None:
     old = enqueue_commit(migrated_db.core, Topic.POSTING_DISCOVERED, "1", {"posting_id": 1})
     with migrated_db.owner.begin() as conn:
         conn.execute(
@@ -62,7 +62,7 @@ def test_ac38_it_does_not_commit_so_a_rollback_restores_the_rows(migrated_db: Mi
     assert _remaining_outbox_ids(migrated_db) == [old]
 
 
-def test_ac38_older_than_and_now_are_honoured(migrated_db: MigratedDb) -> None:
+def test_older_than_and_now_are_honoured(migrated_db: MigratedDb) -> None:
     core = migrated_db.core
     now = datetime(2030, 6, 1, 12, 0, tzinfo=UTC)
     older_than = timedelta(hours=1)
@@ -93,7 +93,7 @@ def test_ac38_older_than_and_now_are_honoured(migrated_db: MigratedDb) -> None:
     )
 
 
-def test_ac38_an_unsent_row_is_never_deleted_whatever_its_age(migrated_db: MigratedDb) -> None:
+def test_an_unsent_row_is_never_deleted_whatever_its_age(migrated_db: MigratedDb) -> None:
     unsent = enqueue_commit(migrated_db.core, Topic.POSTING_DISCOVERED, "1", {"posting_id": 1})
     with migrated_db.owner.begin() as conn:
         conn.execute(text("UPDATE ops.outbox SET created_at = now() - interval '400 days'"))
@@ -106,7 +106,7 @@ def test_ac38_an_unsent_row_is_never_deleted_whatever_its_age(migrated_db: Migra
     assert _remaining_outbox_ids(migrated_db) == [unsent]
 
 
-def test_ac39_delete_processed_events_removes_only_that_consumers_rows(
+def test_delete_processed_events_removes_only_that_consumers_rows(
     migrated_db: MigratedDb,
 ) -> None:
     rows = [
@@ -144,6 +144,6 @@ def test_ac39_delete_processed_events_removes_only_that_consumers_rows(
     }
 
 
-def test_ac39_deleting_a_consumer_with_no_rows_returns_zero(migrated_db: MigratedDb) -> None:
+def test_deleting_a_consumer_with_no_rows_returns_zero(migrated_db: MigratedDb) -> None:
     with Session(migrated_db.core) as session:
         assert delete_processed_events(session, "nobody-v1") == 0

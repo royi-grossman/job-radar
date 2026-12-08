@@ -1,4 +1,4 @@
-"""Acceptance criteria 18-25: the consumer runner's normal path and identity rules."""
+"""The consumer runner's normal path and identity rules."""
 
 from typing import Any
 
@@ -32,7 +32,7 @@ pytestmark = pytest.mark.integration
 DISCOVERED = Topic.POSTING_DISCOVERED
 
 
-def test_ac18_after_processed_row_write_and_offset_exist_and_offset_moves_after_the_db(
+def test_after_processed_row_write_and_offset_exist_and_offset_moves_after_the_db(
     ev: EventsEnv,
 ) -> None:
     ev.ensure(DISCOVERED)
@@ -57,7 +57,7 @@ def test_ac18_after_processed_row_write_and_offset_exist_and_offset_moves_after_
     assert seen_inside == [None]
 
 
-def test_ac19_handler_that_writes_then_raises_leaves_no_rows(ev: EventsEnv) -> None:
+def test_handler_that_writes_then_raises_leaves_no_rows(ev: EventsEnv) -> None:
     ev.ensure(DISCOVERED)
     name = ev.consumer_name()
 
@@ -75,7 +75,7 @@ def test_ac19_handler_that_writes_then_raises_leaves_no_rows(ev: EventsEnv) -> N
     assert processed_ids(ev.core, name) == []
 
 
-def test_ac20_two_messages_with_the_same_event_id_run_the_handler_once(ev: EventsEnv) -> None:
+def test_two_messages_with_the_same_event_id_run_the_handler_once(ev: EventsEnv) -> None:
     ev.ensure(DISCOVERED)
     name = ev.consumer_name()
     topic = ev.name(DISCOVERED)
@@ -94,7 +94,7 @@ def test_ac20_two_messages_with_the_same_event_id_run_the_handler_once(ev: Event
     assert second == first + 1
 
 
-def test_ac21_messages_reach_the_handler_in_offset_order_with_a_full_event(ev: EventsEnv) -> None:
+def test_messages_reach_the_handler_in_offset_order_with_a_full_event(ev: EventsEnv) -> None:
     ev.ensure(DISCOVERED)
     topic = ev.name(DISCOVERED)
     ids = [105, 101, 103, 102]
@@ -123,7 +123,7 @@ def test_ac21_messages_reach_the_handler_in_offset_order_with_a_full_event(ev: E
     assert [event.timestamp_ms for event in probe.calls] == stamps
 
 
-def test_ac22_consumer_crash_window_reread_event_is_a_duplicate(ev: EventsEnv) -> None:
+def test_consumer_crash_window_reread_event_is_a_duplicate(ev: EventsEnv) -> None:
     ev.ensure(DISCOVERED)
     name = ev.consumer_name()
     topic = ev.name(DISCOVERED)
@@ -144,7 +144,7 @@ def test_ac22_consumer_crash_window_reread_event_is_a_duplicate(ev: EventsEnv) -
     assert committed_offset(ev.bootstrap, name, topic, partition) == offset + 1
 
 
-def test_ac23_a_new_consumer_version_reprocesses_everything_and_keeps_old_rows(
+def test_a_new_consumer_version_reprocesses_everything_and_keeps_old_rows(
     ev: EventsEnv,
 ) -> None:
     ev.ensure(DISCOVERED)
@@ -193,7 +193,7 @@ def test_ac23_a_new_consumer_version_reprocesses_everything_and_keeps_old_rows(
         "",
     ],
 )
-def test_ac24_invalid_consumer_names_raise_value_error(ev: EventsEnv, name: str) -> None:
+def test_invalid_consumer_names_raise_value_error(ev: EventsEnv, name: str) -> None:
     probe = Probe(ev.stem)
     with pytest.raises(ValueError):
         ConsumerRunner(
@@ -201,7 +201,7 @@ def test_ac24_invalid_consumer_names_raise_value_error(ev: EventsEnv, name: str)
         )
 
 
-def test_ac24_versioned_name_is_accepted(ev: EventsEnv) -> None:
+def test_versioned_name_is_accepted(ev: EventsEnv) -> None:
     ev.ensure(DISCOVERED)
     spec = ConsumerSpec(name="classifier-v4", topics=(DISCOVERED,), handler=Probe(ev.stem))
     runner = ConsumerRunner(spec, ev.core, ev.settings)
@@ -226,7 +226,7 @@ MALFORMED: list[Any] = [
 
 
 @pytest.mark.parametrize(("event_id_header", "value"), MALFORMED)
-def test_ac25_malformed_message_goes_straight_to_the_dead_letter_topic(
+def test_malformed_message_goes_straight_to_the_dead_letter_topic(
     ev: EventsEnv, event_id_header: bytes | None, value: bytes | None
 ) -> None:
     ev.ensure(DISCOVERED)

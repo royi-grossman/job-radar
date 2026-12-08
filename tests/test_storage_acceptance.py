@@ -1,6 +1,6 @@
-"""Acceptance tests for task 04 (storage), written from the spec and public names only.
+"""Acceptance tests for storage, written against public names only.
 
-Where the spec looks wrong, unclear or blind to real-world inputs (most important first):
+Points the requirements leave open or ignore for real-world inputs (most important first):
 
 1. Field names of DbSettings/RawStoreSettings, the exception type raised by from_env(), and
    whether RADAR_RAW_EXPIRE_DAYS is required or defaulted are unspecified. Tests only assume a
@@ -10,31 +10,31 @@ Where the spec looks wrong, unclear or blind to real-world inputs (most importan
    ("abc\\n") would pass a `$`-anchored match; tests demand fullmatch semantics. Is a source_key
    such as "x.json" or a name already ending in ".json.gz" allowed? Unspecified.
 3. Validation timing: iter_keys is a generator, so a bad source_key may only raise on first
-   next(). Spec does not say. Tests consume the iterator before expecting ValueError.
+   next(). Not defined. Tests consume the iterator before expecting ValueError.
 4. get() on unknown, malformed or traversal keys: exception type unspecified (KeyError,
    FileNotFoundError, ClientError, ValueError?). Only "does not leak a file outside base_dir" is
    tested for LocalRawStore.
 5. Same (source_key, name, day) put twice: overwrite or error? Unspecified. Not tested.
 6. iter_keys with start > end, or ordering of results (sorted?), is unspecified. Local walks
    folders, S3 returns lexicographic order; callers may rely on either. Only the set is tested.
-7. fetched_at in a non-UTC zone near midnight decides the day folder; spec says UTC but gives
+7. fetched_at in a non-UTC zone near midnight decides the day folder; the rule is UTC but there is
    no rule for sub-second or DST-ambiguous inputs (aware datetimes make this safe).
 8. purge_before: strict "older than" is implied, not stated; behaviour for stray non-date
    directories, empty directories left behind, and a missing base_dir is unspecified.
 9. ensure_raw_bucket: "safe to run twice" does not say what happens when expire_days changes
    (tests expect the single rule to be updated), when expire_days <= 0, when the bucket exists
    but belongs to someone else, or whether existing lifecycle rules for other prefixes are kept
-   (spec says "sets one rule", which would delete them). SeaweedFS may report the rule filter
+   ("sets one rule" would delete them). SeaweedFS may report the rule filter
    slightly differently from AWS.
-10. Spec says SeaweedFS lifecycle expiry needs a worker, yet nothing tests that objects actually
+10. SeaweedFS lifecycle expiry needs a worker, yet nothing tests that objects actually
    expire; the rule read-back only proves configuration.
 11. Roles: init-script passwords, and "radar_core IN ROLE app_core" inheritance (INHERIT is the
    default). The migration's failure when roles are missing is not testable without an empty
    cluster; not covered here. Default privileges apply only to tables created by the migrating
    owner; tables created by any other role would silently bypass the grants.
-12. Migration spec says "drift test" but names no public Base/metadata object in db.api, so
+12. The migration requires a "drift test" but names no public Base/metadata object in db.api, so
    drift cannot be tested from public names alone. Enum class names are also not given.
-13. Dates in raw keys use UTC but DB defaults use server now(); no spec on clock source.
+13. Dates in raw keys use UTC but DB defaults use server now(); the clock source is not defined.
 14. Pagination of >1000 keys per day prefix is required by "paginator" but not tested here
    (too slow for a modest suite).
 """
