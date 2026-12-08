@@ -53,4 +53,22 @@ redrive:
 relay:
 	uv run python -m job_radar.events.relay
 
-.PHONY: install lint format type test check up down migrate init-storage init-events redrive relay
+# Celery workers, one per hiring system, each with a single process, plus one for the
+# timetable work. Start each in its own terminal; they need `make up` first.
+worker-greenhouse:
+	uv run celery -A job_radar.scheduler.app worker -Q poll.greenhouse -c 1 -n greenhouse@%h
+
+worker-comeet:
+	uv run celery -A job_radar.scheduler.app worker -Q poll.comeet -c 1 -n comeet@%h
+
+worker-lever:
+	uv run celery -A job_radar.scheduler.app worker -Q poll.lever -c 1 -n lever@%h
+
+worker-control:
+	uv run celery -A job_radar.scheduler.app worker -Q control -c 1 -n control@%h
+
+# The timetable. Run exactly ONE beat: a second one makes every task run twice.
+beat:
+	uv run celery -A job_radar.scheduler.app beat
+
+.PHONY: install lint format type test check up down migrate init-storage init-events redrive relay worker-greenhouse worker-comeet worker-lever worker-control beat
