@@ -1,0 +1,178 @@
+"""Poll the pollable boards once and save what they return."""
+
+import logging
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from job_radar.db.api import AtsBoard, BoardStatus, RunStatus
+from job_radar.feeds.api import Ats
+from job_radar.poller.endpoints import HOSTS, fetch_board
+from job_radar.poller.http import PoliteClient
+from job_radar.postings.api import PollSummary, record_poll
+from job_radar.rawstore.api import RawStore
+
+log = logging.getLogger(__name__)
+
+POLLABLE_STATUSES = frozenset(
+    {BoardStatus.OK.value, BoardStatus.STALE.value, BoardStatus.UNHEALTHY.value}
+)
+DEFAULT_MIN_INTERVAL = timedelta(minutes=10)
+
+
+@dataclass(slots=True, frozen=True)
+class PollRunSummary:
+    """What one run did. ``polled`` counts boards tried: ok + not_modified + failed + blocked."""
+
+    polled: int = 0
+    skipped_recent: int = 0
+    ok: int = 0
+    not_modified: int = 0
+    failed: int = 0
+    blocked: int = 0
+    new: int = 0
+    changed: int = 0
+    closed: int = 0
+
+
+@dataclass(slots=True)
+class _Tally:
+    polled: int = 0
+    skipped_recent: int = 0
+    ok: int = 0
+    not_modified: int = 0
+    failed: int = 0
+    blocked: int = 0
+    new: int = 0
+    changed: int = 0
+    closed: int = 0
+
+    def add(self, summary: PollSummary) -> None:
+        self.polled += 1
+        self.new += summary.new
+        self.changed += summary.changed
+        self.closed += summary.closed
+        match summary.status:
+            case RunStatus.OK:
+                self.ok += 1
+            case RunStatus.NOT_MODIFIED:
+                self.not_modified += 1
+            case RunStatus.BLOCKED:
+                self.blocked += 1
+            case _:
+                self.failed += 1
+
+    def add_failure(self) -> None:
+        self.polled += 1
+        self.failed += 1
+
+    def freeze(self) -> PollRunSummary:
+        return PollRunSummary(
+            polled=self.polled,
+            skipped_recent=self.skipped_recent,
+            ok=self.ok,
+            not_modified=self.not_modified,
+            failed=self.failed,
+            blocked=self.blocked,
+            new=self.new,
+            changed=self.changed,
+            closed=self.closed,
+        )
+
+
+@dataclass(slots=True, frozen=True)
+class _Candidate:
+    board_id: int
+    host: str
+
+
+def _select_boards(
+    session: Session,
+    now: datetime,
+    ats: Ats | None,
+    board_ids: Sequence[int] | None,
+    min_interval: timedelta,
+    limit: int | None,
+    tally: _Tally,
+) -> list[_Candidate]:
+    """The boards to poll: pollable, not polled lately, first ``limit`` by id, grouped by host."""
+    query = select(AtsBoard.id, AtsBoard.ats, AtsBoard.status, AtsBoard.last_polled_at)
+    if ats is not None:
+        query = query.where(AtsBoard.ats == ats.value)
+    if board_ids is not None:
+        query = query.where(AtsBoard.id.in_(board_ids))
+    rows = session.execute(query.order_by(AtsBoard.id)).all()
+    if board_ids is not None:
+        for missing in sorted(set(board_ids) - {row.id for row in rows}):
+            log.warning("board %s not found, skipped", missing)
+    chosen: list[_Candidate] = []
+    for row in rows:
+        if row.status not in POLLABLE_STATUSES:
+            if board_ids is not None:
+                log.warning("board %s is %s, skipped", row.id, row.status)
+            continue
+        if row.last_polled_at is not None and now - row.last_polled_at < min_interval:
+            tally.skipped_recent += 1
+            continue
+        chosen.append(_Candidate(row.id, HOSTS[Ats(row.ats)]))
+    if limit is not None:
+        chosen = chosen[:limit]
+    chosen.sort(key=lambda c: (c.host, c.board_id))
+    return chosen
+
+
+def _poll_one(
+    session: Session,
+    client: PoliteClient,
+    raw_store: RawStore,
+    now_fn: Callable[[], datetime],
+    board_id: int,
+) -> PollSummary | None:
+    """Fetch and record one board; None when it could not be fetched (counted as failed)."""
+    board = session.get(AtsBoard, board_id)
+    if board is None:
+        log.warning("board %s disappeared, skipped", board_id)
+        return None
+    if board.ats == Ats.COMEET.value and not board.extra.get("api_token"):
+        log.warning("board %s (comeet) has no api token: run check-boards first", board_id)
+        return None
+    result = fetch_board(client, board)
+    summary = record_poll(session, raw_store, board_id, result.to_poll_response(), now_fn())
+    session.commit()
+    return summary
+
+
+def poll_boards(
+    session_factory: Callable[[], Session],
+    client: PoliteClient,
+    raw_store: RawStore,
+    now_fn: Callable[[], datetime],
+    *,
+    ats: Ats | None = None,
+    board_ids: Sequence[int] | None = None,
+    min_interval: timedelta = DEFAULT_MIN_INTERVAL,
+    limit: int | None = None,
+) -> PollRunSummary:
+    """Poll every pollable board once, committing after each board.
+
+    A board that fails (or throws) is counted and logged; the run goes on.
+    """
+    tally = _Tally()
+    with session_factory() as session:
+        candidates = _select_boards(session, now_fn(), ats, board_ids, min_interval, limit, tally)
+    for candidate in candidates:
+        with session_factory() as session:
+            try:
+                summary = _poll_one(session, client, raw_store, now_fn, candidate.board_id)
+            except Exception:
+                session.rollback()
+                log.exception("poll of board %s failed", candidate.board_id)
+                summary = None
+        if summary is None:
+            tally.add_failure()
+        else:
+            tally.add(summary)
+    return tally.freeze()

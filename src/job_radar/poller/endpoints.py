@@ -5,7 +5,7 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, Final
-from urllib.parse import quote, urlencode
+from urllib.parse import quote, urlencode, urlsplit
 
 from job_radar.db.api import AtsBoard
 from job_radar.feeds.api import Ats
@@ -17,6 +17,13 @@ COMEET_SITE: Final = "https://www.comeet.com"
 LEVER_API: Final = "https://api.lever.co/v0/postings"
 # Only Greenhouse answers conditional requests, so only its boards send the stored ETag.
 ETAG_ATS: Final = frozenset({Ats.GREENHOUSE})
+
+# The host each hiring system's jobs are fetched from (used to group a run by host).
+HOSTS: Final = {
+    Ats.GREENHOUSE: urlsplit(GREENHOUSE_API).hostname or "",
+    Ats.COMEET: urlsplit(COMEET_SITE).hostname or "",
+    Ats.LEVER: urlsplit(LEVER_API).hostname or "",
+}
 
 _OK: Final = 200
 _COMPANY_DATA = re.compile(r"COMPANY_DATA\s*=\s*(?=\{)")
