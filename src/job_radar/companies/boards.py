@@ -38,10 +38,10 @@ def sync_boards(session: Session, stored: Sequence[Stored]) -> BoardCounts:
         return BoardCounts()
     company_ids = [item.company_id for item in stored]
     keys = [(str(ref.ats), ref.token) for item in stored for ref in item.company.boards]
-    existing: dict[_Key, tuple[int, int, object, str]] = {}
+    existing: dict[_Key, tuple[int, int, object, str, str]] = {}
     if keys:
         existing = {
-            (row.ats, row.token): (row.id, row.company_id, row.extra, row.status)
+            (row.ats, row.token): (row.id, row.company_id, row.extra, row.status, row.found_by)
             for row in session.execute(
                 select(
                     AtsBoard.id,
@@ -50,6 +50,7 @@ def sync_boards(session: Session, stored: Sequence[Stored]) -> BoardCounts:
                     AtsBoard.token,
                     AtsBoard.extra,
                     AtsBoard.status,
+                    AtsBoard.found_by,
                 ).where(tuple_(AtsBoard.ats, AtsBoard.token).in_(keys))
             )
         }
@@ -79,6 +80,8 @@ def sync_boards(session: Session, stored: Sequence[Stored]) -> BoardCounts:
                     }
                 )
             elif known is not None and known[1] == item.company_id:
+                if known[4] != SOURCE_KEY:
+                    continue  # found by other means: never touched
                 if known[3] == BoardStatus.OFF.value:
                     revived.append(known[0])
                     changed.add(item.company_id)
