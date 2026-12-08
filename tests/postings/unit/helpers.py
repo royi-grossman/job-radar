@@ -1,0 +1,49 @@
+"""Builders shared by the postings unit tests."""
+
+import json
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from sqlalchemy.orm import Session
+
+from job_radar.db.api import AtsBoard, Company
+from job_radar.postings.api import PollResponse
+
+FIXTURES = Path(__file__).resolve().parents[2] / "fixtures" / "feeds"
+T0 = datetime(2026, 12, 1, 10, 0, tzinfo=UTC)
+
+
+def make_board(session: Session, ats: str = "greenhouse", token: str = "examplelabs") -> AtsBoard:
+    company = Company(name=f"Company {token}")
+    session.add(company)
+    session.flush()
+    board = AtsBoard(company_id=company.id, ats=ats, token=token, found_by="test")
+    session.add(board)
+    session.commit()
+    return board
+
+
+def job(
+    external_id: int, title: str = "Backend Engineer", location: str = "Tel Aviv, Israel"
+) -> Any:
+    return {
+        "id": external_id,
+        "title": title,
+        "location": {"name": location},
+        "absolute_url": f"https://boards.example.com/examplelabs/jobs/{external_id}",
+        "content": "&lt;p&gt;Build things&lt;/p&gt;",
+        "updated_at": "2026-11-13T09:46:21-05:00",
+    }
+
+
+def gh_body(*jobs: Any) -> bytes:
+    return json.dumps({"jobs": list(jobs)}).encode()
+
+
+def ok(*jobs: Any, etag: str | None = None) -> PollResponse:
+    return PollResponse(http_status=200, body=gh_body(*jobs), etag=etag)
+
+
+def fixture_bytes(name: str) -> bytes:
+    return (FIXTURES / name).read_bytes()
