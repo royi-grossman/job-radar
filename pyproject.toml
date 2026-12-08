@@ -11,6 +11,7 @@ dependencies = [
     "boto3>=1.44.17",
     "confluent-kafka>=2.16.2",
     "psycopg[binary]>=3.3.9",
+    "rapidfuzz>=3.14.7",
     "sqlalchemy>=2",
 ]
 
