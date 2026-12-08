@@ -3,7 +3,7 @@
 from datetime import datetime
 
 from job_radar.feeds.api import Ats
-from job_radar.score.models import Factor, FactorScore, ScoreWeights, require_aware
+from job_radar.score.models import Factor, FactorScore, ScoreWeights, require_aware, round_points
 
 _SECONDS_PER_DAY = 86400.0
 
@@ -42,9 +42,9 @@ def freshness_points(date: datetime | None, now: datetime, w: ScoreWeights) -> F
         return FactorScore(Factor.FRESHNESS, 0.0, "age unknown")
     age = _age_days(date, now)
     if age <= 0:
-        return FactorScore(Factor.FRESHNESS, round(w.freshness_max, 2), "seen today")
-    points = round(w.freshness_max * max(0.0, 1 - age / w.freshness_days), 2)
-    if age >= w.freshness_days:
+        return FactorScore(Factor.FRESHNESS, round_points(w.freshness_max), "seen today")
+    points = round_points(w.freshness_max * max(0.0, 1 - age / w.freshness_days))
+    if points <= 0:
         return FactorScore(Factor.FRESHNESS, points, f"older than {w.freshness_days:g} days")
     days = int(age)
     reason = "seen today" if days == 0 else f"seen {_plural_days(days)} ago"
@@ -57,15 +57,16 @@ def funding_points(latest: datetime | None, now: datetime, w: ScoreWeights) -> F
     if latest is None:
         return FactorScore(Factor.FUNDING, 0.0, "no recent funding")
     age = _age_days(latest, now)
-    if age < 0 or age <= w.funding_full_days:
+    if age <= w.funding_full_days:
         points = w.funding_max
     elif age >= w.funding_zero_days:
         points = 0.0
     else:
         span = w.funding_zero_days - w.funding_full_days
         points = w.funding_max * (1 - (age - w.funding_full_days) / span)
+    points = round_points(points)
     if points <= 0:
         return FactorScore(Factor.FUNDING, 0.0, "no recent funding")
     days = max(0, int(age))
     when = "today" if days == 0 else f"{_plural_days(days)} ago"
-    return FactorScore(Factor.FUNDING, round(points, 2), f"funding announced {when}")
+    return FactorScore(Factor.FUNDING, points, f"funding announced {when}")

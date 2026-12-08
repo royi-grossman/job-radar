@@ -14,6 +14,7 @@ from job_radar.score.models import (
     ScoreBreakdown,
     ScoreInput,
     ScoreWeights,
+    round_points,
 )
 from job_radar.score.time_factors import freshness_points, funding_points
 
@@ -29,4 +30,4 @@ def score(inp: ScoreInput, now: datetime, w: ScoreWeights = DEFAULT_WEIGHTS) -> 
         funding_points(inp.latest_funding_at, now, w),
         open_outreach_points(inp.has_open_outreach, w),
     )
-    return ScoreBreakdown(total=round(sum(f.points for f in factors), 2), factors=factors)
+    return ScoreBreakdown(total=round_points(sum(f.points for f in factors)), factors=factors)

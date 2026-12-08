@@ -47,9 +47,20 @@ def _default_employer_points() -> Mapping[EmployerType, float]:
 
 
 def _number(name: str, value: object) -> float:
-    if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value):
+    if isinstance(value, bool) or not isinstance(value, int | float):
         raise ValueError(f"{name} must be a finite number, got {value!r}")
-    return float(value)
+    try:
+        number = float(value)
+    except OverflowError:
+        raise ValueError(f"{name} is too large") from None
+    if not math.isfinite(number):
+        raise ValueError(f"{name} must be a finite number, got {value!r}")
+    return number
+
+
+def round_points(value: float) -> float:
+    """Round to 2 decimals as a float, turning -0.0 into 0.0."""
+    return round(value, 2) + 0.0
 
 
 @dataclass(slots=True, frozen=True)
@@ -97,10 +108,16 @@ class ScoreWeights:
             if getattr(self, name) < 0:
                 raise ValueError(f"{name} must not be negative")
 
+    def __hash__(self) -> int:
+        scalars = tuple(getattr(self, name) for name in _NUMBER_FIELDS)
+        return hash((scalars, frozenset(self.employer_type.items())))
+
     @classmethod
     def from_mapping(cls, data: Mapping[str, object]) -> Self:
         """Build weights from plain config data; missing keys take the default value."""
-        unknown = sorted(set(data) - _KEYS)
+        if not isinstance(data, Mapping):
+            raise ValueError("score weights must be a mapping")
+        unknown = sorted(str(key) for key in data if key not in _KEYS)
         if unknown:
             raise ValueError(f"unknown score weight keys: {', '.join(unknown)}")
         values: dict[str, object] = {}
@@ -150,6 +167,8 @@ def _parse_employer_points(value: object) -> dict[EmployerType, float]:
             kind = EmployerType(name.strip().lower())
         except ValueError:
             raise ValueError(f"unknown employer type {name!r}") from None
+        if kind in points:
+            raise ValueError(f"employer type {kind.value!r} given more than once")
         points[kind] = _number(f"employer_type {kind.value}", number)
     return points
 
