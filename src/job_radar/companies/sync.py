@@ -5,16 +5,22 @@ from dataclasses import asdict, dataclass
 from datetime import datetime
 from itertools import batched
 
+from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from job_radar.companies.boards import switch_off_boards, sync_boards
 from job_radar.companies.events import announce_companies
-from job_radar.companies.models import FileChange, InvalidCompanyFile, TechmapCompany
+from job_radar.companies.models import (
+    FileChange,
+    InvalidCompanyFile,
+    RepoSnapshot,
+    TechmapCompany,
+)
 from job_radar.companies.parse import parse_company_file
 from job_radar.companies.repo import TechmapRepo
 from job_radar.companies.store import SOURCE_KEY, retire_companies, store_companies
-from job_radar.db.api import RunStatus, SourceCursor, SourceRun
+from job_radar.db.api import CompanySourceRow, RunStatus, SourceCursor, SourceRun
 
 log = logging.getLogger(__name__)
 
@@ -80,21 +86,43 @@ def _apply_batch(
     parsed, deleted = _read_batch(repo, batch, counts)
     stored, skipped = store_companies(session, parsed, head, now)
     counts.unchanged += skipped
-    for item in stored:
-        if item.created:
-            counts.created += 1
-        elif item.fields:
-            counts.changed += 1
-        else:
-            counts.unchanged += 1
     boards = sync_boards(session, stored)
     counts.boards_created += boards.created
     counts.boards_off += boards.off
     counts.board_conflicts += boards.conflicts
+    for item in stored:
+        if item.created:
+            counts.created += 1
+        elif item.fields or item.company_id in boards.changed_companies:
+            counts.changed += 1
+        else:
+            counts.unchanged += 1
     retired = retire_companies(session, deleted, now)
     counts.deleted += len(retired)
     counts.boards_off += switch_off_boards(session, [item.company_id for item in retired])
-    announce_companies(session, stored, retired)
+    announce_companies(session, stored, retired, boards.changed_companies)
+
+
+def _number_key(change: tuple[FileChange, str]) -> tuple[int, str]:
+    return int(change[1]), change[1]
+
+
+def _ordered_changes(session: Session, snapshot: RepoSnapshot) -> list[tuple[FileChange, str]]:
+    """The snapshot's changes in ascending company-number order.
+
+    After a full read, a company stored earlier whose file is gone counts as deleted.
+    """
+    changes = list(snapshot.changes)
+    if snapshot.full:
+        present = {number for _, number in changes}
+        stored = session.scalars(
+            select(CompanySourceRow.source_ref).where(
+                CompanySourceRow.source_key == SOURCE_KEY, CompanySourceRow.is_current
+            )
+        )
+        changes.extend((FileChange.DELETED, ref) for ref in stored if ref not in present)
+    changes.sort(key=_number_key)
+    return changes
 
 
 def _save_cursor(session: Session, head: str, now: datetime) -> None:
@@ -112,9 +140,11 @@ def sync_techmap(
 ) -> CompanySyncSummary:
     """Fetch the techmap repository and store what changed since the last sync.
 
-    Commits: one transaction per batch of files, and one for the run row. The cursor moves
-    only after every batch committed; if a batch fails, the run is marked failed, the cursor
-    stays, and the error is raised. Every write is idempotent, so a repeat is safe.
+    Commits on its own: the run row first, then one transaction per batch of files (its
+    events included), then the finished run row. The cursor moves in the last batch's
+    transaction, so only when every batch succeeded. If a batch fails, its writes roll back,
+    the run is marked failed, the cursor stays and the error is raised. Every write is
+    idempotent, so a repeat is safe.
     """
     run = SourceRun(source_key=SOURCE_KEY, started_at=now, status=RunStatus.RUNNING.value)
     session.add(run)
@@ -124,19 +154,15 @@ def sync_techmap(
     try:
         cursor = session.get(SourceCursor, SOURCE_KEY)
         snapshot = repo.sync(cursor.cursor if cursor is not None else None)
-        for batch in batched(snapshot.changes, batch_size):
+        batches = list(batched(_ordered_changes(session, snapshot), batch_size))
+        for index, batch in enumerate(batches):
             _apply_batch(session, repo, batch, snapshot.head, now, counts)
+            if index == len(batches) - 1:
+                _save_cursor(session, snapshot.head, now)
             session.commit()
-        _save_cursor(session, snapshot.head, now)
-        finished = session.get(SourceRun, run_id)
-        if finished is None:
-            raise LookupError(f"run {run_id} disappeared")
-        finished.status = RunStatus.OK.value
-        finished.finished_at = now
-        finished.items_new = counts.created
-        finished.items_changed = counts.changed
-        finished.items_closed = counts.deleted
-        session.commit()
+        if not batches:
+            _save_cursor(session, snapshot.head, now)
+            session.commit()
     except Exception as exc:
         session.rollback()
         failed = session.get(SourceRun, run_id)
@@ -146,6 +172,14 @@ def sync_techmap(
             failed.error = str(exc)[:_MAX_ERROR_LENGTH]
             session.commit()
         raise
+    finished = session.get(SourceRun, run_id)
+    if finished is not None:
+        finished.status = RunStatus.OK.value
+        finished.finished_at = now
+        finished.items_new = counts.created
+        finished.items_changed = counts.changed
+        finished.items_closed = counts.deleted
+        session.commit()
     log.info("techmap sync %s: %s", snapshot.head, counts)
     return CompanySyncSummary(
         run_id=run_id, head=snapshot.head, full=snapshot.full, **asdict(counts)

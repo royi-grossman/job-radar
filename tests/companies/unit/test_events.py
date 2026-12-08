@@ -52,7 +52,7 @@ def test_payload_has_ids_only(session: Session, upstream: FakeTechmap, repo: Tec
     upstream.commit()
     sync_techmap(session, repo, T0)
     payload = session.scalars(select(Outbox.payload)).one()
-    assert set(payload) == {"v", "replay", "company_id", "source_key"}
+    assert set(payload) == {"v", "replay", "company_id"}
 
 
 def test_events_roll_back_with_a_failed_batch(

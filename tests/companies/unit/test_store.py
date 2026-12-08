@@ -199,3 +199,59 @@ def test_failed_second_batch_keeps_first_batch_and_old_cursor(
     summary = sync_techmap(session, repo, T1, batch_size=2)
     assert (summary.created, summary.unchanged) == (1, 2)
     assert session.get(SourceCursor, "techmap") is not None
+
+
+def test_full_read_treats_missing_files_as_deleted(
+    session: Session, upstream: FakeTechmap, repo: TechmapRepo
+) -> None:
+    upstream.write("000000001", isActive=True)
+    upstream.write("000000002", isActive=True)
+    upstream.commit()
+    sync_techmap(session, repo, T0)
+    cursor = session.get(SourceCursor, "techmap")
+    assert cursor is not None
+    session.delete(cursor)  # lost cursor: the next run reads everything
+    session.commit()
+    upstream.remove("000000002")
+    upstream.commit()
+    summary = sync_techmap(session, repo, T1)
+    assert (summary.full, summary.deleted, summary.unchanged) == (True, 1, 1)
+    assert company(session, "000000002").is_active is False
+
+
+def test_repeated_delete_does_nothing(
+    session: Session, upstream: FakeTechmap, repo: TechmapRepo
+) -> None:
+    upstream.write("000000001", isActive=True)
+    upstream.commit()
+    sync_techmap(session, repo, T0)
+    upstream.remove("000000001")
+    upstream.commit()
+    sync_techmap(session, repo, T1)
+    session.delete(session.get(SourceCursor, "techmap"))  # replay the deletion
+    session.commit()
+    summary = sync_techmap(session, repo, T1 + timedelta(days=1))
+    assert (summary.deleted, summary.created) == (0, 0)
+    assert len(changes(session)) == 1
+
+
+def test_files_are_processed_in_ascending_company_number_order(
+    session: Session, upstream: FakeTechmap, repo: TechmapRepo
+) -> None:
+    for number in ("000000030", "000000002", "000000100"):
+        upstream.write(number)
+    upstream.commit()
+    sync_techmap(session, repo, T0, batch_size=1)
+    ids = {c.company_number: c.id for c in session.scalars(select(Company))}
+    assert ids["000000002"] < ids["000000030"] < ids["000000100"]
+
+
+def test_cursor_moves_with_the_last_batch(
+    session: Session, upstream: FakeTechmap, repo: TechmapRepo
+) -> None:
+    for number in ("000000001", "000000002", "000000003"):
+        upstream.write(number)
+    head = upstream.commit()
+    sync_techmap(session, repo, T0, batch_size=2)
+    cursor = session.get(SourceCursor, "techmap")
+    assert cursor is not None and cursor.cursor == head

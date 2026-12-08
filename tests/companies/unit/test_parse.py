@@ -79,6 +79,17 @@ def test_malformed_comeet_id_is_ignored_with_a_warning(caplog: pytest.LogCapture
     assert "comeetId" in caplog.text
 
 
+def test_ids_are_kept_as_given_and_unusable_ones_are_ignored(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    with caplog.at_level(logging.WARNING):
+        company = parse_company_file(
+            "1", raw(greenhouseId="AcmeGH", leverId=12, comeetId="", breezyId="x")
+        )
+    assert [(b.ats, b.token) for b in company.boards] == [(Ats.GREENHOUSE, "AcmeGH")]
+    assert "leverId" in caplog.text and "comeetId" in caplog.text
+
+
 @pytest.mark.parametrize(
     "body",
     [b"{", b"[]", b"\xff\xfe", b'{"name": ""}', b'{"name": 5}', b"{}"],

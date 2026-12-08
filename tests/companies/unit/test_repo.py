@@ -18,6 +18,8 @@ def upstream(tmp_path: Path) -> FakeTechmap:
     fake.write("000000002")
     fake.write_raw("companies/notes.txt", "x")
     fake.write_raw("other/000000009.json", "{}")
+    fake.write_raw("companies/sub/000000008.json", "{}")
+    fake.write_raw("companies/abc.json", "{}")
     fake.commit("first")
     return fake
 

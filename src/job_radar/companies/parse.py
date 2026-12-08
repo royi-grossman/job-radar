@@ -37,17 +37,28 @@ def _domain(website: object) -> str | None:
     return host.removeprefix(_WWW) or None
 
 
+def _token(company_number: str, data: dict[str, object], key: str) -> str | None:
+    """A board id exactly as given; a present but non-string or empty id is ignored."""
+    value = data.get(key)
+    if value is None:
+        return None
+    if isinstance(value, str) and value.strip():
+        return value
+    log.warning("company %s: unusable %s %r ignored", company_number, key, value)
+    return None
+
+
 def _boards(company_number: str, data: dict[str, object]) -> tuple[BoardRef, ...]:
     boards: list[BoardRef] = []
-    if (comeet := _text(data.get("comeetId"))) is not None:
+    if (comeet := _token(company_number, data, "comeetId")) is not None:
         if match := _COMEET_ID.match(comeet):
             slug, uid = match.groups()
             boards.append(BoardRef(Ats.COMEET, comeet, {"slug": slug, "uid": uid}))
         else:
             log.warning("company %s: malformed comeetId %r ignored", company_number, comeet)
-    if (token := _text(data.get("greenhouseId"))) is not None:
+    if (token := _token(company_number, data, "greenhouseId")) is not None:
         boards.append(BoardRef(Ats.GREENHOUSE, token, {}))
-    if (token := _text(data.get("leverId"))) is not None:
+    if (token := _token(company_number, data, "leverId")) is not None:
         boards.append(BoardRef(Ats.LEVER, token, {}))
     return tuple(boards)
 

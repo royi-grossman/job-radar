@@ -134,3 +134,34 @@ def test_extra_of_a_kept_board_is_updated(
     upstream.commit()
     sync_techmap(session, repo, T1)
     assert boards(session)[("comeet", "acme/1.1")].extra == {"slug": "acme", "uid": "1.1"}
+
+
+def test_switched_off_board_that_reappears_goes_back_to_pending_review(
+    session: Session, upstream: FakeTechmap, repo: TechmapRepo
+) -> None:
+    upstream.write("000000001", leverId="acme-lv")
+    upstream.commit()
+    sync_techmap(session, repo, T0)
+    upstream.write("000000001")
+    upstream.commit()
+    sync_techmap(session, repo, T1)
+    assert boards(session)[("lever", "acme-lv")].status == BoardStatus.OFF.value
+    upstream.write("000000001", leverId="acme-lv")
+    upstream.commit()
+    summary = sync_techmap(session, repo, T1 + timedelta(days=1))
+    assert (summary.changed, summary.boards_created) == (1, 0)
+    assert boards(session)[("lever", "acme-lv")].status == BoardStatus.PENDING_REVIEW.value
+
+
+def test_board_set_change_counts_as_changed_but_other_edits_do_not(
+    session: Session, upstream: FakeTechmap, repo: TechmapRepo
+) -> None:
+    upstream.write("000000001", leverId="acme-lv")
+    upstream.write("000000002")
+    upstream.commit()
+    sync_techmap(session, repo, T0)
+    upstream.write("000000001", leverId="acme-lv", description="new text")
+    upstream.write("000000002", greenhouseId="two")
+    upstream.commit()
+    summary = sync_techmap(session, repo, T1)
+    assert (summary.changed, summary.unchanged, summary.boards_created) == (1, 1, 1)

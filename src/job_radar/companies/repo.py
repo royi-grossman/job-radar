@@ -11,7 +11,7 @@ from job_radar.companies.models import FileChange, RepoSnapshot, TechmapSyncErro
 
 log = logging.getLogger(__name__)
 
-_COMPANY_FILE = re.compile(r"^companies/([^/]+)\.json$")
+_COMPANY_FILE = re.compile(r"^companies/(\d+)\.json$")
 _GIT_ENV = {"GIT_TERMINAL_PROMPT": "0"}
 _STATUS_KINDS = {"A": FileChange.ADDED, "M": FileChange.MODIFIED, "T": FileChange.MODIFIED}
 DEFAULT_TIMEOUT_SECONDS = 300.0
@@ -107,9 +107,11 @@ class TechmapRepo:
                 yield FileChange.ADDED, number
 
     def _update_checkout(self, *, shallow: bool) -> None:
-        fetch = ["fetch", "--depth", "1", "origin"] if shallow else ["fetch", "origin"]
+        fetch = (
+            ["fetch", "--depth", "1", "origin", "HEAD"] if shallow else ["fetch", "origin", "HEAD"]
+        )
         self._git(*fetch, cwd=self.path)
-        self._git("checkout", "--quiet", "--force", "--detach", "origin/HEAD", cwd=self.path)
+        self._git("reset", "--quiet", "--hard", "FETCH_HEAD", cwd=self.path)
 
     def sync(self, since_commit: str | None) -> RepoSnapshot:
         """Clone or update the repository; return its head and the files changed since a commit."""
