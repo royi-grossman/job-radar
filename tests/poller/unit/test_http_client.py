@@ -238,7 +238,7 @@ def test_a_shorter_retry_after_still_waits_a_minute() -> None:
     assert clock.sleeps == [pytest.approx(60)]
 
 
-@pytest.mark.parametrize("value", ["Wed, 21 Oct 2026 07:28:00 GMT", "soon", "-5", ""])
+@pytest.mark.parametrize("value", ["Wed, 21 Oct 2026 07:28:00 GMT", "soon", "-5", "1.5", ""])
 def test_a_retry_after_that_is_not_a_number_of_seconds_is_ignored(value: str) -> None:
     clock = FakeClock()
     client = make_client(too_many(value), clock)
@@ -274,3 +274,19 @@ def test_a_403_does_not_back_off_the_host() -> None:
     client.get("https://a.example.com/one")
     client.get("https://a.example.com/two")
     assert clock.sleeps == [pytest.approx(1.0)]
+
+
+def test_a_huge_retry_after_is_capped_at_five_minutes() -> None:
+    clock = FakeClock()
+    client = make_client(too_many("3600"), clock)
+    client.get("https://a.example.com/one")
+    client.get("https://a.example.com/two")
+    assert clock.sleeps == [pytest.approx(300)]
+
+
+def test_spaces_around_retry_after_are_trimmed() -> None:
+    clock = FakeClock()
+    client = make_client(too_many(" 120 "), clock)
+    client.get("https://a.example.com/one")
+    client.get("https://a.example.com/two")
+    assert clock.sleeps == [pytest.approx(120)]

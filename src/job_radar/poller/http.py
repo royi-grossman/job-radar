@@ -21,6 +21,7 @@ TOO_LARGE: Final = "response too large"
 NOT_MODIFIED: Final = 304
 TOO_MANY_REQUESTS: Final = 429
 MIN_BACKOFF_S: Final = 60.0
+MAX_BACKOFF_S: Final = 300.0
 _SECONDS = re.compile(r"\d{1,9}")
 
 # httpx logs every request URL at INFO, and a Comeet URL carries a token in its query string.
@@ -60,13 +61,16 @@ def safe_url(url: str) -> str:
 
 
 def _backoff_seconds(retry_after: str | None) -> float:
-    """How long to stay away from a host after a 429: ``Retry-After`` seconds, at least a minute.
+    """How long to stay away from a host after a 429: ``Retry-After`` seconds, from a minute to
+    five minutes.
 
-    Only a plain number of seconds is understood; an HTTP date or anything else counts as none.
+    Only a whole number of seconds is understood (spaces are trimmed); an HTTP date, a decimal,
+    a negative number or anything else counts as none. The cap keeps the wait well inside a
+    worker task's time limit.
     """
     text = (retry_after or "").strip()
     seconds = float(text) if _SECONDS.fullmatch(text) else 0.0
-    return max(seconds, MIN_BACKOFF_S)
+    return min(max(seconds, MIN_BACKOFF_S), MAX_BACKOFF_S)
 
 
 def _error_text(exc: httpx.HTTPError) -> str:
@@ -86,8 +90,8 @@ class PoliteClient:
     The pause counts from the start of the previous request to that host. Hosts reached
     only through a redirect are not paced. A request must finish within ``timeout_s`` in
     total, not only between reads. A 429 answer makes the client leave that host alone for at
-    least a minute (longer if ``Retry-After`` says so); other hosts are not affected. No
-    automatic retries; ``get`` never raises for network trouble.
+    least a minute (longer if ``Retry-After`` says so, at most five minutes); other hosts are
+    not affected. No automatic retries; ``get`` never raises for network trouble.
     """
 
     __slots__ = ("_client", "_clock", "_last_start", "_not_before", "_settings", "_sleep")
