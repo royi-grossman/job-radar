@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from job_radar.db.api import AtsBoard, RunStatus, SourceRun
 from job_radar.feeds.api import FeedParseError
 from job_radar.postings.closing import close_missing, load_open_rows, repeat_last_fetch
+from job_radar.postings.health import run_error, update_board_state
 from job_radar.postings.models import (
     BLOCKED_STATUSES,
     NOT_MODIFIED_STATUS,
@@ -77,15 +78,17 @@ def record_poll(
     if board is None:
         raise LookupError(f"unknown board id {board_id}")
     status = _status_for(response)
-    error: str | None = None
+    parse_error: str | None = None
     applied = _Applied()
     if status is RunStatus.OK and response.body is not None:
         try:
             applied = _apply_fetch(session, board, response.body, now)
         except FeedParseError as exc:
-            status, error = RunStatus.FAILED, str(exc)
+            status, parse_error = RunStatus.FAILED, str(exc)
     elif status is RunStatus.NOT_MODIFIED:
         applied = _Applied(closed=repeat_last_fetch(session, board.id, now).closed)
+    update_board_state(board, status, response, now)
+    error = run_error(status, response, parse_error)
     run = SourceRun(
         source_key=board.ats,
         board_id=board.id,
