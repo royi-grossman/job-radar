@@ -38,7 +38,7 @@ def sync_boards(session: Session, stored: Sequence[Stored]) -> BoardCounts:
         return BoardCounts()
     company_ids = [item.company_id for item in stored]
     keys = [(str(ref.ats), ref.token) for item in stored for ref in item.company.boards]
-    existing: dict[_Key, tuple[int, int, object, str, str]] = {}
+    existing: dict[_Key, tuple[int, int, dict[str, object] | None, str, str]] = {}
     if keys:
         existing = {
             (row.ats, row.token): (row.id, row.company_id, row.extra, row.status, row.found_by)
@@ -85,8 +85,10 @@ def sync_boards(session: Session, stored: Sequence[Stored]) -> BoardCounts:
                 if known[3] == BoardStatus.OFF.value:
                     revived.append(known[0])
                     changed.add(item.company_id)
-                if known[2] != dict(ref.extra):
-                    extra_updates.append({"id": known[0], "extra": dict(ref.extra)})
+                # Merge, so keys added later (e.g. an API token) survive a re-sync.
+                merged: dict[str, object] = {**(known[2] or {}), **ref.extra}
+                if known[2] != merged:
+                    extra_updates.append({"id": known[0], "extra": merged})
             else:
                 conflicts += 1
                 log.warning(

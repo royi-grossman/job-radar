@@ -136,6 +136,25 @@ def test_extra_of_a_kept_board_is_updated(
     assert boards(session)[("comeet", "acme/1.1")].extra == {"slug": "acme", "uid": "1.1"}
 
 
+def test_resync_keeps_extra_keys_added_after_the_first_sync(
+    session: Session, upstream: FakeTechmap, repo: TechmapRepo
+) -> None:
+    upstream.write("000000001", comeetId="acme/1.1")
+    upstream.commit()
+    sync_techmap(session, repo, T0)
+    board = boards(session)[("comeet", "acme/1.1")]
+    board.extra = {"slug": "acme", "uid": "1.1", "api_token": "t0ken"}
+    session.commit()
+    upstream.write("000000001", comeetId="acme/1.1", size="s")
+    upstream.commit()
+    sync_techmap(session, repo, T1)
+    assert boards(session)[("comeet", "acme/1.1")].extra == {
+        "slug": "acme",
+        "uid": "1.1",
+        "api_token": "t0ken",
+    }
+
+
 def test_switched_off_board_that_reappears_goes_back_to_pending_review(
     session: Session, upstream: FakeTechmap, repo: TechmapRepo
 ) -> None:
