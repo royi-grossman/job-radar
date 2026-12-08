@@ -8,8 +8,10 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from enum import StrEnum
-from typing import Final, Self
+from typing import Any, Final, Self
 
+from celery import Celery
+from celery.schedules import crontab
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session
 
@@ -19,6 +21,11 @@ from job_radar.settings import SettingsError
 log = logging.getLogger(__name__)
 
 TIMEZONE: Final = "Asia/Jerusalem"
+TASK_DISPATCH: Final = "radar.dispatch_due_polls"
+TASK_POLL: Final = "radar.poll_board"
+TASK_CHECK: Final = "radar.check_boards"
+TASK_SYNC: Final = "radar.sync_companies"
+TASK_RESUME: Final = "radar.resume_paused_boards"
 POLLABLE: Final = (BoardStatus.OK.value, BoardStatus.STALE.value, BoardStatus.UNHEALTHY.value)
 _SYNC_AT = re.compile(r"([01]\d|2[0-3]):([0-5]\d)")
 
@@ -208,3 +215,72 @@ def resume_paused_boards(
     if ids:
         log.info("resumed %d paused boards: %s", len(ids), ids)
     return len(ids)
+
+
+def route_task(
+    name: str, args: Any = (), kwargs: Any = None, *_: Any, **__: Any
+) -> dict[str, str] | None:
+    """Pick a queue without touching the database.
+
+    Board checks go to the queue of their hiring system; the other timetable tasks go to
+    ``control``. Polls are sent with an explicit queue by the dispatcher, so they have no rule.
+    """
+    if name == TASK_CHECK:
+        ats: Any = args[0] if args else (kwargs or {}).get("ats")
+        return {"queue": queue_for(Ats(ats)).value}
+    if name in (TASK_DISPATCH, TASK_SYNC, TASK_RESUME):
+        return {"queue": Queue.CONTROL.value}
+    return None
+
+
+def beat_schedule(s: ScheduleSettings) -> dict[str, dict[str, Any]]:
+    """The Beat entries, built from the settings."""
+    hour, minute = (int(part) for part in s.sync_at.split(":"))
+    control = {"queue": Queue.CONTROL.value}
+    schedule: dict[str, dict[str, Any]] = {
+        "dispatch-due-polls": {
+            "task": TASK_DISPATCH,
+            "schedule": s.dispatch_every,
+            "options": control,
+        },
+        "sync-companies": {
+            "task": TASK_SYNC,
+            "schedule": crontab(hour=hour, minute=minute),
+            "options": control,
+        },
+        "resume-paused-boards": {
+            "task": TASK_RESUME,
+            "schedule": timedelta(hours=1),
+            "options": control,
+        },
+    }
+    for ats in Ats:
+        schedule[f"check-boards-{ats.value}"] = {
+            "task": TASK_CHECK,
+            "schedule": s.check_every,
+            "args": [ats.value],
+            "options": {"queue": queue_for(ats).value},
+        }
+    return schedule
+
+
+def make_celery(s: ScheduleSettings) -> Celery:
+    """A Celery app with the routing, worker options and Beat timetable of this module."""
+    app = Celery("job_radar", include=["job_radar.scheduler.tasks"])
+    app.conf.update(
+        broker_url=s.redis_url,
+        broker_connection_retry_on_startup=True,
+        task_default_queue=Queue.CONTROL.value,
+        task_routes=route_task,
+        task_serializer="json",
+        result_serializer="json",
+        accept_content=["json"],
+        task_ignore_result=True,
+        task_acks_late=False,
+        task_time_limit=s.task_time_limit_s,
+        worker_concurrency=1,
+        worker_prefetch_multiplier=1,
+        timezone=TIMEZONE,
+        beat_schedule=beat_schedule(s),
+    )
+    return app

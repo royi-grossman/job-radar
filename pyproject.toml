@@ -51,6 +51,15 @@ known-first-party = ["job_radar"]
 strict = true
 files = ["src", "tests"]
 
+# Celery ships no type information.
+[[tool.mypy.overrides]]
+module = ["celery", "celery.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = "job_radar.scheduler.tasks"
+disallow_untyped_decorators = false
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = [
