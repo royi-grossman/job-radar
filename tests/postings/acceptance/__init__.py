@@ -1,1 +1,1 @@
-"""Acceptance tests for task 05 (record_poll), written from the spec only."""
+"""Acceptance tests for ``record_poll``, written against its public behaviour."""

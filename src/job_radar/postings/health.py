@@ -49,7 +49,7 @@ def update_board_state(
 def update_tier(
     session: Session, board: AtsBoard, status: RunStatus, inserted: bool, now: datetime
 ) -> None:
-    """Move the board between the normal and stale tiers (D-016).
+    """Move the board between the normal and stale tiers.
 
     Call after the run row is flushed: for a board that never had a posting, the age
     comes from its earliest ``ok`` run. Fast-tier promotion is not done here.

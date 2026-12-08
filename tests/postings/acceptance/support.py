@@ -285,5 +285,5 @@ def short(statements: list[str]) -> str:
 
 
 def raw_path(ats: Ats, board_id: int, now: datetime) -> str:
-    """The key layout the spec gives: UTC day, ``board-<id>-<HHMMSSffffff>`` (for a UTC ``now``)."""
+    """The raw key layout: UTC day, ``board-<id>-<HHMMSSffffff>`` (for a UTC ``now``)."""
     return f"raw/{ats.value}/{now:%Y-%m-%d}/board-{board_id}-{now:%H%M%S%f}.json.gz"

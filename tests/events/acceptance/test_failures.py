@@ -1,4 +1,4 @@
-"""Acceptance criteria 26-34, 28a: failure handling (D-025).
+"""Failure handling.
 
 Retry-topic cases seed ``.retry`` messages directly with chosen headers, so
 time-dependent rules are tested with timestamps instead of waiting. The header

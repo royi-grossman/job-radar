@@ -1,4 +1,4 @@
-"""Acceptance criterion 17: explicit topic creation."""
+"""Explicit topic creation."""
 
 import pytest
 
@@ -16,7 +16,7 @@ pytestmark = pytest.mark.integration
 
 THIRTY_DAYS_MS = "2592000000"
 
-# (logical topic name, partitions, retention.ms), literal from the spec table.
+# (logical topic name, partitions, retention.ms), literal from the topic table.
 MAIN_TOPICS = [
     ("posting.discovered", 3, "-1"),
     ("posting.classified", 3, "-1"),
@@ -27,7 +27,7 @@ MAIN_TOPICS = [
 
 
 def _logical(names: set[str] | tuple[str, ...], prefix: str) -> set[str]:
-    """Names without the prefix (the spec does not say if returned names carry it)."""
+    """Names without the prefix (it is not defined whether returned names carry it)."""
     return {name.removeprefix(prefix) for name in names}
 
 

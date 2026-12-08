@@ -1,4 +1,4 @@
-"""Closing: a source row is closed after it is missing from enough polls in a row (D-016)."""
+"""Closing: a source row is closed after it is missing from enough polls in a row."""
 
 from collections import defaultdict
 from collections.abc import Sequence
@@ -67,7 +67,7 @@ def close_missing(
 
 
 def repeat_last_fetch(session: Session, board_id: int, now: datetime) -> ClosingResult:
-    """A 304 means the feed is the same as at the last 200 (D-016).
+    """A 304 means the feed is the same as at the last 200.
 
     Open rows with ``missed_runs = 0`` were in that feed: they count as seen. Open rows
     with ``missed_runs >= 1`` were missing from it and still are: they go up by one.

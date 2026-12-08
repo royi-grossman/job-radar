@@ -1,4 +1,4 @@
-"""Acceptance criterion 20: a poll of a big board uses a bounded number of statements."""
+"""A poll of a big board uses a bounded number of statements."""
 
 import pytest
 

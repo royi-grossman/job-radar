@@ -1,4 +1,4 @@
-"""Acceptance tests written from the task spec only (revision 1)."""
+"""Acceptance tests for the feed parsers and the closing rule."""
 
 import dataclasses
 import inspect

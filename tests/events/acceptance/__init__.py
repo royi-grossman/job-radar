@@ -1,1 +1,1 @@
-"""Acceptance tests for the events framework (task 06), written from the spec only."""
+"""Acceptance tests for the events framework, written against its public behaviour."""

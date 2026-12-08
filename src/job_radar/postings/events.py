@@ -1,4 +1,4 @@
-"""Events written to the outbox in the poll's transaction (D-021, D-023): ids only."""
+"""Events written to the outbox in the poll's transaction: ids only."""
 
 from collections.abc import Collection, Mapping, Sequence
 

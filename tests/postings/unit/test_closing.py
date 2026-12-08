@@ -1,4 +1,4 @@
-"""Closing after two missed polls, reopening, empty feeds and 304 (D-016)."""
+"""Closing after two missed polls, reopening, empty feeds and 304."""
 
 from datetime import timedelta
 

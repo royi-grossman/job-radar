@@ -1,4 +1,4 @@
-"""Source rows: one batched upsert, first_seen_at never moves (D-015)."""
+"""Source rows: one batched upsert, first_seen_at never moves."""
 
 from datetime import timedelta
 

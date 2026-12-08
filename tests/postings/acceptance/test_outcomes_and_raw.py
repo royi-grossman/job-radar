@@ -1,4 +1,4 @@
-"""Acceptance criteria 8 to 11: blocked, failed and raw-store behaviour."""
+"""Blocked, failed and raw-store behaviour."""
 
 import logging
 from datetime import UTC, date, datetime, timedelta, timezone
@@ -40,7 +40,7 @@ def _board_with_one_missed_run(env: Env, status: BoardStatus = BoardStatus.OK) -
     return board_id, target
 
 
-# ------------------------------------------------------------------ criterion 8
+# ------------------------------------------------------------------ blocked
 
 
 @pytest.mark.parametrize("code", [403, 429])
@@ -71,7 +71,7 @@ def test_blocked_pauses_the_board_and_touches_no_posting(
     assert run["raw_key"] is None
 
 
-# ------------------------------------------------------------------ criterion 9
+# ------------------------------------------------------------------ failed
 
 # (response, expected error text; None means "some non-empty text")
 FAILURES: list[tuple[PollResponse, str | None]] = [
@@ -174,7 +174,7 @@ def test_the_unhealthy_flag_needs_failures_in_a_row(env: Env) -> None:
     assert board["status"] == "ok"
 
 
-# ------------------------------------------------------------------ criterion 10
+# ------------------------------------------------------------------ unparseable bodies
 
 BAD_BODIES = [
     (Ats.GREENHOUSE, b"<html>Service unavailable</html>"),
@@ -187,9 +187,7 @@ BAD_BODIES = [
 
 
 @pytest.mark.parametrize(("ats", "body"), BAD_BODIES)
-def test_an_unparsable_body_is_kept_and_its_key_logged(
-    env: Env, ats: Ats, body: bytes
-) -> None:
+def test_an_unparsable_body_is_kept_and_its_key_logged(env: Env, ats: Ats, body: bytes) -> None:
     board_id = env.new_board(ats)
 
     summary = env.poll(board_id, ok(body), NOW)
@@ -205,9 +203,7 @@ def test_an_unparsable_body_is_kept_and_its_key_logged(
 
 
 @pytest.mark.parametrize("ats", ALL_ATS)
-def test_an_ok_body_is_stored_byte_for_byte_under_the_documented_key(
-    env: Env, ats: Ats
-) -> None:
+def test_an_ok_body_is_stored_byte_for_byte_under_the_documented_key(env: Env, ats: Ats) -> None:
     board_id = env.new_board(ats)
     body = fixture_body(ats)
 
@@ -232,7 +228,7 @@ def test_the_raw_body_is_stored_in_the_utc_day_of_the_fetch(env: Env) -> None:
     assert now.astimezone(UTC).date() == date(2026, 12, 7)
 
 
-# ------------------------------------------------------------------ criterion 11
+# ------------------------------------------------------------------ raw store failures
 
 
 class _BrokenStore:

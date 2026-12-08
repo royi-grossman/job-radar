@@ -1,4 +1,4 @@
-"""Golden postings (D-018), one per source row until the cross-source merge task exists.
+"""Golden postings, one per source row until the cross-source merge task exists.
 
 Nothing outside this module may assume the one-to-one link is permanent: the merge task
 will relink source rows to shared golden postings.

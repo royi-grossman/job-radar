@@ -1,4 +1,4 @@
-"""Acceptance criterion 37: the replay flag."""
+"""The replay flag."""
 
 from datetime import UTC, datetime, timedelta
 

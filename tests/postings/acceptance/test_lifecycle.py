@@ -1,4 +1,4 @@
-"""Acceptance criteria 3 to 6: idempotency, changes, closing and reopening."""
+"""Idempotency, changes, closing and reopening."""
 
 from typing import Any
 
@@ -23,7 +23,7 @@ from tests.postings.acceptance.support import (
 pytestmark = pytest.mark.integration
 
 
-# ------------------------------------------------------------------ criterion 3
+# ------------------------------------------------------------------ idempotency
 
 
 @pytest.mark.parametrize("ats", ALL_ATS)
@@ -78,7 +78,7 @@ def test_fields_the_feed_changes_on_every_fetch_are_not_changes(env: Env) -> Non
     assert env.runs()[1]["items_changed"] == 0
 
 
-# ------------------------------------------------------------------ criterion 4
+# ------------------------------------------------------------------ changes
 
 
 @pytest.mark.parametrize("ats", ALL_ATS)
@@ -195,7 +195,7 @@ def test_a_job_that_moves_to_another_board_of_the_same_ats_follows_it(env: Env) 
     assert {row["closed_at"] for row in env.sources().values()} == {None}
 
 
-# ------------------------------------------------------------------ criterion 5
+# ------------------------------------------------------------------ closing
 
 
 @pytest.mark.parametrize("ats", ALL_ATS)
@@ -311,7 +311,7 @@ def test_closing_only_looks_at_the_polled_board(env: Env) -> None:
             assert row["closed_at"] == at(2)
 
 
-# ------------------------------------------------------------------ criterion 6
+# ------------------------------------------------------------------ reopening
 
 
 @pytest.mark.parametrize("ats", ALL_ATS)

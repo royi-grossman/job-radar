@@ -113,7 +113,7 @@ def upsert_source_rows(
     """Insert or update every posting, in batches of one statement per thousand rows.
 
     ``posting_ids`` maps external ids to golden posting ids for rows that need a link
-    (existing links are kept). ``first_seen_at`` is only ever set on insert (D-015).
+    (existing links are kept). ``first_seen_at`` is only ever set on insert.
     """
     for start in range(0, len(postings), _CHUNK_ROWS):
         values = [

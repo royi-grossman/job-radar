@@ -1,4 +1,4 @@
-"""Acceptance criteria 18-25: the consumer runner's normal path and identity rules."""
+"""The consumer runner's normal path and identity rules."""
 
 from typing import Any
 

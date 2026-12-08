@@ -50,7 +50,7 @@ metadata = MetaData(naming_convention=NAMING_CONVENTION)
 
 
 class BoardTier(StrEnum):
-    """How often a board is polled (D-016): every 30 minutes, 6 hours, daily."""
+    """How often a board is polled: every 30 minutes, 6 hours, daily."""
 
     FAST = "fast"
     NORMAL = "normal"

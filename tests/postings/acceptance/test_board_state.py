@@ -1,4 +1,4 @@
-"""Acceptance criteria 15, 17 and 18: stale tier, ETag and board status."""
+"""Stale tier, ETag and board status."""
 
 from datetime import timedelta
 
@@ -22,7 +22,7 @@ pytestmark = pytest.mark.integration
 EMPTY = empty_body(Ats.GREENHOUSE)
 
 
-# ------------------------------------------------------------------ criterion 15
+# ------------------------------------------------------------------ stale tier
 
 
 @pytest.mark.parametrize("response", [ok(EMPTY), NOT_MODIFIED], ids=["200", "304"])
@@ -108,9 +108,7 @@ def test_runs_that_were_not_ok_do_not_start_the_clock(env: Env) -> None:
 
 
 @pytest.mark.parametrize("response", [PollResponse(500), PollResponse(403), PollResponse(None)])
-def test_failed_and_blocked_runs_never_change_the_tier(
-    env: Env, response: PollResponse
-) -> None:
+def test_failed_and_blocked_runs_never_change_the_tier(env: Env, response: PollResponse) -> None:
     board_id = env.new_board(
         Ats.GREENHOUSE, newest_posting_at=NOW - timedelta(days=300), tier=BoardTier.NORMAL
     )
@@ -128,7 +126,7 @@ def test_a_fast_board_with_new_postings_stays_fast(env: Env) -> None:
     assert env.board(board_id)["tier"] == "fast"
 
 
-# ------------------------------------------------------------------ criterion 17
+# ------------------------------------------------------------------ ETag
 
 
 def test_the_etag_of_a_200_is_saved_and_a_missing_one_clears_it(env: Env) -> None:
@@ -165,7 +163,7 @@ def test_a_304_with_an_etag_in_the_response_keeps_the_saved_one(env: Env) -> Non
     assert env.board(board_id)["etag"] == "saved"
 
 
-# ------------------------------------------------------------------ criterion 18
+# ------------------------------------------------------------------ board status
 
 
 @pytest.mark.parametrize(

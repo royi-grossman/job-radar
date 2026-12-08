@@ -1,4 +1,4 @@
-"""Acceptance criteria 1-4: ``enqueue`` and the outbox row."""
+"""``enqueue`` and the outbox row."""
 
 from typing import Any
 

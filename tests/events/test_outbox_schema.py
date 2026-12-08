@@ -1,12 +1,10 @@
-"""Migration `0002_events_outbox` schema/no-drift/grants (task 04 no-drift pattern).
+"""Migration `0002_events_outbox` schema/no-drift/grants (no-drift pattern).
 
-Spec: docs/03-architecture.md §3.11 + §4.1; docs/adr/0003-kafka-outbox.md;
-docs/tasks/04-storage.md (task 04 reserves names; `EXPECTED_TABLES`; no-drift;
-grants; `0002_events_outbox` after task 04's first migration); acceptance
-docs/tests/events-outbox-acceptance.md (5b-17, ADR-15, item 11).
+The events migration `0002_events_outbox` runs after the first migration and reserves
+its table names; `EXPECTED_TABLES` lists them.
 
-Schema comes from migrations; tests never create tables. Task 04 checks are not
-duplicated; only the events additions are verified.
+Schema comes from migrations; tests never create tables. The checks of the first
+migration are not duplicated; only the events additions are verified.
 """
 
 from __future__ import annotations
@@ -24,7 +22,7 @@ FIRST_MIGRATION = "0001"
 ROOT = Path(__file__).resolve().parents[2]
 MIGRATIONS_DIR = ROOT / "src" / "job_radar" / "db" / "migrations"
 
-# Task 04 first migration + events migration `0002_events_outbox`.
+# First migration + events migration `0002_events_outbox`.
 EXPECTED_TABLES: dict[str, set[str]] = {
     "core": {
         "company",
@@ -105,8 +103,8 @@ def test_events_migration_is_named_0002_events_outbox_and_runs_after_task04() ->
     script = ScriptDirectory(str(MIGRATIONS_DIR))
     revisions = {revision.revision: revision for revision in script.walk_revisions()}
     assert EVENTS_MIGRATION in revisions, "migration 0002_events_outbox must exist"
-    assert FIRST_MIGRATION in revisions, "task 04 first migration 0001_first_schema must exist"
-    # events migration added AFTER task 04's first migration.
+    assert FIRST_MIGRATION in revisions, "first migration 0001_first_schema must exist"
+    # events migration added AFTER the first migration.
     assert revisions[EVENTS_MIGRATION].down_revision == FIRST_MIGRATION
 
 

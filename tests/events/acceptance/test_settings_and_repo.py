@@ -1,7 +1,7 @@
-"""Acceptance criteria 40-44: settings, compose, Makefile and the public surface.
+"""Settings, compose, Makefile and the public surface.
 
-Criterion 41's second half (stop and start the stack, data survives) and the
-``make check`` half of 44 are manual checks. These tests need no Docker.
+The second half of the compose checks (stop and start the stack, data survives) and
+the ``make check`` half of the CI checks are manual checks. These tests need no Docker.
 """
 
 import importlib
@@ -66,7 +66,7 @@ SECONDS_VARIABLES = [
 ]
 
 
-# ------------------------------------------------------------------ criterion 40
+# ------------------------------------------------------------------ settings
 
 
 def test_empty_environment_gives_the_documented_defaults() -> None:
@@ -119,7 +119,7 @@ def test_one_is_a_valid_count() -> None:
     assert EventSettings.from_env({"RADAR_RELAY_BATCH_SIZE": "1"}).relay_batch_size == 1
 
 
-# ------------------------------------------------------------------ criterion 41 (compose)
+# ------------------------------------------------------------------ compose
 
 
 def _compose() -> dict[str, Any]:
@@ -168,7 +168,7 @@ def test_every_published_port_binds_to_localhost() -> None:
         assert host_ip == "127.0.0.1", f"{name}: {port}"
 
 
-# ------------------------------------------------------------------ criterion 42 (repository)
+# ------------------------------------------------------------------ repository
 
 # Built from parts so this file does not contain the strings it searches for.
 FORBIDDEN_WORDS = ["sea" + "glass", "bypass" + "_idempotency"]
@@ -243,7 +243,7 @@ def test_env_example_documents_the_bootstrap_address() -> None:
     assert "RADAR_KAFKA_BOOTSTRAP_SERVERS=127.0.0.1:9092" in lines
 
 
-# ------------------------------------------------------------------ criterion 43 (public surface)
+# ------------------------------------------------------------------ public surface
 
 PUBLIC_NAMES = {
     "Topic",
@@ -256,7 +256,7 @@ PUBLIC_NAMES = {
     "PAYLOAD_VERSION",
     "ALLOWED_FIELDS",
     "enqueue",
-    "enqueue_many",  # added by task 05 (batched outbox insert)
+    "enqueue_many",  # batched outbox insert
     "RELAY_LOCK_ID",
     "RelayResult",
     "make_producer",
@@ -273,7 +273,7 @@ PUBLIC_NAMES = {
     "delete_published_outbox",
     "delete_processed_events",
 }
-# The spec lists these in job_radar.settings; whether api re-exports them is not stated.
+# These are defined in job_radar.settings; whether api re-exports them is not stated.
 MAY_BE_EXPORTED = {"EventSettings", "SettingsError"}
 
 
@@ -315,7 +315,7 @@ def test_no_public_function_takes_a_catch_all_keyword_argument() -> None:
     assert checked > 10
 
 
-# ------------------------------------------------------------------ criterion 44 (CI)
+# ------------------------------------------------------------------ CI
 
 
 def test_ci_runs_the_whole_suite_and_requires_docker() -> None:

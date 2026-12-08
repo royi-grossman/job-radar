@@ -1,4 +1,4 @@
-"""Acceptance criteria 38-39: cleanup functions (database only)."""
+"""Cleanup functions (database only)."""
 
 from datetime import UTC, datetime, timedelta
 

@@ -143,7 +143,7 @@ class ComeetParser:
                 body_text=self._body(job.get("details")),
                 department=_text(job.get("department")),
                 # Always None on purpose: Comeet's "time_updated" changes on every edit,
-                # so reading it as a creation date would make edited jobs look new (D-015).
+                # so reading it as a creation date would make edited jobs look new.
                 published_at=None,
             )
 

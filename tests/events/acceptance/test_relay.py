@@ -1,6 +1,6 @@
-"""Acceptance criteria 5-11 and 13-16: the relay.
+"""The relay.
 
-Criterion 12 (the producer configuration) is the implementer's own unit test.
+The producer configuration is covered by a unit test.
 """
 
 import json

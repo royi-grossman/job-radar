@@ -1,4 +1,4 @@
-"""Acceptance criterion 7: a 304 repeats the last fetch."""
+"""A 304 repeats the last fetch."""
 
 import pytest
 
@@ -22,9 +22,7 @@ ETAG_2 = 'W/"second"'
 
 
 @pytest.mark.parametrize("ats", ALL_ATS)
-def test_304_keeps_seen_rows_open_and_closes_the_one_already_missing(
-    env: Env, ats: Ats
-) -> None:
+def test_304_keeps_seen_rows_open_and_closes_the_one_already_missing(env: Env, ats: Ats) -> None:
     board_id = env.new_board(ats)
     full = fixture_body(ats, clean=True)
     postings = parse(ats, full)

@@ -1,4 +1,4 @@
-"""Acceptance criteria 35-36: redrive of dead letters."""
+"""Redrive of dead letters."""
 
 import re
 

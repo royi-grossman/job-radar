@@ -59,7 +59,7 @@ def _status_for(response: PollResponse) -> RunStatus:
 
 
 def _store_raw(raw_store: RawStore, board: AtsBoard, body: bytes, now: datetime) -> str | None:
-    """Keep the raw body so a parser bug can be fixed and replayed (D-020).
+    """Keep the raw body so a parser bug can be fixed and replayed.
 
     The raw copy is a convenience: if the store fails, the poll goes on without it.
     """

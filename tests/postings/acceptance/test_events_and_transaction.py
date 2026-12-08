@@ -1,4 +1,4 @@
-"""Acceptance criteria 12, 13, 14 and 19: events, run log, transaction and caller errors."""
+"""Events, run log, transaction and caller errors."""
 
 from datetime import datetime
 from typing import Any
@@ -29,7 +29,7 @@ pytestmark = pytest.mark.integration
 FOUR_FIELDS = {"posting_id", "company_id", "board_id", "source_key"}
 
 
-# ------------------------------------------------------------------ criterion 12
+# ------------------------------------------------------------------ events
 
 
 @pytest.mark.parametrize("ats", ALL_ATS)
@@ -111,7 +111,7 @@ def test_an_event_is_written_once_even_when_the_posting_changes_later(env: Env) 
     assert env.events("posting.discovered") == announced
 
 
-# ------------------------------------------------------------------ criterion 13
+# ------------------------------------------------------------------ run log
 
 OUTCOMES: list[tuple[PollResponse | None, RunStatus, int | None]] = [
     (None, RunStatus.OK, 200),
@@ -186,7 +186,7 @@ def test_summary_counts_match_the_run_row(env: Env) -> None:
     assert second.changed == 1
 
 
-# ------------------------------------------------------------------ criterion 14
+# ------------------------------------------------------------------ transaction
 
 
 def test_rolling_back_the_callers_transaction_leaves_nothing(env: Env) -> None:
@@ -258,7 +258,7 @@ def test_a_failed_run_is_rolled_back_too(env: Env) -> None:
     assert env.board(board_id) == before
 
 
-# ------------------------------------------------------------------ criterion 19
+# ------------------------------------------------------------------ caller errors
 
 
 @pytest.mark.parametrize(
@@ -286,9 +286,7 @@ def test_unknown_board_raises_lookup_error_and_writes_nothing(
     [ok(fixture_body(Ats.GREENHOUSE)), NOT_MODIFIED, PollResponse(500), PollResponse(429)],
     ids=["ok", "304", "500", "429"],
 )
-def test_naive_now_raises_value_error_and_writes_nothing(
-    env: Env, response: PollResponse
-) -> None:
+def test_naive_now_raises_value_error_and_writes_nothing(env: Env, response: PollResponse) -> None:
     board_id = env.new_board(Ats.GREENHOUSE)
     counts = env.row_counts()
     board = env.board(board_id)

@@ -1,4 +1,4 @@
-"""Raw bodies are kept before parsing; boards with no new postings go stale (D-016, D-020)."""
+"""Raw bodies are kept before parsing; boards with no new postings go stale."""
 
 from datetime import datetime, timedelta, timezone
 

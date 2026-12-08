@@ -6,8 +6,8 @@ from typing import Final
 
 from job_radar.db.api import RunStatus
 
-UNHEALTHY_AFTER_FAILURES: Final = 2  # D-016
-STALE_AFTER: Final = timedelta(days=90)  # D-016
+UNHEALTHY_AFTER_FAILURES: Final = 2
+STALE_AFTER: Final = timedelta(days=90)
 BLOCKED_STATUSES: Final = frozenset({403, 429})
 NOT_MODIFIED_STATUS: Final = 304
 

@@ -1,5 +1,5 @@
 # ruff: noqa: RUF001  # Hebrew letters are intended here
-"""Acceptance criteria 1, 2 and 16: a first 200 inserts source rows and golden postings."""
+"""A first 200 inserts source rows and golden postings."""
 
 import logging
 from datetime import datetime, timedelta, timezone
