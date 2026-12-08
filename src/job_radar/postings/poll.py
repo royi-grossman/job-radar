@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from job_radar.db.api import AtsBoard, RunStatus, SourceRun
 from job_radar.feeds.api import FeedParseError
+from job_radar.postings.closing import close_missing, load_open_rows, repeat_last_fetch
 from job_radar.postings.models import (
     BLOCKED_STATUSES,
     NOT_MODIFIED_STATUS,
@@ -24,6 +25,15 @@ from job_radar.rawstore.api import RawStore
 _OK_STATUS = 200
 
 
+@dataclass(slots=True, frozen=True)
+class _Applied:
+    """What a poll did to the postings."""
+
+    new: int = 0
+    changed: int = 0
+    closed: int = 0
+
+
 def _status_for(response: PollResponse) -> RunStatus:
     """The run status by HTTP outcome (parse failures are decided later)."""
     http_status = response.http_status
@@ -36,19 +46,16 @@ def _status_for(response: PollResponse) -> RunStatus:
     return RunStatus.FAILED
 
 
-@dataclass(slots=True, frozen=True)
-class _Fetched:
-    new: int
-    changed: int
-
-
-def _apply_fetch(session: Session, board: AtsBoard, body: bytes, now: datetime) -> _Fetched:
+def _apply_fetch(session: Session, board: AtsBoard, body: bytes, now: datetime) -> _Applied:
     """Save a 200 body. Parsing comes first, so a bad body writes nothing."""
     postings = parse_postings(board, body)
-    existing = load_existing(session, board.ats, [p.external_id for p in postings])
+    fetched_ids = {posting.external_id for posting in postings}
+    open_rows = load_open_rows(session, board.id)
+    existing = load_existing(session, board.ats, [posting.external_id for posting in postings])
     new_ids, changed_ids = classify(postings, existing)
     upsert_source_rows(session, board, postings, {}, now)
-    return _Fetched(new=len(new_ids), changed=len(changed_ids))
+    closing = close_missing(session, open_rows, fetched_ids, now)
+    return _Applied(new=len(new_ids), changed=len(changed_ids), closed=closing.closed)
 
 
 def record_poll(
@@ -71,12 +78,14 @@ def record_poll(
         raise LookupError(f"unknown board id {board_id}")
     status = _status_for(response)
     error: str | None = None
-    fetched = _Fetched(new=0, changed=0)
+    applied = _Applied()
     if status is RunStatus.OK and response.body is not None:
         try:
-            fetched = _apply_fetch(session, board, response.body, now)
+            applied = _apply_fetch(session, board, response.body, now)
         except FeedParseError as exc:
             status, error = RunStatus.FAILED, str(exc)
+    elif status is RunStatus.NOT_MODIFIED:
+        applied = _Applied(closed=repeat_last_fetch(session, board.id, now).closed)
     run = SourceRun(
         source_key=board.ats,
         board_id=board.id,
@@ -85,9 +94,9 @@ def record_poll(
         status=status.value,
         http_status=response.http_status,
         requests=1,
-        items_new=fetched.new,
-        items_changed=fetched.changed,
-        items_closed=0,
+        items_new=applied.new,
+        items_changed=applied.changed,
+        items_closed=applied.closed,
         raw_key=None,
         error=error,
     )
@@ -96,9 +105,9 @@ def record_poll(
     return PollSummary(
         run_id=run.id,
         status=status,
-        new=fetched.new,
-        changed=fetched.changed,
-        closed=0,
+        new=applied.new,
+        changed=applied.changed,
+        closed=applied.closed,
         raw_key=None,
         discovered=(),
     )
