@@ -10,7 +10,7 @@ from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import Final, Self
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session
 
 from job_radar.db.api import Ats, AtsBoard, BoardStatus, BoardTier, Company
@@ -180,3 +180,31 @@ def dispatch_due_polls(
         log.info("%d comeet boards have no token yet and were not sent", skipped)
     log.info("dispatch: %d due, %d sent", len(rows), sum(queued.values()))
     return DispatchSummary(due=len(rows), queued=dict(queued), skipped_no_token=skipped)
+
+
+def resume_paused_boards(
+    session_factory: Callable[[], Session],
+    now_fn: Callable[[], datetime],
+    s: ScheduleSettings,
+) -> int:
+    """Put paused boards back to ``ok`` once they have rested for ``resume_paused_after``.
+
+    A refusal is usually temporary. A board that is refused again simply pauses again.
+    Boards that are ``off`` or waiting for review are never touched. Returns how many resumed.
+    """
+    cutoff = now_fn() - s.resume_paused_after
+    query = (
+        update(AtsBoard)
+        .where(
+            AtsBoard.status == BoardStatus.PAUSED.value,
+            or_(AtsBoard.last_polled_at.is_(None), AtsBoard.last_polled_at < cutoff),
+        )
+        .values(status=BoardStatus.OK.value)
+        .returning(AtsBoard.id)
+    )
+    with session_factory() as session:
+        ids = sorted(session.scalars(query))
+        session.commit()
+    if ids:
+        log.info("resumed %d paused boards: %s", len(ids), ids)
+    return len(ids)

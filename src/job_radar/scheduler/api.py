@@ -8,6 +8,7 @@ from job_radar.scheduler.timetable import (
     due_boards,
     effective_tier,
     queue_for,
+    resume_paused_boards,
     tier_interval,
 )
 
@@ -19,5 +20,6 @@ __all__ = [
     "due_boards",
     "effective_tier",
     "queue_for",
+    "resume_paused_boards",
     "tier_interval",
 ]
