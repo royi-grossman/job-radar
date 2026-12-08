@@ -81,6 +81,8 @@ class Facts:
 
     @property
     def decided(self) -> bool:
+        if self.role_family == RoleFamily.OTHER:
+            return True  # non-technical titles never need a second opinion
         return self.role_family != RoleFamily.UNKNOWN and (
             self.seniority != Seniority.UNKNOWN or self.min_years is not None
         )
