@@ -17,6 +17,8 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, sessionmaker
 
 from job_radar.companies.api import (
+    DEFAULT_TECHMAP_PATH,
+    DEFAULT_TECHMAP_URL,
     SyncAlreadyRunning,
     TechmapRepo,
     TechmapSyncError,
@@ -32,11 +34,9 @@ from job_radar.poller.api import (
 )
 from job_radar.postings.api import PollSummary
 from job_radar.rawstore.api import RawStore, S3RawStore, make_s3_client
-from job_radar.scheduler.api import ScheduleSettings, dispatch_due_polls
+from job_radar.scheduler.api import RESUME_EVERY, ScheduleSettings, due_summary
 from job_radar.settings import RawStoreSettings, SettingsError, core_url_from_env
 
-DEFAULT_TECHMAP_URL = "https://github.com/mluggy/techmap.git"
-DEFAULT_TECHMAP_PATH = "./var/techmap"
 DEFAULT_MIN_INTERVAL_MINUTES = 10.0
 
 EXIT_OK = 0
@@ -176,16 +176,17 @@ def _every(delta: timedelta) -> str:
 
 
 def _schedule_show(args: argparse.Namespace) -> int:
-    s = ScheduleSettings.from_env()
+    s = ScheduleSettings.from_env(require_redis=False)  # nothing here talks to the broker
     print(f"fast tier (watchlisted companies): every {_every(s.fast_every)}")
     print(f"normal tier: every {_every(s.normal_every)}")
     print(f"stale tier: every {_every(s.stale_every)}")
     print(f"dispatcher: every {_every(s.dispatch_every)}")
     print(f"board checks: every {_every(s.check_every)}, per hiring system")
     print(f"company sync: daily at {s.sync_at} (Asia/Jerusalem)")
-    print(f"paused boards: resumed after {_every(s.resume_paused_after)}, checked hourly")
-    with _database() as session_factory:
-        summary = dispatch_due_polls(session_factory, lambda board_id, ats: None, _now, s)
+    rest = _every(s.resume_paused_after)
+    print(f"paused boards: resumed after {rest}, checked every {_every(RESUME_EVERY)}")
+    with _database() as session_factory, session_factory() as session:
+        summary = due_summary(session, _now(), s)
     print(f"due now: {summary.due}")
     for queue, count in summary.queued.items():
         print(f"  {queue.value}: {count}")

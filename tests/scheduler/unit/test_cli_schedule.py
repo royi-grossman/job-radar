@@ -1,3 +1,5 @@
+import logging
+
 import pytest
 from sqlalchemy.orm import Session
 
@@ -27,6 +29,7 @@ def test_show_prints_the_timetable_and_the_boards_due_per_queue(
     assert "normal tier: every 6 h" in out
     assert "stale tier: every 24 h" in out
     assert "company sync: daily at 03:00" in out
+    assert "checked every 1 h" in out
     assert "due now: 4" in out
     assert "poll.greenhouse: 2" in out
     assert "poll.lever: 1" in out
@@ -42,9 +45,16 @@ def test_show_changes_nothing_and_needs_no_broker(session: Session) -> None:
     assert row is not None and row.last_polled_at is None
 
 
-def test_a_missing_redis_url_exits_with_2(
+def test_show_works_without_a_redis_url(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.delenv("RADAR_REDIS_URL")
-    assert cli.main(["schedule", "show"]) == 2
-    assert "RADAR_REDIS_URL" in capsys.readouterr().err
+    assert cli.main(["schedule", "show"]) == 0
+    assert "due now: 0" in capsys.readouterr().out
+
+
+def test_show_does_not_log_a_dispatch(session: Session, caplog: pytest.LogCaptureFixture) -> None:
+    add_board(session, token="a")
+    with caplog.at_level(logging.INFO):
+        cli.main(["schedule", "show"])
+    assert "sent" not in caplog.text
