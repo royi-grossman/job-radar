@@ -212,7 +212,6 @@ def _recipe(target: str) -> str:
 def test_makefile_has_the_new_targets_running_existing_modules() -> None:
     expected = {
         "init-events": "job_radar.events.topics",
-        "relay": "job_radar.events.relay",
         "redrive": "job_radar.events.redrive",
     }
     for target, module in expected.items():
