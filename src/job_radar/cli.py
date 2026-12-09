@@ -39,6 +39,8 @@ from job_radar.settings import RawStoreSettings, SettingsError, core_url_from_en
 
 DEFAULT_MIN_INTERVAL_MINUTES = 10.0
 
+ENV_FILE = Path(".env")
+
 EXIT_OK = 0
 EXIT_FAILURE = 1
 EXIT_USAGE = 2
@@ -54,6 +56,29 @@ def _database() -> Iterator[sessionmaker[Session]]:
         yield sessionmaker(engine)
     finally:
         engine.dispose()
+
+
+def load_env_file(path: Path | None = None) -> None:
+    """Fill unset environment variables from ``KEY=VALUE`` lines in ``path`` (``.env``).
+
+    A variable that is already set wins, so Compose and ``make`` behave as before.
+    A missing file is fine; blank lines and ``#`` comments are skipped.
+    """
+    try:
+        lines = (ENV_FILE if path is None else path).read_text(encoding="utf-8").splitlines()
+    except FileNotFoundError:
+        return
+    for raw in lines:
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.removeprefix("export ").strip()
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+            value = value[1:-1]
+        if key:
+            os.environ.setdefault(key, value)
 
 
 def _make_raw_store() -> RawStore:
@@ -257,6 +282,7 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: Sequence[str] | None = None) -> int:
     """Run one command; returns the exit code (0 ok, 1 failure, 2 usage or settings)."""
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    load_env_file()
     parser = build_parser()
     try:
         args = parser.parse_args(argv)

@@ -9,10 +9,11 @@ from pathlib import Path
 
 import pytest
 
+from job_radar import cli
 from job_radar.cli import main
 from job_radar.db.api import BoardStatus
 from job_radar.feeds.api import Ats
-from tests.poller.acceptance.support import Env
+from tests.poller.acceptance.support import LEVER_HOST, Env, FakeTime, Site, make_client
 
 IDENTITY = {
     "GIT_AUTHOR_NAME": "Test Author",
@@ -33,8 +34,9 @@ def run_cli(argv: Sequence[str]) -> int:
 
 
 @pytest.fixture
-def cli_env(env: Env, monkeypatch: pytest.MonkeyPatch) -> Env:
+def cli_env(env: Env, site: Site, clock: FakeTime, monkeypatch: pytest.MonkeyPatch) -> Env:
     monkeypatch.setenv("RADAR_DB_CORE_URL", env.core_url)
+    monkeypatch.setattr(cli, "_make_client", lambda: make_client(site, clock))
     return env
 
 
@@ -134,9 +136,10 @@ def test_approve_then_reject_ends_off(cli_env: Env) -> None:
 
 
 def test_check_boards_approves_a_matching_lever_board(
-    cli_env: Env, capsys: pytest.CaptureFixture[str]
+    cli_env: Env, site: Site, capsys: pytest.CaptureFixture[str]
 ) -> None:
     board_id = cli_env.new_board(Ats.LEVER, "acme-robotics", company="Acme Robotics")
+    site.add(f"https://{LEVER_HOST}/v0/postings/acme-robotics", content=b"[]")
     assert run_cli(["check-boards"]) == 0
     assert cli_env.board(board_id)["status"] == BoardStatus.OK.value
     out = capsys.readouterr().out
@@ -144,10 +147,12 @@ def test_check_boards_approves_a_matching_lever_board(
     assert len(out.strip().splitlines()) >= 2  # one line per board and a total
 
 
-def test_check_boards_limit(cli_env: Env) -> None:
+def test_check_boards_limit(cli_env: Env, site: Site) -> None:
     ids = [
         cli_env.new_board(Ats.LEVER, f"acme-robotics{n}", company="Acme Robotics") for n in range(3)
     ]
+    for n in range(3):
+        site.add(f"https://{LEVER_HOST}/v0/postings/acme-robotics{n}", content=b"[]")
     assert run_cli(["check-boards", "--limit", "1"]) == 0
     statuses = [cli_env.board(i)["status"] for i in ids]
     assert statuses.count(BoardStatus.OK.value) == 1
@@ -220,11 +225,14 @@ def test_missing_database_setting_exits_with_two_naming_the_variable(
     assert "Traceback" not in combined
 
 
-def test_module_entry_point_reports_missing_settings_without_a_stack_trace() -> None:
+def test_module_entry_point_reports_missing_settings_without_a_stack_trace(
+    tmp_path: Path,
+) -> None:
     env = {k: v for k, v in os.environ.items() if not k.startswith("RADAR_")}
     result = subprocess.run(
         [sys.executable, "-m", "job_radar", "boards", "list"],
         env=env,
+        cwd=tmp_path,  # no .env there to fill the settings back in
         capture_output=True,
         text=True,
         timeout=120,

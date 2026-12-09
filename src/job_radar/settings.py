@@ -1,7 +1,8 @@
 """Settings read from ``RADAR_*`` environment variables.
 
 Standard library only. There is no ``.env`` parsing here: Compose and ``make``
-load ``.env`` into the environment before the program starts.
+load ``.env`` into the environment before the program starts, and the command
+line fills any variable still unset from ``.env`` itself.
 """
 
 import math
