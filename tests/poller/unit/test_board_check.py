@@ -2,7 +2,7 @@ import httpx
 import pytest
 from sqlalchemy.orm import Session, sessionmaker
 
-from job_radar.db.api import AtsBoard
+from job_radar.db.api import Ats, AtsBoard
 from job_radar.poller.api import CheckOutcome, PoliteClient, check_board, check_pending_boards
 from job_radar.poller.check import domain_stem
 from tests.poller.unit.helpers import add_board, make_client
@@ -172,3 +172,16 @@ def test_pending_check_limit_and_per_board_commit(
     assert reload(session, boards[0]).status == "ok"
     assert reload(session, boards[1]).status == "pending_review"
     assert reload(session, boards[2]).status == "pending_review"
+
+
+def test_pending_check_can_be_limited_to_one_hiring_system(
+    session: Session, session_factory: sessionmaker[Session]
+) -> None:
+    greenhouse = add_board(session, "greenhouse", "acmelabs")
+    lever = add_board(session, "lever", "acmelabs")
+    results = check_pending_boards(
+        session_factory, answering(b'{"name": "Acme Labs"}'), ats=Ats.LEVER
+    )
+    assert [r.board_id for r in results] == [lever.id]
+    assert reload(session, greenhouse).status == "pending_review"
+    assert reload(session, lever).status == "ok"

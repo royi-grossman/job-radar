@@ -111,6 +111,20 @@ services:
       timeout: 5s
       retries: 20
 
+  # Redis is only the Celery broker. Nothing in it has to survive a restart: lost
+  # messages are queued again by the next timetable run, so there is no persistence.
+  redis:
+    image: redis:7.4.2-alpine
+    restart: unless-stopped
+    command: [redis-server, --save, "", --appendonly, "no"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
 volumes:
   pgdata:
   s3data:

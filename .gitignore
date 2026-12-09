@@ -46,3 +46,6 @@ docs/
 STATUS.md
 AGENTS.md
 CLAUDE.md
+
+# Celery Beat state
+celerybeat-schedule*

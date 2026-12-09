@@ -17,6 +17,8 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, sessionmaker
 
 from job_radar.companies.api import (
+    DEFAULT_TECHMAP_PATH,
+    DEFAULT_TECHMAP_URL,
     SyncAlreadyRunning,
     TechmapRepo,
     TechmapSyncError,
@@ -32,10 +34,9 @@ from job_radar.poller.api import (
 )
 from job_radar.postings.api import PollSummary
 from job_radar.rawstore.api import RawStore, S3RawStore, make_s3_client
+from job_radar.scheduler.api import RESUME_EVERY, ScheduleSettings, due_summary
 from job_radar.settings import RawStoreSettings, SettingsError, core_url_from_env
 
-DEFAULT_TECHMAP_URL = "https://github.com/mluggy/techmap.git"
-DEFAULT_TECHMAP_PATH = "./var/techmap"
 DEFAULT_MIN_INTERVAL_MINUTES = 10.0
 
 EXIT_OK = 0
@@ -169,6 +170,31 @@ def _boards_reject(args: argparse.Namespace) -> int:
     return _set_board_status(args.board_id, BoardStatus.OFF)
 
 
+def _every(delta: timedelta) -> str:
+    minutes = int(delta.total_seconds() // 60)
+    return f"{minutes // 60} h" if minutes % 60 == 0 else f"{minutes} min"
+
+
+def _schedule_show(args: argparse.Namespace) -> int:
+    s = ScheduleSettings.from_env(require_redis=False)  # nothing here talks to the broker
+    print(f"fast tier (watchlisted companies): every {_every(s.fast_every)}")
+    print(f"normal tier: every {_every(s.normal_every)}")
+    print(f"stale tier: every {_every(s.stale_every)}")
+    print(f"dispatcher: every {_every(s.dispatch_every)}")
+    print(f"board checks: every {_every(s.check_every)}, per hiring system")
+    print(f"company sync: daily at {s.sync_at} (Asia/Jerusalem)")
+    rest = _every(s.resume_paused_after)
+    print(f"paused boards: resumed after {rest}, checked every {_every(RESUME_EVERY)}")
+    with _database() as session_factory, session_factory() as session:
+        summary = due_summary(session, _now(), s)
+    print(f"due now: {summary.due}")
+    for queue, count in summary.queued.items():
+        print(f"  {queue.value}: {count}")
+    if summary.skipped_no_token:
+        print(f"  comeet boards without a token (not sent): {summary.skipped_no_token}")
+    return EXIT_OK
+
+
 def _positive_int(text: str) -> int:
     value = int(text)
     if value < 1:
@@ -207,6 +233,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="skip boards polled more recently than this (default: %(default)s)",
     )
     poll.set_defaults(handler=_poll)
+
+    schedule = commands.add_parser("schedule", help="show when polling runs")
+    schedule_commands = schedule.add_subparsers(dest="schedule_command", required=True)
+    show = schedule_commands.add_parser("show", help="print the timetable and the boards due now")
+    show.set_defaults(handler=_schedule_show)
 
     boards = commands.add_parser("boards", help="list and review boards")
     board_commands = boards.add_subparsers(dest="boards_command", required=True)

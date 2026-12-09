@@ -10,10 +10,12 @@ from job_radar.companies.models import (
     TechmapSyncError,
 )
 from job_radar.companies.parse import parse_company_file
-from job_radar.companies.repo import TechmapRepo
+from job_radar.companies.repo import DEFAULT_TECHMAP_PATH, DEFAULT_TECHMAP_URL, TechmapRepo
 from job_radar.companies.sync import CompanySyncSummary, sync_techmap
 
 __all__ = [
+    "DEFAULT_TECHMAP_PATH",
+    "DEFAULT_TECHMAP_URL",
     "BoardRef",
     "CompanySyncSummary",
     "FileChange",
