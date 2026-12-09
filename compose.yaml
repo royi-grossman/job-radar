@@ -5,6 +5,38 @@
 # (several volume servers, filers and S3 gateways), or RADAR_S3_ENDPOINT points
 # at AWS S3. The application code only uses the S3 API and does not change.
 
+# Common parts of the scheduler services (profile `scheduler`, started by
+# `make scheduler-up`; `make up` starts only the infrastructure). The container
+# addresses differ from the ones in .env (127.0.0.1), so each service overrides the
+# variables it reads, built from the same .env values. ./src is mounted read-only over
+# the image's src/ (the package is installed in editable mode and imports from it), so a
+# code change needs `make scheduler-restart`, not a rebuild.
+x-app: &app
+  build: .
+  image: job-radar:dev
+  profiles: [scheduler]
+  restart: unless-stopped
+  init: true
+  env_file: .env
+  volumes:
+    - ./src:/app/src:ro
+
+x-celery-worker: &celery-worker
+  <<: *app
+  # Time for a running poll to finish its warm shutdown before Docker kills it.
+  stop_grace_period: 60s
+  environment: &worker-env
+    RADAR_DB_CORE_URL: postgresql+psycopg://radar_core:${APP_CORE_PASSWORD:?set APP_CORE_PASSWORD in .env}@db:5432/${POSTGRES_DB:?set POSTGRES_DB in .env}
+    RADAR_S3_ENDPOINT: http://s3:8333
+    RADAR_REDIS_URL: redis://redis:6379/0
+  depends_on:
+    db:
+      condition: service_healthy
+    s3:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+
 services:
   db:
     image: pgvector/pgvector:0.8.7-pg18
@@ -125,9 +157,62 @@ services:
       timeout: 3s
       retries: 20
 
+  # One worker per hiring system, each with a single process (-c 1): that is the rate
+  # limit for the system. The default prefork pool is used.
+  worker-greenhouse:
+    <<: *celery-worker
+    command: [celery, -A, job_radar.scheduler.app, worker, -Q, poll.greenhouse, -c, "1", -n, greenhouse@%h, -l, INFO]
+
+  worker-comeet:
+    <<: *celery-worker
+    command: [celery, -A, job_radar.scheduler.app, worker, -Q, poll.comeet, -c, "1", -n, comeet@%h, -l, INFO]
+
+  worker-lever:
+    <<: *celery-worker
+    command: [celery, -A, job_radar.scheduler.app, worker, -Q, poll.lever, -c, "1", -n, lever@%h, -l, INFO]
+
+  # Timetable work: the company list sync, board checks and the resume of paused boards.
+  # The company list is cloned into a volume, so a restart does not clone it again.
+  worker-control:
+    <<: *celery-worker
+    command: [celery, -A, job_radar.scheduler.app, worker, -Q, control, -c, "1", -n, control@%h, -l, INFO]
+    environment:
+      <<: *worker-env
+      RADAR_TECHMAP_PATH: /var/lib/job-radar/techmap
+    volumes:
+      - ./src:/app/src:ro
+      - techmap:/var/lib/job-radar/techmap
+
+  # The timetable. Its schedule file is container-local: after `scheduler-down` each interval
+  # starts counting from the next start, and a daily run missed while Beat was down is
+  # skipped. Never scale this service (no replicas, no `--scale`): a second Beat
+  # makes every task run twice.
+  beat:
+    <<: *app
+    command: [celery, -A, job_radar.scheduler.app, beat, --schedule, /tmp/celerybeat-schedule, -l, INFO]
+    environment:
+      RADAR_REDIS_URL: redis://redis:6379/0
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  # Publishes the outbox to Kafka.
+  relay:
+    <<: *app
+    command: [python, -m, job_radar.events.relay]
+    environment:
+      RADAR_DB_CORE_URL: postgresql+psycopg://radar_core:${APP_CORE_PASSWORD:?set APP_CORE_PASSWORD in .env}@db:5432/${POSTGRES_DB:?set POSTGRES_DB in .env}
+      RADAR_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    depends_on:
+      db:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+
 volumes:
   pgdata:
   s3data:
   s3admin:
   kafkadata:
+  techmap:
 
