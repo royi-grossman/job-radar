@@ -33,7 +33,7 @@ up:
 
 # Stop the stack. Volumes (the data) are kept.
 down:
-	$(COMPOSE) down
+	$(COMPOSE) --profile scheduler down
 
 migrate:
 	uv run alembic upgrade head
@@ -49,29 +49,25 @@ init-events:
 redrive:
 	uv run python -m job_radar.events.redrive $(TOPIC)
 
-# Run the relay until interrupted: publishes the outbox to Kafka.
-relay:
-	uv run python -m job_radar.events.relay
+SCHEDULER_SERVICES = worker-greenhouse worker-comeet worker-lever worker-control beat relay
 
-# Celery workers, one per hiring system, each with a single process, plus one for the
-# timetable work. Start each in its own terminal; they need `make up` first.
-# Celery's default prefork pool does not run on Windows: use POOL=solo there (the task time
-# limit and the worker shutdown hooks then do not apply).
-POOL ?= prefork
-worker-greenhouse:
-	uv run celery -A job_radar.scheduler.app worker -P $(POOL) -Q poll.greenhouse -c 1 -n greenhouse@%h
+# The scheduler: four Celery workers (one per hiring system, plus one for the timetable
+# work), Beat and the relay, as containers in the `scheduler` profile. They need `make up`
+# first (migrations, bucket, topics). Beat polls real job boards as soon as boards exist.
+# Pick one service with S=, for example: make scheduler-logs S=worker-lever
+scheduler-up:
+	$(COMPOSE) --profile scheduler up -d --build
 
-worker-comeet:
-	uv run celery -A job_radar.scheduler.app worker -P $(POOL) -Q poll.comeet -c 1 -n comeet@%h
+# Stops only the scheduler services; the infrastructure keeps running.
+scheduler-down:
+	$(COMPOSE) stop $(SCHEDULER_SERVICES)
+	$(COMPOSE) rm -f $(SCHEDULER_SERVICES)
 
-worker-lever:
-	uv run celery -A job_radar.scheduler.app worker -P $(POOL) -Q poll.lever -c 1 -n lever@%h
+# After a code change under src/ (it is mounted into the containers, no rebuild).
+scheduler-restart:
+	$(COMPOSE) --profile scheduler restart $(or $(S),$(SCHEDULER_SERVICES))
 
-worker-control:
-	uv run celery -A job_radar.scheduler.app worker -P $(POOL) -Q control -c 1 -n control@%h
+scheduler-logs:
+	$(COMPOSE) --profile scheduler logs -f --tail=100 $(or $(S),$(SCHEDULER_SERVICES))
 
-# The timetable. Run exactly ONE beat: a second one makes every task run twice.
-beat:
-	uv run celery -A job_radar.scheduler.app beat
-
-.PHONY: install lint format type test check up down migrate init-storage init-events redrive relay worker-greenhouse worker-comeet worker-lever worker-control beat
+.PHONY: install lint format type test check up down migrate init-storage init-events redrive scheduler-up scheduler-down scheduler-restart scheduler-logs
