@@ -183,8 +183,9 @@ services:
       - ./src:/app/src:ro
       - techmap:/var/lib/job-radar/techmap
 
-  # The timetable. Its schedule file is container-local, so `scheduler-down` forgets the last
-  # runs and the next start sends the timetable tasks again. Never scale this service (no replicas, no `--scale`): a second Beat
+  # The timetable. Its schedule file is container-local: after `scheduler-down` each interval
+  # starts counting from the next start, and a daily run missed while Beat was down is
+  # skipped. Never scale this service (no replicas, no `--scale`): a second Beat
   # makes every task run twice.
   beat:
     <<: *app

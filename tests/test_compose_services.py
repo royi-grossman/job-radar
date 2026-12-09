@@ -15,6 +15,13 @@ WORKER_QUEUES = {
 }
 SCHEDULER_SERVICES = (*WORKER_QUEUES, "beat", "relay")
 INFRA_SERVICES = ("db", "s3", "kafka", "redis")
+ROOT = Path(__file__).resolve().parent.parent
+DOCKERIGNORE_PATH = ROOT / ".dockerignore"
+EXPECTED_DEPENDENCIES = {
+    **{key: {"db", "s3", "redis"} for key in WORKER_QUEUES},
+    "beat": {"redis"},
+    "relay": {"db", "kafka"},
+}
 SECRET_KEY_PATTERN = re.compile(r"PASSWORD|SECRET|KEY|TOKEN", re.IGNORECASE)
 URL_CREDENTIALS_PATTERN = re.compile(r"://[^/\s:@$]+:[^/\s@]+@")
 NOT_SECRET_KEYS = frozenset({"CLUSTER_ID"})
@@ -77,11 +84,12 @@ def test_each_worker_consumes_exactly_its_queue_with_one_process(
         assert _flag_value(command, "-n") == [f"{name.removeprefix('worker-')}@%h"], name
 
 
-def test_workers_do_not_use_the_solo_pool(services: dict[str, dict[str, Any]]) -> None:
+def test_workers_use_the_default_pool(services: dict[str, dict[str, Any]]) -> None:
     for name in WORKER_QUEUES:
-        command = _command(services[name])
-        assert "solo" not in command, name
-        assert "--pool=solo" not in command, name
+        for part in _command(services[name]):
+            assert part != "-P", name
+            assert not part.startswith("-P"), name
+            assert not part.startswith("--pool"), name
 
 
 def test_each_queue_is_consumed_by_exactly_one_worker(
@@ -95,12 +103,25 @@ def test_each_queue_is_consumed_by_exactly_one_worker(
     assert sorted(consumed) == sorted(WORKER_QUEUES.values())
 
 
+def _celery_subcommand(command: list[str]) -> str | None:
+    if command[:2] != ["celery", "-A"] or len(command) < 4:
+        return None
+    return command[3]
+
+
+def _runs_beat(service: dict[str, Any]) -> bool:
+    command = service.get("command")
+    if not isinstance(command, list):
+        return False
+    parts = [str(part) for part in command]
+    subcommand = _celery_subcommand(parts)
+    if subcommand == "beat":
+        return True
+    return subcommand == "worker" and ("-B" in parts or "--beat" in parts)
+
+
 def test_exactly_one_service_runs_beat(services: dict[str, dict[str, Any]]) -> None:
-    beat_services = [
-        name
-        for name, service in services.items()
-        if isinstance(service.get("command"), list) and "beat" in service["command"]
-    ]
+    beat_services = [name for name, service in services.items() if _runs_beat(service)]
     assert beat_services == ["beat"]
 
 
@@ -144,3 +165,60 @@ def test_compose_file_has_no_inline_password_in_urls() -> None:
     text = COMPOSE_PATH.read_text(encoding="utf-8")
     for match in URL_CREDENTIALS_PATTERN.finditer(text):
         assert "${" in match.group(0), match.group(0)
+
+
+def _as_list(value: Any) -> list[str]:
+    if value is None:
+        return []
+    if isinstance(value, str):
+        return [value]
+    return [str(item) for item in value]
+
+
+def test_every_scheduler_service_runs_an_init_process(
+    services: dict[str, dict[str, Any]],
+) -> None:
+    for name in SCHEDULER_SERVICES:
+        assert services[name].get("init") is True, name
+
+
+def test_workers_get_a_minute_to_finish_a_running_poll(
+    services: dict[str, dict[str, Any]],
+) -> None:
+    for name in WORKER_QUEUES:
+        assert services[name].get("stop_grace_period") == "60s", name
+
+
+def test_every_scheduler_service_mounts_source_read_only(
+    services: dict[str, dict[str, Any]],
+) -> None:
+    for name in SCHEDULER_SERVICES:
+        assert "./src:/app/src:ro" in _as_list(services[name].get("volumes")), name
+
+
+def test_scheduler_services_wait_for_healthy_infrastructure(
+    services: dict[str, dict[str, Any]],
+) -> None:
+    for name in SCHEDULER_SERVICES:
+        depends_on = services[name].get("depends_on")
+        assert isinstance(depends_on, dict), name
+        assert set(depends_on) == EXPECTED_DEPENDENCIES[name], name
+        for dependency, settings in depends_on.items():
+            assert settings == {"condition": "service_healthy"}, f"{name}.{dependency}"
+
+
+def test_scheduler_services_read_only_the_env_file(
+    services: dict[str, dict[str, Any]],
+) -> None:
+    for name in SCHEDULER_SERVICES:
+        assert _as_list(services[name].get("env_file")) == [".env"], name
+
+
+def test_docker_build_context_excludes_secrets_and_beat_schedule() -> None:
+    lines = {
+        line.strip()
+        for line in DOCKERIGNORE_PATH.read_text(encoding="utf-8").splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+    }
+    assert {"**/.env", "**/.env.*"} <= lines
+    assert any("celerybeat-schedule" in line for line in lines)
