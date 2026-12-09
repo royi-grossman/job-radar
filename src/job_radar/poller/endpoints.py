@@ -150,13 +150,24 @@ def _greenhouse_lookup(client: PoliteClient, board: AtsBoard) -> NameLookup:
     return NameLookup(name)
 
 
+def _lever_lookup(client: PoliteClient, board: AtsBoard) -> NameLookup:
+    """Lever shows no company name: the board must answer, then its slug is the name."""
+    words = slug_words(board.token)
+    if not words:
+        return NameLookup(None, failure="empty board token")
+    result = client.get(f"{LEVER_API}/{_segment(board.token)}?mode=json&limit=1")
+    failure = _fetch_failure(result)
+    if failure is not None:
+        return NameLookup(None, failure=failure, blocked=_blocked(result))
+    return NameLookup(words)
+
+
 def lookup_board_name(client: PoliteClient, board: AtsBoard) -> NameLookup:
-    """Ask the hiring system for the name it shows for the board (Lever has no such page)."""
+    """Ask the hiring system for the name it shows for the board (for Lever, its slug)."""
     match Ats(board.ats):
         case Ats.GREENHOUSE:
             return _greenhouse_lookup(client, board)
         case Ats.COMEET:
             return _comeet_lookup(client, board)
         case Ats.LEVER:
-            words = slug_words(board.token)
-            return NameLookup(words) if words else NameLookup(None, failure="empty board token")
+            return _lever_lookup(client, board)

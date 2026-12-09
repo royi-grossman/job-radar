@@ -15,6 +15,7 @@ from job_radar.resolve.api import MatchOutcome, best_match
 from tests.poller.acceptance.support import (
     COMEET_HOST,
     GREENHOUSE_HOST,
+    LEVER_HOST,
     SECRET,
     Env,
     FakeTime,
@@ -134,13 +135,19 @@ def test_best_of_all_company_names_counts(env: Env, site: Site, clock: FakeTime)
 # ---------------------------------------------------------------- lever
 
 
-def test_lever_candidate_is_the_slug_as_words_and_needs_no_request(
+def lever_answers(site: Site, slug: str, status: int = 200) -> None:
+    site.add(f"https://{LEVER_HOST}/v0/postings/{slug}", status=status, content=b"[]")
+
+
+def test_lever_candidate_is_the_slug_as_words_after_one_request(
     env: Env, site: Site, clock: FakeTime
 ) -> None:
     board_id = env.new_board(Ats.LEVER, "acme_robotics", company="Acme Robotics")
+    lever_answers(site, "acme_robotics")
     check = check_one(env, site, board_id, clock)
     assert check.outcome is CheckOutcome.APPROVED
-    assert site.requests == []
+    assert site.hosts() == [LEVER_HOST]
+    assert site.paths() == [f"{LEVER_HOST}/v0/postings/acme_robotics"]
     assert env.board(board_id)["status"] == BoardStatus.OK.value
 
 
@@ -149,19 +156,32 @@ def test_lever_slug_separators_become_spaces(
     env: Env, site: Site, clock: FakeTime, slug: str
 ) -> None:
     board_id = env.new_board(Ats.LEVER, slug, company="Acme Robotics")
+    lever_answers(site, slug)
     assert check_one(env, site, board_id, clock).outcome is CheckOutcome.APPROVED
 
 
 def test_lever_similar_slug_goes_to_review(env: Env, site: Site, clock: FakeTime) -> None:
     board_id = env.new_board(Ats.LEVER, "zenith-robotics", company="Zenith Labs")
+    lever_answers(site, "zenith-robotics")
     assert check_one(env, site, board_id, clock).outcome is CheckOutcome.REVIEW
     assert env.board(board_id)["status"] == BoardStatus.PENDING_REVIEW.value
 
 
 def test_lever_unrelated_slug_is_rejected(env: Env, site: Site, clock: FakeTime) -> None:
     board_id = env.new_board(Ats.LEVER, "quokka-dynamics", company="Pelican Foods")
+    lever_answers(site, "quokka-dynamics")
     assert check_one(env, site, board_id, clock).outcome is CheckOutcome.REJECTED
     assert env.board(board_id)["status"] == BoardStatus.OFF.value
+
+
+def test_lever_board_that_does_not_exist_fails_and_waits(
+    env: Env, site: Site, clock: FakeTime
+) -> None:
+    board_id = env.new_board(Ats.LEVER, "acme-robotics", company="Acme Robotics")
+    lever_answers(site, "acme-robotics", status=404)
+    check = check_one(env, site, board_id, clock)
+    assert check.outcome is CheckOutcome.FAILED
+    assert env.board(board_id)["status"] == BoardStatus.PENDING_REVIEW.value
 
 
 # ---------------------------------------------------------------- comeet

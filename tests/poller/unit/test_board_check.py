@@ -53,14 +53,28 @@ def test_unrelated_name_rejects_the_board(session: Session) -> None:
     assert stored.match_score == 0 or stored.match_score is not None
 
 
-def test_lever_slug_is_compared_without_any_request(session: Session) -> None:
+def test_lever_slug_is_compared_once_the_board_answers(session: Session) -> None:
+    seen: list[str] = []
+
     def handler(request: httpx.Request) -> httpx.Response:
-        raise AssertionError("no request expected")
+        seen.append(str(request.url))
+        return httpx.Response(200, content=b"[]")
 
     board = add_board(session, "lever", "acme-labs")
     result = check_board(session, make_client(handler), board.id)
     assert result.outcome is CheckOutcome.APPROVED
+    assert seen == ["https://api.lever.co/v0/postings/acme-labs?mode=json&limit=1"]
     assert reload(session, board).status == "ok"
+
+
+@pytest.mark.parametrize(("status", "board_status"), [(404, "pending_review"), (429, "paused")])
+def test_lever_board_that_does_not_answer_fails(
+    session: Session, status: int, board_status: str
+) -> None:
+    board = add_board(session, "lever", "acme-labs")
+    result = check_board(session, answering(b"", status), board.id)
+    assert result.outcome is CheckOutcome.FAILED
+    assert reload(session, board).status == board_status
 
 
 def test_the_domain_stem_and_hebrew_name_also_count(session: Session) -> None:

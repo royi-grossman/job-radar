@@ -148,11 +148,19 @@ def test_comeet_page_with_missing_keys_or_data_has_no_name() -> None:
         assert found.failure
 
 
-def test_lever_name_is_the_slug_and_needs_no_request() -> None:
-    client, urls = page_client(b"")
+def test_lever_name_is_the_slug_once_the_board_answers() -> None:
+    client, urls = page_client(b"[]")
     found = lookup_board_name(client, board("lever", "acme-labs"))
     assert found.name == "acme labs"
-    assert urls == []
+    assert urls == ["https://api.lever.co/v0/postings/acme-labs?mode=json&limit=1"]
+
+
+def test_lever_board_that_is_gone_has_no_name() -> None:
+    client, _ = page_client(b"", status=404)
+    found = lookup_board_name(client, board("lever", "acme-labs"))
+    assert found.name is None
+    assert found.failure == "HTTP 404"
+    assert not found.blocked
 
 
 def test_jobs_url_prefers_the_uid_found_on_the_page_over_the_synced_one() -> None:
