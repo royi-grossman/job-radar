@@ -17,7 +17,8 @@ RUN uv sync --frozen --no-dev --no-install-project
 
 COPY LICENSE README.md ./
 COPY src ./src
-RUN uv sync --frozen --no-dev
+RUN uv sync --frozen --no-dev \
+    && python -m compileall -q src
 
 # Runtime stage: the virtual environment and the source, nothing else.
 FROM python:3.12-slim

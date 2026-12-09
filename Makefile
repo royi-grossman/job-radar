@@ -60,8 +60,8 @@ scheduler-up:
 
 # Stops only the scheduler services; the infrastructure keeps running.
 scheduler-down:
-	$(COMPOSE) stop $(SCHEDULER_SERVICES)
-	$(COMPOSE) rm -f $(SCHEDULER_SERVICES)
+	$(COMPOSE) --profile scheduler stop $(SCHEDULER_SERVICES)
+	$(COMPOSE) --profile scheduler rm -f $(SCHEDULER_SERVICES)
 
 # After a code change under src/ (it is mounted into the containers, no rebuild).
 scheduler-restart:
