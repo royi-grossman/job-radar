@@ -3,6 +3,7 @@
 import argparse
 import logging
 import os
+import re
 import sys
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
@@ -40,6 +41,8 @@ from job_radar.settings import RawStoreSettings, SettingsError, core_url_from_en
 DEFAULT_MIN_INTERVAL_MINUTES = 10.0
 
 ENV_FILE = Path(".env")
+_EXPORT_PREFIX = re.compile(r"^export\s+")
+_INLINE_COMMENT = re.compile(r"\s+#.*$")
 
 EXIT_OK = 0
 EXIT_FAILURE = 1
@@ -62,21 +65,28 @@ def load_env_file(path: Path | None = None) -> None:
     """Fill unset environment variables from ``KEY=VALUE`` lines in ``path`` (``.env``).
 
     A variable that is already set wins, so Compose and ``make`` behave as before.
-    A missing file is fine; blank lines and ``#`` comments are skipped.
+    A missing or unreadable file is skipped; blank lines and ``#`` comments are too.
+    An unquoted value ends at a `` #`` comment; a quoted value is kept as written.
     """
+    source = ENV_FILE if path is None else path
     try:
-        lines = (ENV_FILE if path is None else path).read_text(encoding="utf-8").splitlines()
+        lines = source.read_text(encoding="utf-8-sig").splitlines()
     except FileNotFoundError:
+        return
+    except (OSError, UnicodeDecodeError) as exc:
+        logging.getLogger(__name__).warning("skipping %s (%s)", source, type(exc).__name__)
         return
     for raw in lines:
         line = raw.strip()
         if not line or line.startswith("#") or "=" not in line:
             continue
         key, value = line.split("=", 1)
-        key = key.removeprefix("export ").strip()
+        key = _EXPORT_PREFIX.sub("", key).strip()
         value = value.strip()
         if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
             value = value[1:-1]
+        else:
+            value = _INLINE_COMMENT.sub("", value)
         if key:
             os.environ.setdefault(key, value)
 
