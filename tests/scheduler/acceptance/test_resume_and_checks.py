@@ -9,7 +9,14 @@ from job_radar.db.api import BoardStatus
 from job_radar.feeds.api import Ats
 from job_radar.poller.api import CheckOutcome, check_pending_boards
 from job_radar.scheduler.api import ScheduleSettings, resume_paused_boards
-from tests.poller.acceptance.support import GREENHOUSE_HOST, Env, FakeTime, Site, make_client
+from tests.poller.acceptance.support import (
+    GREENHOUSE_HOST,
+    LEVER_HOST,
+    Env,
+    FakeTime,
+    Site,
+    make_client,
+)
 from tests.scheduler.acceptance.support import NOW, ago, board, clock_at, make_settings
 
 S = make_settings()
@@ -120,12 +127,13 @@ def test_checking_one_hiring_system_leaves_the_others_pending(
     gh = env.new_board(Ats.GREENHOUSE, "acme", company="Acme Robotics")
     lv = env.new_board(Ats.LEVER, "acme-robotics", company="Acme Robotics")
     gh_name(site, "acme", "Acme Robotics")
+    site.add(f"https://{LEVER_HOST}/v0/postings/acme-robotics", content=b"[]")
     with make_client(site, clock) as client:
         checks = check_pending_boards(env.factory, client, ats=Ats.LEVER)
     assert [(c.board_id, c.outcome) for c in checks] == [(lv, CheckOutcome.APPROVED)]
     assert env.board(lv)["status"] == BoardStatus.OK.value
     assert env.board(gh)["status"] == BoardStatus.PENDING_REVIEW.value
-    assert site.requests == []
+    assert site.hosts() == [LEVER_HOST]
 
 
 def test_checking_greenhouse_does_not_touch_lever_boards(
