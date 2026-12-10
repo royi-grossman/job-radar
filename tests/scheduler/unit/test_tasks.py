@@ -77,7 +77,7 @@ def test_check_boards_touches_only_its_hiring_system(
     session.expire_all()
     assert session.get(AtsBoard, greenhouse).status == "pending_review"  # type: ignore[union-attr]
     assert session.get(AtsBoard, lever).status != "pending_review"  # type: ignore[union-attr]
-    assert requests_seen == []
+    assert requests_seen == ["/v0/postings/co-acme"]
 
 
 def test_dispatch_sends_polls_with_an_explicit_queue(

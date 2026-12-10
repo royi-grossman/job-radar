@@ -3,6 +3,7 @@
 import argparse
 import logging
 import os
+import re
 import sys
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
@@ -39,6 +40,10 @@ from job_radar.settings import RawStoreSettings, SettingsError, core_url_from_en
 
 DEFAULT_MIN_INTERVAL_MINUTES = 10.0
 
+ENV_FILE = Path(".env")
+_EXPORT_PREFIX = re.compile(r"^export\s+")
+_INLINE_COMMENT = re.compile(r"\s+#.*$")
+
 EXIT_OK = 0
 EXIT_FAILURE = 1
 EXIT_USAGE = 2
@@ -54,6 +59,36 @@ def _database() -> Iterator[sessionmaker[Session]]:
         yield sessionmaker(engine)
     finally:
         engine.dispose()
+
+
+def load_env_file(path: Path | None = None) -> None:
+    """Fill unset environment variables from ``KEY=VALUE`` lines in ``path`` (``.env``).
+
+    A variable that is already set wins, so Compose and ``make`` behave as before.
+    A missing or unreadable file is skipped; blank lines and ``#`` comments are too.
+    An unquoted value ends at a `` #`` comment; a quoted value is kept as written.
+    """
+    source = ENV_FILE if path is None else path
+    try:
+        lines = source.read_text(encoding="utf-8-sig").splitlines()
+    except FileNotFoundError:
+        return
+    except (OSError, UnicodeDecodeError) as exc:
+        logging.getLogger(__name__).warning("skipping %s (%s)", source, type(exc).__name__)
+        return
+    for raw in lines:
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = _EXPORT_PREFIX.sub("", key).strip()
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+            value = value[1:-1]
+        else:
+            value = _INLINE_COMMENT.sub("", value)
+        if key:
+            os.environ.setdefault(key, value)
 
 
 def _make_raw_store() -> RawStore:
@@ -257,6 +292,7 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: Sequence[str] | None = None) -> int:
     """Run one command; returns the exit code (0 ok, 1 failure, 2 usage or settings)."""
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    load_env_file()
     parser = build_parser()
     try:
         args = parser.parse_args(argv)

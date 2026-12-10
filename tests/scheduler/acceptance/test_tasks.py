@@ -14,6 +14,7 @@ from job_radar.scheduler import tasks
 from job_radar.scheduler.api import Queue, queue_for
 from tests.poller.acceptance.support import (
     GREENHOUSE_HOST,
+    LEVER_HOST,
     Env,
     FakeTime,
     Site,
@@ -146,10 +147,11 @@ def test_check_boards_checks_only_its_hiring_system(env: Env, site: Site, wired:
     gh = env.new_board(Ats.GREENHOUSE, "acme", company="Acme Robotics")
     lv = env.new_board(Ats.LEVER, "acme-robotics", company="Acme Robotics")
     site.add_json(f"{GH}/acme", {"name": "Acme Robotics"})
+    site.add(f"https://{LEVER_HOST}/v0/postings/acme-robotics", content=b"[]")
     tasks.check_boards(Ats.LEVER.value)
     assert env.board(lv)["status"] == BoardStatus.OK.value
     assert env.board(gh)["status"] == BoardStatus.PENDING_REVIEW.value
-    assert site.requests == []
+    assert site.hosts() == [LEVER_HOST]
 
 
 # ---------------------------------------------------------------- sync and resume

@@ -187,3 +187,9 @@ def _wait_for_s3(endpoint: str) -> None:
             if time.monotonic() > deadline:
                 raise
             time.sleep(1)
+
+
+@pytest.fixture(autouse=True)
+def _no_local_env_file(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """The command line must not read the developer's own ``.env`` during tests."""
+    monkeypatch.setattr("job_radar.cli.ENV_FILE", tmp_path / "no.env")
