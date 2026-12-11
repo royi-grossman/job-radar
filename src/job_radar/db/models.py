@@ -34,6 +34,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
+from job_radar.classify.api import RoleFamily
 from job_radar.feeds.api import Ats
 
 NAMING_CONVENTION = {
@@ -233,6 +234,61 @@ class PostingFacts(Base):
     classified_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
+class AppUser(Base):
+    """A person using the app. Only one row exists until logins are built."""
+
+    __tablename__ = "app_user"
+    __table_args__ = ({"schema": "core"},)
+
+    id: Mapped[int] = _id_column()
+    name: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class WatchedCompany(Base):
+    """A company a user watches (its boards are polled at the fast tier)."""
+
+    __tablename__ = "watched_company"
+    __table_args__ = (Index("ix_watched_company_company_id", "company_id"), {"schema": "core"})
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("core.app_user.id"), primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("core.company.id"), primary_key=True)
+    watched_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class WatchedPosting(Base):
+    """A posting a user added to the watchlist by hand."""
+
+    __tablename__ = "watched_posting"
+    __table_args__ = ({"schema": "core"},)
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("core.app_user.id"), primary_key=True)
+    posting_id: Mapped[int] = mapped_column(ForeignKey("core.posting.id"), primary_key=True)
+    watched_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class GoldenLabel(Base):
+    """A user's verdict on one posting, kept to measure the classifier."""
+
+    __tablename__ = "golden_label"
+    __table_args__ = (
+        CheckConstraint("verdict IN ('fit', 'unfit', 'unclear', 'skipped')", name="verdict"),
+        CheckConstraint(_in_values("role_family", RoleFamily), name="role_family"),
+        CheckConstraint("min_years >= 0", name="min_years"),
+        CheckConstraint(
+            "verdict = 'skipped' OR role_family IS NOT NULL", name="role_family_required"
+        ),
+        {"schema": "core"},
+    )
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("core.app_user.id"), primary_key=True)
+    posting_id: Mapped[int] = mapped_column(ForeignKey("core.posting.id"), primary_key=True)
+    verdict: Mapped[str] = mapped_column(Text)
+    role_family: Mapped[str | None] = mapped_column(Text)
+    min_years: Mapped[int | None] = mapped_column(Integer)
+    labelled_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
 class PostingSourceRow(Base):
     """One source's copy of a posting, as received."""
 
@@ -336,4 +392,5 @@ Index(
     Posting.first_seen_at.desc(),
     postgresql_where=text("closed_at IS NULL"),
 )
+Index("ix_company_lower_name_id", func.lower(Company.name), Company.id)
 Index("ix_source_run_board_id_started_at", SourceRun.board_id, SourceRun.started_at.desc())

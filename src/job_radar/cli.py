@@ -212,7 +212,7 @@ def _every(delta: timedelta) -> str:
 
 def _schedule_show(args: argparse.Namespace) -> int:
     s = ScheduleSettings.from_env(require_redis=False)  # nothing here talks to the broker
-    print(f"fast tier (watchlisted companies): every {_every(s.fast_every)}")
+    print(f"fast tier (watched companies): every {_every(s.fast_every)}")
     print(f"normal tier: every {_every(s.normal_every)}")
     print(f"stale tier: every {_every(s.stale_every)}")
     print(f"dispatcher: every {_every(s.dispatch_every)}")

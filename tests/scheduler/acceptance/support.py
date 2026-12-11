@@ -26,14 +26,22 @@ def ago(**delta: float) -> datetime:
 
 
 def mark_watchlisted(env: Env, board_id: int, value: bool = True) -> None:
+    """Watch (or stop watching) the board's company as the one user."""
     with env.db.owner.begin() as conn:
-        conn.execute(
-            text(
-                "UPDATE core.company SET watchlisted = :v "
-                "WHERE id = (SELECT company_id FROM core.ats_board WHERE id = :i)"
-            ),
-            {"v": value, "i": board_id},
-        )
+        company = "(SELECT company_id FROM core.ats_board WHERE id = :i)"
+        if value:
+            conn.execute(
+                text(
+                    "INSERT INTO core.watched_company (user_id, company_id) "
+                    f"SELECT min(id), {company} FROM core.app_user ON CONFLICT DO NOTHING"
+                ),
+                {"i": board_id},
+            )
+        else:
+            conn.execute(
+                text(f"DELETE FROM core.watched_company WHERE company_id = {company}"),
+                {"i": board_id},
+            )
 
 
 def set_tier(env: Env, board_id: int, tier: BoardTier) -> None:

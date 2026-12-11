@@ -12,10 +12,10 @@ from typing import Any, Final, Self
 
 from celery import Celery
 from celery.schedules import crontab
-from sqlalchemy import case, func, or_, select, update
+from sqlalchemy import case, exists, func, or_, select, update
 from sqlalchemy.orm import Session
 
-from job_radar.db.api import Ats, AtsBoard, BoardStatus, BoardTier, Company
+from job_radar.db.api import Ats, AtsBoard, BoardStatus, BoardTier, WatchedCompany
 from job_radar.settings import SettingsError
 
 log = logging.getLogger(__name__)
@@ -103,9 +103,9 @@ class ScheduleSettings:
         )
 
 
-def effective_tier(board: AtsBoard, company: Company) -> BoardTier:
-    """Boards of watchlisted companies are fast; the others keep the tier the poller stored."""
-    if company.watchlisted:
+def effective_tier(board: AtsBoard, watched: bool) -> BoardTier:
+    """Boards of watched companies are fast; the others keep the tier the poller stored."""
+    if watched:
         return BoardTier.FAST
     return BoardTier(board.tier)
 
@@ -146,16 +146,15 @@ def _due_rows(session: Session, now: datetime, s: ScheduleSettings) -> list[_Due
             AtsBoard.ats,
             AtsBoard.tier,
             AtsBoard.last_polled_at,
-            Company.watchlisted,
+            exists().where(WatchedCompany.company_id == AtsBoard.company_id).label("watched"),
             (token != "").label("has_token"),
         )
-        .join(Company, Company.id == AtsBoard.company_id)
         .where(AtsBoard.status.in_(POLLABLE))
         .order_by(AtsBoard.id)
     )
     due: list[_Due] = []
     for row in session.execute(query):
-        tier = BoardTier.FAST if row.watchlisted else BoardTier(row.tier)
+        tier = BoardTier.FAST if row.watched else BoardTier(row.tier)
         # A little early is fine: a board due in a few minutes goes out now, not a run late.
         if (
             row.last_polled_at is None

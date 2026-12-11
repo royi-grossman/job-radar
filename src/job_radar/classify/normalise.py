@@ -2,6 +2,8 @@
 
 import re
 import unicodedata
+from collections.abc import Callable
+from dataclasses import dataclass
 
 from job_radar.classify.models import NormalisedPosting, PostingForClassify
 
@@ -61,6 +63,126 @@ def normalise(text: str) -> str:
     text = _LINE_BREAKS.sub("\n", text)
     text = _SPACES.sub(" ", text)
     return "\n".join(line.strip() for line in text.split("\n"))
+
+
+@dataclass(slots=True, frozen=True)
+class MappedText:
+    """Normalised text plus, for each of its characters, where it came from.
+
+    ``spans[i]`` is the ``[start, end)`` range of the original text that produced
+    ``text[i]``. Characters made from one original range (an expanded gendered slash form, an
+    NFKC expansion) all carry that whole range.
+    """
+
+    text: str
+    spans: tuple[tuple[int, int], ...]
+
+
+type _Spans = list[tuple[int, int]]
+
+
+def _union(spans: _Spans) -> tuple[int, int]:
+    return min(start for start, _ in spans), max(end for _, end in spans)
+
+
+def _sub_mapped(
+    text: str,
+    spans: _Spans,
+    pattern: re.Pattern[str],
+    repl: Callable[[re.Match[str]], str] | str,
+) -> tuple[str, _Spans, int]:
+    """``pattern.subn`` that also carries the spans: a replacement takes its match's range."""
+    pieces: list[str] = []
+    out: _Spans = []
+    last = 0
+    count = 0
+    for match in pattern.finditer(text):
+        begin, end = match.span()
+        pieces.append(text[last:begin])
+        out.extend(spans[last:begin])
+        new = repl(match) if callable(repl) else repl
+        if new:
+            pieces.append(new)
+            out.extend([_union(spans[begin:end])] * len(new))
+        last = end
+        count += 1
+    if not count:
+        return text, spans, 0
+    pieces.append(text[last:])
+    out.extend(spans[last:])
+    return "".join(pieces), out, count
+
+
+def _nfkc_mapped(text: str, spans: _Spans) -> tuple[str, _Spans]:
+    """NFKC with spans. Each base character and its combining marks are composed together.
+
+    Composition across several base characters (Hangul jamo, some Indic vowel signs) is not
+    local; then the result is still exact, but every character carries the whole range.
+    """
+    expected = unicodedata.normalize("NFKC", text)
+    if not text:
+        return expected, spans
+    pieces: list[str] = []
+    out: _Spans = []
+    begin = 0
+    for index in range(1, len(text) + 1):
+        if index < len(text) and unicodedata.combining(text[index]):
+            continue
+        piece = unicodedata.normalize("NFKC", text[begin:index])
+        pieces.append(piece)
+        out.extend([_union(spans[begin:index])] * len(piece))
+        begin = index
+    if "".join(pieces) == expected:
+        return expected, out
+    return expected, [_union(spans)] * len(expected)
+
+
+def normalise_with_map(text: str) -> MappedText:
+    """``normalise(text)`` together with the original range of every character.
+
+    Removed characters (niqqud, invisible marks, collapsed spaces) map to nothing.
+    ``normalise`` stays the function the rules use; tests tie the two together.
+    """
+    if not text:
+        return MappedText("", ())
+    spans: _Spans = [(i, i + 1) for i in range(len(text))]
+    text, spans = _nfkc_mapped(text.translate(_PUNCTUATION), spans)
+    text, spans, _ = _sub_mapped(text, spans, _INVISIBLE, "")
+    text, spans, _ = _sub_mapped(text, spans, _MARKS, "")
+    text, spans = _nfkc_mapped(text, spans)
+    text, spans, count = _sub_mapped(text, spans, _GENDERED_SLASH, _expand_gendered)
+    while count:
+        text, spans, count = _sub_mapped(text, spans, _GENDERED_SLASH, _expand_gendered)
+    text, spans, _ = _sub_mapped(text, spans, _LINE_BREAKS, "\n")
+    text, spans, _ = _sub_mapped(text, spans, _SPACES, " ")
+    pieces: list[str] = []
+    out: _Spans = []
+    offset = 0
+    for index, line in enumerate(text.split("\n")):
+        if index:
+            pieces.append("\n")
+            out.append(spans[offset])
+            offset += 1
+        stripped = line.strip()
+        lead = len(line) - len(line.lstrip())
+        pieces.append(stripped)
+        out.extend(spans[offset + lead : offset + lead + len(stripped)])
+        offset += len(line)
+    return MappedText("".join(pieces), tuple(out))
+
+
+def original_range(mapped: MappedText, start: int, end: int) -> tuple[int, int]:
+    """The original range covering ``mapped.text[start:end]``.
+
+    It runs from the first character's start to the last character's end, so it also takes
+    in removed characters (niqqud, invisible marks) lying between them.
+    """
+    if not 0 <= start < end <= len(mapped.spans):
+        raise ValueError(
+            f"span {start}:{end} is empty or outside the text of {len(mapped.spans)} characters"
+        )
+    covered = mapped.spans[start:end]
+    return min(s for s, _ in covered), max(e for _, e in covered)
 
 
 def normalise_posting(p: PostingForClassify) -> NormalisedPosting:

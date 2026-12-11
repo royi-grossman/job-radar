@@ -12,7 +12,13 @@ from job_radar.classify.models import (
     Seniority,
     Verdict,
 )
-from job_radar.classify.normalise import normalise, normalise_posting
+from job_radar.classify.normalise import (
+    MappedText,
+    normalise,
+    normalise_posting,
+    normalise_with_map,
+    original_range,
+)
 from job_radar.classify.profile import DEFAULT_PROFILE, Profile, fit
 from job_radar.classify.rules import RULES_VERSION, RulesStage
 
@@ -23,6 +29,7 @@ __all__ = [
     "Evidence",
     "Facts",
     "Field",
+    "MappedText",
     "Method",
     "NormalisedPosting",
     "PostingForClassify",
@@ -34,5 +41,7 @@ __all__ = [
     "fit",
     "normalise",
     "normalise_posting",
+    "normalise_with_map",
+    "original_range",
     "run_chain",
 ]

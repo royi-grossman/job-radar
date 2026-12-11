@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from job_radar.db.api import Ats
 from job_radar.scheduler.api import Queue, ScheduleSettings, dispatch_due_polls, due_boards
+from tests.conftest import MigratedDb
 from tests.scheduler.unit.helpers import NOW, SETTINGS, add_board, ago
 
 
@@ -39,10 +40,13 @@ def test_a_stale_board_waits_a_day(session: Session) -> None:
     assert due_ids(session) == [due]
 
 
-def test_a_watchlisted_company_is_polled_every_half_hour(session: Session) -> None:
-    due = add_board(session, watchlisted=True, token="a", last_polled_at=ago(minutes=30))
-    add_board(session, watchlisted=True, token="b", last_polled_at=ago(minutes=10))
-    add_board(session, watchlisted=False, token="c", last_polled_at=ago(minutes=30))
+def test_a_watched_company_is_polled_every_half_hour(
+    session: Session, migrated_db: MigratedDb
+) -> None:
+    owner = migrated_db.owner
+    due = add_board(session, watched_by=owner, token="a", last_polled_at=ago(minutes=30))
+    add_board(session, watched_by=owner, token="b", last_polled_at=ago(minutes=10))
+    add_board(session, token="c", last_polled_at=ago(minutes=30))
     assert due_ids(session) == [due]
 
 

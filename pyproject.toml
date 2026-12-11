@@ -11,10 +11,12 @@ dependencies = [
     "boto3>=1.44.17",
     "celery[redis]>=5.7.0",
     "confluent-kafka>=2.16.2",
+    "fastapi>=0.167.0",
     "httpx>=0.29.0",
     "psycopg[binary]>=3.3.9",
     "rapidfuzz>=3.14.7",
     "sqlalchemy>=2",
+    "uvicorn>=0.56.0",
 ]
 
 [project.scripts]
