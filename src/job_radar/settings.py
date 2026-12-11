@@ -181,3 +181,31 @@ class EventSettings:
                 positive=True,
             ),
         )
+
+
+DEFAULT_CORS_ORIGINS = "http://localhost:5173,http://127.0.0.1:5173"
+
+
+@dataclass(slots=True, frozen=True)
+class ApiSettings:
+    """Settings of the HTTP API (all ``RADAR_`` variables)."""
+
+    db_url: str = field(repr=False)
+    cors_origins: tuple[str, ...] = tuple(DEFAULT_CORS_ORIGINS.split(","))
+    events: EventSettings = field(default_factory=EventSettings)
+    sse_ping_seconds: float = 15.0
+
+    @classmethod
+    def from_env(cls, env: Mapping[str, str] | None = None) -> Self:
+        source = os.environ if env is None else env
+        (db_url,) = _require(source, ("RADAR_DB_API_URL",))
+        raw_origins = source.get("RADAR_API_CORS_ORIGINS") or DEFAULT_CORS_ORIGINS
+        origins = tuple(o.strip() for o in raw_origins.split(",") if o.strip())
+        return cls(
+            db_url=db_url,
+            cors_origins=origins,
+            events=EventSettings.from_env(source),
+            sse_ping_seconds=_read_seconds(
+                source, "RADAR_API_SSE_PING_SECONDS", 15.0, positive=True
+            ),
+        )
