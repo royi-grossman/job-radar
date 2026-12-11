@@ -3,6 +3,7 @@
 from datetime import timedelta
 
 import pytest
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from job_radar.db.api import BoardStatus, BoardTier
@@ -230,3 +231,11 @@ def test_one_query_serves_all_due_boards(env: Env) -> None:
         event.remove(env.db.core, "before_cursor_execute", count)
     selects = [s for s in statements if s.lstrip().upper().startswith("SELECT")]
     assert len(selects) == 1
+
+
+def test_the_old_company_flag_no_longer_makes_a_board_fast(env: Env) -> None:
+    board_id = board(env, last_polled_at=ago(hours=1))
+    with env.db.owner.begin() as conn:
+        conn.execute(text("UPDATE core.company SET watchlisted = true"))
+    assert due(env) == []
+    assert board_id
