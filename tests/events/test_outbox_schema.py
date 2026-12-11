@@ -22,7 +22,7 @@ FIRST_MIGRATION = "0001"
 ROOT = Path(__file__).resolve().parents[2]
 MIGRATIONS_DIR = ROOT / "src" / "job_radar" / "db" / "migrations"
 
-# First migration + events migration `0002_events_outbox`.
+# First migration, events migration `0002_events_outbox` and posting facts `0003_posting_facts`.
 EXPECTED_TABLES: dict[str, set[str]] = {
     "core": {
         "company",
@@ -31,6 +31,7 @@ EXPECTED_TABLES: dict[str, set[str]] = {
         "ats_board",
         "posting",
         "posting_source_row",
+        "posting_facts",
     },
     "ops": {"source_cursor", "source_run", "outbox", "processed_event"},
     "pii": set(),

@@ -20,6 +20,7 @@ EXPECTED_TABLES = {
         "ats_board",
         "posting",
         "posting_source_row",
+        "posting_facts",
     },
     "ops": {"source_cursor", "source_run", "outbox", "processed_event"},
     "pii": set(),
