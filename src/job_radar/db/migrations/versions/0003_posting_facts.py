@@ -44,6 +44,9 @@ def upgrade() -> None:
     # The classifier (app_core) writes the facts; the API (app_api) reads them.
     op.execute("GRANT SELECT, INSERT, UPDATE, DELETE ON core.posting_facts TO app_core")
     op.execute("GRANT SELECT ON core.posting_facts TO app_api")
+    # The default privileges from the first migration give app_api write access to new core
+    # tables; only the classifier writes facts, so take that back here.
+    op.execute("REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON core.posting_facts FROM app_api")
 
 
 def downgrade() -> None:
