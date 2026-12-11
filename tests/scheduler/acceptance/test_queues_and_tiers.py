@@ -4,7 +4,7 @@ from datetime import timedelta
 
 import pytest
 
-from job_radar.db.api import AtsBoard, BoardTier, Company
+from job_radar.db.api import AtsBoard, BoardTier
 from job_radar.feeds.api import Ats
 from job_radar.scheduler.api import Queue, effective_tier, queue_for, tier_interval
 from tests.scheduler.acceptance.support import make_settings
@@ -39,26 +39,22 @@ def make_board(tier: str) -> AtsBoard:
     return AtsBoard(ats="greenhouse", token="acme", tier=tier)
 
 
-def make_company(*, watchlisted: bool) -> Company:
-    return Company(name="Acme Robotics", watchlisted=watchlisted)
-
-
 @pytest.mark.parametrize("stored", list(BoardTier))
 def test_watchlisted_company_is_always_fast(stored: BoardTier) -> None:
     board = make_board(stored.value)
-    assert effective_tier(board, make_company(watchlisted=True)) is BoardTier.FAST
+    assert effective_tier(board, True) is BoardTier.FAST
 
 
 def test_normal_board_stays_normal() -> None:
-    assert effective_tier(make_board("normal"), make_company(watchlisted=False)) is BoardTier.NORMAL
+    assert effective_tier(make_board("normal"), False) is BoardTier.NORMAL
 
 
 def test_stale_board_stays_stale() -> None:
-    assert effective_tier(make_board("stale"), make_company(watchlisted=False)) is BoardTier.STALE
+    assert effective_tier(make_board("stale"), False) is BoardTier.STALE
 
 
 def test_a_stored_fast_value_counts_as_fast() -> None:
-    assert effective_tier(make_board("fast"), make_company(watchlisted=False)) is BoardTier.FAST
+    assert effective_tier(make_board("fast"), False) is BoardTier.FAST
 
 
 def test_default_intervals() -> None:

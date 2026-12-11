@@ -2,7 +2,7 @@ from datetime import timedelta
 
 import pytest
 
-from job_radar.db.api import Ats, AtsBoard, BoardTier, Company
+from job_radar.db.api import Ats, AtsBoard, BoardTier
 from job_radar.scheduler.api import (
     Queue,
     ScheduleSettings,
@@ -108,8 +108,8 @@ def board(tier: str) -> AtsBoard:
 
 
 @pytest.mark.parametrize("tier", ["normal", "stale", "fast"])
-def test_a_watchlisted_company_is_always_fast(tier: str) -> None:
-    assert effective_tier(board(tier), Company(name="Acme", watchlisted=True)) is BoardTier.FAST
+def test_a_watched_company_is_always_fast(tier: str) -> None:
+    assert effective_tier(board(tier), True) is BoardTier.FAST
 
 
 @pytest.mark.parametrize(
@@ -117,7 +117,7 @@ def test_a_watchlisted_company_is_always_fast(tier: str) -> None:
     [("normal", BoardTier.NORMAL), ("stale", BoardTier.STALE), ("fast", BoardTier.FAST)],
 )
 def test_other_companies_keep_the_stored_tier(stored: str, expected: BoardTier) -> None:
-    assert effective_tier(board(stored), Company(name="Acme", watchlisted=False)) is expected
+    assert effective_tier(board(stored), False) is expected
 
 
 def test_tier_intervals_come_from_the_settings() -> None:

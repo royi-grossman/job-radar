@@ -25,7 +25,7 @@ def test_show_prints_the_timetable_and_the_boards_due_per_queue(
     add_board(session, ats="comeet", token="d")
     assert cli.main(["schedule", "show"]) == 0
     out = capsys.readouterr().out
-    assert "fast tier (watchlisted companies): every 30 min" in out
+    assert "fast tier (watched companies): every 30 min" in out
     assert "normal tier: every 6 h" in out
     assert "stale tier: every 24 h" in out
     assert "company sync: daily at 03:00" in out
