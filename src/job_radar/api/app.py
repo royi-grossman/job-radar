@@ -91,7 +91,6 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
     async def bad_cursor(_: Request, exc: CursorError) -> JSONResponse:
         return JSONResponse({"detail": str(exc)}, status_code=400)
 
-    # Routes are added to the app itself (not as nested routers), so `app.routes` lists them all.
     for router in (jobs.router, companies.router, dashboard.router, labels.router, events.router):
-        app.router.routes.extend(router.routes)
+        app.include_router(router)
     return app
