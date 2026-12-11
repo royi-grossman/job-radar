@@ -4,6 +4,7 @@ from job_radar.db.engine import make_engine
 from job_radar.db.models import (
     NAMING_CONVENTION,
     SCHEMAS,
+    AppUser,
     AtsBoard,
     Base,
     BoardStatus,
@@ -11,6 +12,7 @@ from job_radar.db.models import (
     Company,
     CompanyChange,
     CompanySourceRow,
+    GoldenLabel,
     Outbox,
     Posting,
     PostingFacts,
@@ -19,6 +21,8 @@ from job_radar.db.models import (
     RunStatus,
     SourceCursor,
     SourceRun,
+    WatchedCompany,
+    WatchedPosting,
     metadata,
 )
 from job_radar.feeds.api import Ats
@@ -26,6 +30,7 @@ from job_radar.feeds.api import Ats
 __all__ = [
     "NAMING_CONVENTION",
     "SCHEMAS",
+    "AppUser",
     "Ats",
     "AtsBoard",
     "Base",
@@ -34,6 +39,7 @@ __all__ = [
     "Company",
     "CompanyChange",
     "CompanySourceRow",
+    "GoldenLabel",
     "Outbox",
     "Posting",
     "PostingFacts",
@@ -42,6 +48,8 @@ __all__ = [
     "RunStatus",
     "SourceCursor",
     "SourceRun",
+    "WatchedCompany",
+    "WatchedPosting",
     "make_engine",
     "metadata",
 ]
