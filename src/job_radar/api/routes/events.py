@@ -10,7 +10,7 @@ from typing import Any, Final
 from fastapi import APIRouter, Request
 from fastapi.responses import StreamingResponse
 
-from job_radar.api.stream import EventHub, StreamEvent, format_event
+from job_radar.api.stream import EventHub, format_event
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api")
@@ -36,13 +36,14 @@ def _find_server(app: object) -> Any:
     return None
 
 
-async def _messages(
-    hub: EventHub, queue: "asyncio.Queue[StreamEvent]", ping_seconds: float, server: Any
-) -> AsyncIterator[bytes]:
-    yield b"retry: 3000\n\n"
-    announced = False
-    last_sent = time.monotonic()
+async def _messages(hub: EventHub, ping_seconds: float, server: Any) -> AsyncIterator[bytes]:
+    # Subscribing here, not in the endpoint, means a client that leaves before the first read
+    # never registers, so nothing is left behind.
+    queue = hub.subscribe()
     try:
+        yield b"retry: 3000\n\n"
+        announced = False
+        last_sent = time.monotonic()
         while server is None or not server.should_exit:
             if not announced and hub.ready:
                 announced = True
@@ -73,9 +74,8 @@ async def stream_events(request: Request) -> StreamingResponse:
     state = request.app.state
     if not hasattr(state, "uvicorn_server"):
         state.uvicorn_server = _find_server(request.app)
-    queue = hub.subscribe()
     return StreamingResponse(
-        _messages(hub, queue, state.ping_seconds, state.uvicorn_server),
+        _messages(hub, state.ping_seconds, state.uvicorn_server),
         media_type="text/event-stream",
         headers=_HEADERS,
     )

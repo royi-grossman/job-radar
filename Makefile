@@ -81,7 +81,7 @@ scheduler-logs:
 
 # The HTTP API for the web UI, on localhost only. Needs `make up` first.
 api:
-	uv run uvicorn --factory job_radar.api.app:create_app --reload --host 127.0.0.1 --port 8000
+	uv run uvicorn --factory job_radar.api.app:create_app --reload --host 127.0.0.1 --port 8000 --timeout-graceful-shutdown 2
 
 # Rewrite openapi.json from the app; a test fails when the file is out of date.
 openapi:
