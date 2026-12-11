@@ -49,7 +49,7 @@ init-events:
 redrive:
 	uv run python -m job_radar.events.redrive $(TOPIC)
 
-SCHEDULER_SERVICES = worker-greenhouse worker-comeet worker-lever worker-control beat relay
+SCHEDULER_SERVICES = worker-greenhouse worker-comeet worker-lever worker-control beat relay classifier
 
 # The scheduler: four Celery workers (one per hiring system, plus one for the timetable
 # work), Beat and the relay, as containers in the `scheduler` profile. They need `make up`
@@ -63,6 +63,15 @@ scheduler-down:
 	$(COMPOSE) --profile scheduler stop $(SCHEDULER_SERVICES)
 	$(COMPOSE) --profile scheduler rm -f $(SCHEDULER_SERVICES)
 
+# Starts only the relay and the classifier (no Beat, no polling) and classifies the
+# posting.discovered events already waiting in the outbox. Needs `make up` first.
+classify-up:
+	$(COMPOSE) --profile scheduler up -d --build relay classifier
+
+classify-down:
+	$(COMPOSE) --profile scheduler stop relay classifier
+	$(COMPOSE) --profile scheduler rm -f relay classifier
+
 # After a code change under src/ (it is mounted into the containers, no rebuild).
 scheduler-restart:
 	$(COMPOSE) --profile scheduler restart $(or $(S),$(SCHEDULER_SERVICES))
@@ -70,4 +79,4 @@ scheduler-restart:
 scheduler-logs:
 	$(COMPOSE) --profile scheduler logs -f --tail=100 $(or $(S),$(SCHEDULER_SERVICES))
 
-.PHONY: install lint format type test check up down migrate init-storage init-events redrive scheduler-up scheduler-down scheduler-restart scheduler-logs
+.PHONY: install lint format type test check up down migrate init-storage init-events redrive scheduler-up scheduler-down classify-up classify-down scheduler-restart scheduler-logs

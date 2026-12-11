@@ -209,6 +209,19 @@ services:
       kafka:
         condition: service_healthy
 
+  # Turns posting.discovered events into stored posting facts (rules stage only).
+  classifier:
+    <<: *app
+    command: [python, -m, job_radar.classify.consumer]
+    environment:
+      RADAR_DB_CORE_URL: postgresql+psycopg://radar_core:${APP_CORE_PASSWORD:?set APP_CORE_PASSWORD in .env}@db:5432/${POSTGRES_DB:?set POSTGRES_DB in .env}
+      RADAR_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    depends_on:
+      db:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+
 volumes:
   pgdata:
   s3data:

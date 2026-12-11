@@ -213,6 +213,26 @@ class Posting(Base):
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
+class PostingFacts(Base):
+    """What the classifier found out about one golden posting (shared, no user)."""
+
+    __tablename__ = "posting_facts"
+    __table_args__ = (
+        Index("ix_posting_facts_role_family", "role_family"),
+        Index("ix_posting_facts_method", "method"),
+        {"schema": "core"},
+    )
+
+    posting_id: Mapped[int] = mapped_column(ForeignKey("core.posting.id"), primary_key=True)
+    role_family: Mapped[str] = mapped_column(Text)
+    min_years: Mapped[int | None] = mapped_column(Integer)
+    seniority: Mapped[str] = mapped_column(Text)
+    method: Mapped[str] = mapped_column(Text)
+    evidence: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    rules_version: Mapped[str] = mapped_column(Text)
+    classified_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
 class PostingSourceRow(Base):
     """One source's copy of a posting, as received."""
 

@@ -10,7 +10,7 @@ Everything runs in containers; you need Docker and Git, plus `uv` for the host c
 2. `make up` starts the infrastructure (Postgres, S3, Kafka, Redis), runs the migrations and
    creates the bucket and the Kafka topics. Run it before anything else.
 3. `make scheduler-up` builds the image and starts the scheduler: one Celery worker per hiring
-   system (greenhouse, comeet, lever), a worker for the timetable work, Beat and the relay.
+   system (greenhouse, comeet, lever), a worker for the timetable work, Beat, the relay and the classifier.
    Once boards are in the database, Beat polls the real job boards.
 
 The source in `src/` is mounted into the containers, so after a code change run
@@ -18,6 +18,8 @@ The source in `src/` is mounted into the containers, so after a code change run
 
 | Command | What it does |
 |---|---|
+| `make classify-up` | Starts only the relay and the classifier, which stores facts for the `posting.discovered` events already waiting (no polling) |
+| `make classify-down` | Stops the relay and the classifier |
 | `make scheduler-logs` | Follows the logs of the scheduler services; pick one with `S=worker-lever` |
 | `make scheduler-restart` | Restarts the scheduler services (optionally one, `S=beat`) |
 | `make scheduler-down` | Stops the scheduler services and leaves the infrastructure running |
