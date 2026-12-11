@@ -44,11 +44,14 @@ def test_handle_stores_facts_and_announces_once(migrated_db: MigratedDb) -> None
     )
     payloads = _outbox(migrated_db)
     assert len(payloads) == 1
+    with migrated_db.owner.connect() as conn:
+        company_id = conn.execute(
+            text("SELECT company_id FROM core.posting WHERE id = :p"), {"p": posting_id}
+        ).scalar_one()
     assert {k: v for k, v in payloads[0].items() if k in {"posting_id", "company_id"}} == {
         "posting_id": posting_id,
-        "company_id": payloads[0]["company_id"],
+        "company_id": company_id,
     }
-    assert payloads[0]["company_id"] is not None
 
 
 def test_handle_ignores_a_missing_posting(migrated_db: MigratedDb) -> None:

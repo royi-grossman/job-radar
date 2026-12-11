@@ -161,6 +161,29 @@ def test_a_failing_facts_insert_leaves_no_facts_and_no_event(migrated_db: Migrat
     assert classified_payloads(migrated_db.core) == []
 
 
+def test_a_failing_event_insert_leaves_no_facts(migrated_db: MigratedDb) -> None:
+    posting_id, company = _posting(migrated_db, "Senior Backend Engineer", SENIOR_BODY)
+    with migrated_db.owner.begin() as conn:
+        conn.execute(
+            text(
+                "CREATE FUNCTION ops.refuse_outbox() RETURNS trigger LANGUAGE plpgsql AS "
+                "$$ BEGIN RAISE EXCEPTION 'outbox insert refused'; END $$"
+            )
+        )
+        conn.execute(
+            text(
+                "CREATE TRIGGER refuse_outbox BEFORE INSERT ON ops.outbox "
+                "FOR EACH ROW EXECUTE FUNCTION ops.refuse_outbox()"
+            )
+        )
+    with Session(migrated_db.core) as session:
+        with pytest.raises(Exception, match="outbox insert refused"):
+            consumer.handle(session, discovered(posting_id, company))
+            session.flush()
+        session.rollback()
+    assert facts_rows(migrated_db.core) == []
+
+
 def _break_inserts(db: MigratedDb) -> None:
     with db.owner.begin() as conn:
         conn.execute(

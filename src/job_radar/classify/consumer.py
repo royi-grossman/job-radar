@@ -86,14 +86,16 @@ SPEC: Final = ConsumerSpec(CONSUMER_NAME, (Topic.POSTING_DISCOVERED,), handle)
 def main() -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     engine = make_engine(core_url_from_env())
-    runner = ConsumerRunner(SPEC, engine, EventSettings.from_env())
     stop = threading.Event()
     for signum in (signal.SIGINT, signal.SIGTERM):
         signal.signal(signum, lambda *_: stop.set())
     try:
-        runner.run(stop)
+        runner = ConsumerRunner(SPEC, engine, EventSettings.from_env())
+        try:
+            runner.run(stop)
+        finally:
+            runner.close()
     finally:
-        runner.close()
         engine.dispose()
     return 0
 
