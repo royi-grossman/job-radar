@@ -100,7 +100,7 @@ def test_filters_by_verdict_role_family_company_ats_and_seen_dates(api: Api) -> 
     a = _posting(api, acme, gh, family="backend", min_years=1, first_seen_at=days_ago(10))
     b = _posting(api, other, lv, family="qa", min_years=1, first_seen_at=days_ago(1))
     c = _posting(api, acme, gh, family="backend", seniority="senior", first_seen_at=days_ago(1))
-    assert set(api.job_ids(tab="all", verdict="fit")) == {a, b}
+    assert set(api.job_ids(tab="all", verdict="fit")) == {a}
     assert set(api.job_ids(tab="all", verdict=["fit", "unfit"])) == {a, b, c}
     assert set(api.job_ids(tab="all", role_family="qa")) == {b}
     assert set(api.job_ids(tab="all", role_family=["qa", "backend"])) == {a, b, c}

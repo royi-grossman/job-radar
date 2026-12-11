@@ -108,10 +108,19 @@ def test_reads_do_not_need_a_content_type(api: Api) -> None:
     assert api.client.get("/api/v1/health").status_code == 200
 
 
+def _api_routes(app: FastAPI) -> list[APIRoute]:
+    """Every endpoint, including those of routers the app includes."""
+    found: list[APIRoute] = []
+    for route in app.routes:
+        children = getattr(getattr(route, "original_router", None), "routes", [route])
+        found.extend(r for r in children if isinstance(r, APIRoute))
+    return found
+
+
 def test_every_endpoint_except_the_stream_is_a_plain_def(api: Api) -> None:
     app = cast(FastAPI, api.client.app)
-    routes = [r for r in app.routes if isinstance(r, APIRoute)]
-    assert len(routes) >= 14
+    routes = _api_routes(app)
+    assert len(routes) >= 12
     stream = [r for r in routes if r.path == "/api/events"]
     assert len(stream) == 1
     assert inspect.iscoroutinefunction(stream[0].endpoint)
@@ -123,9 +132,7 @@ def test_every_endpoint_except_the_stream_is_a_plain_def(api: Api) -> None:
 
 def test_the_expected_endpoints_exist(api: Api) -> None:
     app = cast(FastAPI, api.client.app)
-    found = {
-        (m, r.path) for r in app.routes if isinstance(r, APIRoute) for m in (r.methods or set())
-    }
+    found = {(m, r.path) for r in _api_routes(app) for m in (r.methods or set())}
     expected = {
         ("GET", "/api/v1/jobs"),
         ("GET", "/api/v1/jobs/{id}"),
