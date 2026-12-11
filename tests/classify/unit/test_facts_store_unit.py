@@ -71,6 +71,24 @@ def test_save_reports_new_then_unchanged_then_changed(migrated_db: MigratedDb) -
     assert _classified_at(migrated_db, posting_id) != first
 
 
+def test_an_evidence_only_difference_counts_as_a_change(migrated_db: MigratedDb) -> None:
+    posting_id = _posting(migrated_db)
+    with Session(migrated_db.core) as session, session.begin():
+        save_facts(session, posting_id, FACTS)
+    moved = Facts(
+        FACTS.role_family,
+        FACTS.min_years,
+        FACTS.seniority,
+        FACTS.method,
+        (Evidence("min_years", Field.BODY, 10, 18, "3+ years"),),
+        FACTS.version,
+    )
+    with Session(migrated_db.core) as session, session.begin():
+        assert save_facts(session, posting_id, moved) is True
+    with Session(migrated_db.core) as session:
+        assert load_facts(session, posting_id) == moved
+
+
 def test_evidence_round_trips_and_none_years_are_kept(migrated_db: MigratedDb) -> None:
     posting_id = _posting(migrated_db)
     facts = Facts(

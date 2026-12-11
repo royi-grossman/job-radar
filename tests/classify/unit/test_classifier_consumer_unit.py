@@ -3,6 +3,7 @@
 import time
 from typing import Any
 
+import pytest
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -14,8 +15,21 @@ from tests.classify.unit.test_facts_store_unit import _posting
 from tests.conftest import MigratedDb
 
 
-def _event(posting_id: int) -> Event:
-    return Event(1, Topic.POSTING_DISCOVERED, str(posting_id), {"posting_id": posting_id}, 0, False)
+def _event(posting_id: int, *, replay: bool = False) -> Event:
+    return Event(
+        1, Topic.POSTING_DISCOVERED, str(posting_id), {"posting_id": posting_id}, 0, replay
+    )
+
+
+@pytest.mark.parametrize("replay", [False, True])
+def test_the_classified_event_carries_the_replay_flag(
+    migrated_db: MigratedDb, replay: bool
+) -> None:
+    posting_id = _posting(migrated_db, "Senior Backend Engineer")
+    with Session(migrated_db.core) as session, session.begin():
+        handle(session, _event(posting_id, replay=replay))
+    (payload,) = _outbox(migrated_db)
+    assert payload["replay"] is replay
 
 
 def _outbox(db: MigratedDb) -> list[dict[str, Any]]:

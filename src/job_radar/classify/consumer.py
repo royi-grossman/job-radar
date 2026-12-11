@@ -75,6 +75,7 @@ def handle(session: Session, event: Event) -> None:
             Topic.POSTING_CLASSIFIED,
             str(posting_id),
             {"posting_id": posting_id, "company_id": stored.company_id},
+            replay=event.replay,
         )
     log.debug("posting %s: %s", posting_id, "changed" if changed else "unchanged")
     _progress.add(changed=changed, missing=False)
