@@ -79,4 +79,12 @@ scheduler-restart:
 scheduler-logs:
 	$(COMPOSE) --profile scheduler logs -f --tail=100 $(or $(S),$(SCHEDULER_SERVICES))
 
-.PHONY: install lint format type test check up down migrate init-storage init-events redrive scheduler-up scheduler-down classify-up classify-down scheduler-restart scheduler-logs
+# The HTTP API for the web UI, on localhost only. Needs `make up` first.
+api:
+	uv run uvicorn --factory job_radar.api.app:create_app --reload --host 127.0.0.1 --port 8000
+
+# Rewrite openapi.json from the app; a test fails when the file is out of date.
+openapi:
+	uv run python -m job_radar.api.openapi > openapi.json
+
+.PHONY: install lint format type test check up down migrate init-storage init-events redrive scheduler-up scheduler-down classify-up classify-down scheduler-restart scheduler-logs api openapi
