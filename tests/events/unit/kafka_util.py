@@ -3,11 +3,21 @@
 import time
 from dataclasses import dataclass
 
-from confluent_kafka import Consumer, ConsumerGroupTopicPartitions, TopicPartition
+from confluent_kafka import (
+    Consumer,
+    ConsumerGroupTopicPartitions,
+    KafkaError,
+    KafkaException,
+    TopicPartition,
+)
 from confluent_kafka.admin import AdminClient
 from confluent_kafka.cimpl import NewTopic
 
 from job_radar.events.api import EventSettings
+from job_radar.events.redrive import LEADER_PENDING
+
+LEADER_WAIT_SECONDS = 10.0
+RETRY_SECONDS = 0.2
 
 
 @dataclass(slots=True, frozen=True)
@@ -30,6 +40,19 @@ def create_topics(settings: EventSettings, names: dict[str, int]) -> None:
         future.result(30)
 
 
+def _watermarks(consumer: Consumer, tp: TopicPartition) -> tuple[int, int]:
+    """Low and high offsets; retries while a new topic's partition has no leader yet."""
+    deadline = time.monotonic() + LEADER_WAIT_SECONDS
+    while True:
+        try:
+            return consumer.get_watermark_offsets(tp, timeout=10)
+        except KafkaException as exc:
+            error: KafkaError = exc.args[0]
+            if error.code() not in LEADER_PENDING or time.monotonic() >= deadline:
+                raise
+            time.sleep(RETRY_SECONDS)
+
+
 def read_topic(settings: EventSettings, topic: str) -> list[Msg]:
     """Every message currently in the topic, partition by partition."""
     consumer = Consumer(
@@ -43,7 +66,7 @@ def read_topic(settings: EventSettings, topic: str) -> list[Msg]:
         meta = consumer.list_topics(topic, timeout=10).topics[topic]
         messages: list[Msg] = []
         for partition in sorted(meta.partitions):
-            low, high = consumer.get_watermark_offsets(TopicPartition(topic, partition), timeout=10)
+            low, high = _watermarks(consumer, TopicPartition(topic, partition))
             if high <= low:
                 continue
             consumer.assign([TopicPartition(topic, partition, low)])

@@ -23,6 +23,7 @@ from job_radar.companies.api import (
     SyncAlreadyRunning,
     TechmapRepo,
     TechmapSyncError,
+    rebuild_companies,
     sync_techmap,
 )
 from job_radar.db.api import Ats, AtsBoard, BoardStatus, Company, make_engine
@@ -107,12 +108,23 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
-def _sync_companies(args: argparse.Namespace) -> int:
+def _techmap_repo(args: argparse.Namespace) -> TechmapRepo:
     url = os.environ.get("RADAR_TECHMAP_URL") or DEFAULT_TECHMAP_URL
     path = args.path or Path(os.environ.get("RADAR_TECHMAP_PATH") or DEFAULT_TECHMAP_PATH)
+    return TechmapRepo(url, path)
+
+
+def _sync_companies(args: argparse.Namespace) -> int:
     with _database() as session_factory, session_factory() as session:
-        summary = sync_techmap(session, TechmapRepo(url, path), _now())
+        summary = sync_techmap(session, _techmap_repo(args), _now())
     print("sync-companies: " + " ".join(f"{k}={v}" for k, v in asdict(summary).items()))
+    return EXIT_OK
+
+
+def _companies_rebuild(args: argparse.Namespace) -> int:
+    with _database() as session_factory, session_factory() as session:
+        summary = rebuild_companies(session, _techmap_repo(args), _now())
+    print("companies rebuild: " + " ".join(f"{k}={v}" for k, v in asdict(summary).items()))
     return EXIT_OK
 
 
@@ -252,6 +264,14 @@ def build_parser() -> argparse.ArgumentParser:
     sync = commands.add_parser("sync-companies", help="update companies and boards from techmap")
     sync.add_argument("--path", type=Path, help="where the techmap clone lives")
     sync.set_defaults(handler=_sync_companies)
+
+    companies = commands.add_parser("companies", help="maintain company records")
+    company_commands = companies.add_subparsers(dest="companies_command", required=True)
+    rebuild = company_commands.add_parser(
+        "rebuild", help="re-read the stored company files and repair the company records"
+    )
+    rebuild.add_argument("--path", type=Path, help="where the techmap clone lives")
+    rebuild.set_defaults(handler=_companies_rebuild)
 
     check = commands.add_parser("check-boards", help="check the names of boards waiting for review")
     check.add_argument("--limit", type=_positive_int, help="check at most this many boards")

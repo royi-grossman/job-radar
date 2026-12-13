@@ -5,7 +5,7 @@ import json
 import pytest
 
 from job_radar.feeds.api import Ats
-from tests.companies.acceptance.support import NOW, Env, Upstream, at, company, number
+from tests.companies.acceptance.support import CATEGORY, NOW, Env, Upstream, at, company, number
 
 pytestmark = pytest.mark.integration
 
@@ -17,9 +17,9 @@ def seed(upstream: Upstream) -> str:
         A,
         company(
             "Acme Robotics",
-            category="Robotics",
+            categoryId=CATEGORY["Robotics"],
             size="m",
-            website="https://www.Acme-Robotics.example.com/x",
+            websiteUrl="https://www.Acme-Robotics.example.com/x",
             careersUrl="https://acme-robotics.example.com/careers",
             isActive=True,
             description="Invented robots.",
@@ -157,13 +157,13 @@ def test_a_second_sync_of_the_same_head_changes_nothing(env: Env, upstream: Upst
 def test_a_file_with_the_same_content_in_new_formatting_is_unchanged(
     env: Env, upstream: Upstream
 ) -> None:
-    upstream.put(A, {"name": "Acme", "category": "Robotics", "size": "m"})
+    upstream.put(A, {"name": "Acme", "categoryId": 1, "size": "m"})
     upstream.commit("first")
     env.sync(at(0))
     before = env.snapshot()
     upstream.put_raw(
         f"companies/{A}.json",
-        json.dumps({"size": "m", "category": "Robotics", "name": "Acme"}, indent=4).encode(),
+        json.dumps({"size": "m", "categoryId": 1, "name": "Acme"}, indent=4).encode(),
     )
     head = upstream.commit("reformat")
 
@@ -183,9 +183,9 @@ def test_a_modified_file_supersedes_the_source_row_and_logs_each_changed_field(
         A,
         company(
             "Acme Robotics Group",
-            category="Automation",
+            categoryId=CATEGORY["Automation"],
             size="l",
-            website="https://acme-group.example.org",
+            websiteUrl="https://acme-group.example.org",
             careersUrl="https://acme-group.example.org/jobs",
             isActive=False,
             description="Invented robots.",
@@ -241,10 +241,10 @@ def test_a_change_to_a_field_we_do_not_store_makes_a_new_version_but_no_change_r
 
 
 def test_only_the_changed_field_is_logged(env: Env, upstream: Upstream) -> None:
-    upstream.put(A, company("Acme", category="Robotics", size="m"))
+    upstream.put(A, company("Acme", categoryId=CATEGORY["Robotics"], size="m"))
     upstream.commit("first")
     env.sync(at(0))
-    upstream.put(A, company("Acme", category="Robotics", size="s"))
+    upstream.put(A, company("Acme", categoryId=CATEGORY["Robotics"], size="s"))
     upstream.commit("edit")
 
     env.sync(at(1))
@@ -255,7 +255,7 @@ def test_only_the_changed_field_is_logged(env: Env, upstream: Upstream) -> None:
 def test_a_modified_file_that_becomes_invalid_leaves_the_company_as_it_was(
     env: Env, upstream: Upstream
 ) -> None:
-    upstream.put(A, company("Acme", category="Robotics"))
+    upstream.put(A, company("Acme", categoryId=CATEGORY["Robotics"]))
     upstream.commit("first")
     env.sync(at(0))
     before = env.snapshot()
@@ -275,13 +275,13 @@ def test_added_modified_deleted_renamed_and_non_json_files_in_one_incremental_sy
 ) -> None:
     body = company("Renamed Co", description="x " * 200)
     upstream.put(A, company("Acme"))
-    upstream.put(B, company("Zebra Labs", category="Old"))
+    upstream.put(B, company("Zebra Labs", categoryId=CATEGORY["Old"]))
     upstream.put(C, company("Gone Inc"))
     upstream.put(D, body)
     first = upstream.commit("first")
     env.sync(at(0))
     upstream.put(E, company("Brand New"))  # added
-    upstream.put(B, company("Zebra Labs", category="New"))  # modified
+    upstream.put(B, company("Zebra Labs", categoryId=CATEGORY["New"]))  # modified
     upstream.delete(f"companies/{C}.json")  # deleted
     upstream.rename(D, number(6))  # renamed
     upstream.put_raw("companies/notes.txt", b"hello")  # non-json
@@ -350,12 +350,12 @@ def test_a_deleted_file_that_was_never_stored_is_not_a_problem(
 
 
 def test_replaying_from_an_older_cursor_is_a_no_op(env: Env, upstream: Upstream) -> None:
-    upstream.put(A, company("Acme", category="Old"))
+    upstream.put(A, company("Acme", categoryId=CATEGORY["Old"]))
     upstream.put(B, company("Zebra Labs", boards="x"))
     upstream.put(C, company("Gone Inc"))
     first = upstream.commit("first")
     env.sync(at(0))
-    upstream.put(A, company("Acme", category="New", greenhouseId="acmegh"))
+    upstream.put(A, company("Acme", categoryId=CATEGORY["New"], greenhouseId="acmegh"))
     upstream.put(D, company("Brand New"))
     upstream.delete(f"companies/{C}.json")
     head = upstream.commit("changes")

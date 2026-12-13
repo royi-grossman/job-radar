@@ -4,7 +4,7 @@ import pytest
 
 from job_radar.db.api import BoardStatus
 from job_radar.feeds.api import Ats
-from tests.companies.acceptance.support import Env, Upstream, at, company, number
+from tests.companies.acceptance.support import CATEGORY, Env, Upstream, at, company, number
 
 pytestmark = pytest.mark.integration
 
@@ -54,12 +54,12 @@ def test_malformed_comeet_ids_and_empty_ids_create_no_board_and_do_not_stop_the_
 def test_a_board_that_exists_for_the_same_company_is_kept_as_it_is(
     env: Env, upstream: Upstream
 ) -> None:
-    upstream.put(A, company("Acme", greenhouseId="acmegh", category="Old"))
+    upstream.put(A, company("Acme", greenhouseId="acmegh", categoryId=CATEGORY["Old"]))
     upstream.commit("first")
     env.sync(at(0))
     board_id = env.board_of(Ats.GREENHOUSE, "acmegh")["id"]
     env.set_board_status(board_id, BoardStatus.OK)
-    upstream.put(A, company("Acme", greenhouseId="acmegh", category="New"))
+    upstream.put(A, company("Acme", greenhouseId="acmegh", categoryId=CATEGORY["New"]))
     upstream.commit("edit")
 
     summary = env.sync(at(1))

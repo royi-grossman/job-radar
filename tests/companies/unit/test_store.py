@@ -36,9 +36,9 @@ def test_first_sync_creates_companies_source_rows_and_cursor(
 ) -> None:
     upstream.write(
         "000000001",
-        category="Cyber",
+        categoryId=1,
         size="s",
-        website="https://www.Acme.example.com",
+        websiteUrl="https://www.Acme.example.com",
         careersUrl="https://acme.example.com/jobs",
         isActive=True,
     )

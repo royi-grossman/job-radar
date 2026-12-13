@@ -1,0 +1,25 @@
+{
+  "name": "Acme Robotics",
+  "description": "Invented company that builds warehouse robots.",
+  "categoryId": 3,
+  "size": "m",
+  "logoFile": "000000001.png",
+  "websiteUrl": "https://www.acme-robotics.example.com/about",
+  "careersUrl": "https://acme-robotics.example.com/careers",
+  "linkedinId": "acme-robotics-example",
+  "linkedinNum": 1000001,
+  "crunchbaseId": "acme-robotics-example",
+  "ivcId": "00000000-0000-0000-0000-000000000001",
+  "finderId": "acme-robotics-example",
+  "xId": "acme_example",
+  "facebookId": "acme.robotics.example",
+  "breezyId": "acme-robotics-example",
+  "comeetId": "acme/12.345",
+  "greenhouseId": "acmeroboticsexample",
+  "leverId": "acme-robotics-example",
+  "addresses": [
+    { "city": "Tel Aviv", "street": "1 Example Street", "country": "IL" }
+  ],
+  "isMultinational": false,
+  "isActive": true
+}

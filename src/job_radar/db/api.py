@@ -25,6 +25,7 @@ from job_radar.db.models import (
     WatchedPosting,
     metadata,
 )
+from job_radar.db.schema import SchemaMismatch, require_current_schema
 from job_radar.feeds.api import Ats
 
 __all__ = [
@@ -46,10 +47,12 @@ __all__ = [
     "PostingSourceRow",
     "ProcessedEvent",
     "RunStatus",
+    "SchemaMismatch",
     "SourceCursor",
     "SourceRun",
     "WatchedCompany",
     "WatchedPosting",
     "make_engine",
     "metadata",
+    "require_current_schema",
 ]

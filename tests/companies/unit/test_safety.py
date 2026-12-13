@@ -64,11 +64,11 @@ def test_interrupt_marks_the_run_failed_with_counts_so_far(
     real = store_companies
     calls: list[int] = []
 
-    def interrupted(*args: Any) -> Any:
+    def interrupted(*args: Any, **kwargs: Any) -> Any:
         calls.append(1)
         if len(calls) == 2:
             raise KeyboardInterrupt
-        return real(*args)
+        return real(*args, **kwargs)
 
     monkeypatch.setattr("job_radar.companies.sync.store_companies", interrupted)
     with pytest.raises(KeyboardInterrupt):

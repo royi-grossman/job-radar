@@ -1,7 +1,7 @@
 """``sync_techmap``: bring the database up to date with the techmap repository."""
 
 import logging
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from datetime import datetime
@@ -61,8 +61,19 @@ class _Counts:
     board_conflicts: int = 0
 
 
+@dataclass(slots=True, frozen=True)
+class _Sectors:
+    """The category names of one run, and the unknown ids already reported."""
+
+    names: Mapping[str, str]
+    warned: set[str]
+
+
 def _read_batch(
-    repo: TechmapRepo, batch: tuple[tuple[FileChange, str], ...], counts: _Counts
+    repo: TechmapRepo,
+    batch: tuple[tuple[FileChange, str], ...],
+    sectors: _Sectors,
+    counts: _Counts,
 ) -> tuple[list[TechmapCompany], list[str]]:
     """Parse the batch's added and modified files, one at a time; list the deleted numbers."""
     parsed: list[TechmapCompany] = []
@@ -72,7 +83,9 @@ def _read_batch(
             deleted.append(number)
             continue
         try:
-            parsed.append(parse_company_file(number, repo.read(number)))
+            parsed.append(
+                parse_company_file(number, repo.read(number), sectors.names, warned=sectors.warned)
+            )
         except InvalidCompanyFile as exc:
             counts.invalid += 1
             log.warning("skipping company file %s: %s", number, exc)
@@ -85,10 +98,11 @@ def _apply_batch(
     batch: tuple[tuple[FileChange, str], ...],
     head: str,
     now: datetime,
+    sectors: _Sectors,
     counts: _Counts,
 ) -> None:
-    parsed, deleted = _read_batch(repo, batch, counts)
-    stored, skipped = store_companies(session, parsed, head, now)
+    parsed, deleted = _read_batch(repo, batch, sectors, counts)
+    stored, skipped = store_companies(session, parsed, head, now, sectors_known=bool(sectors.names))
     counts.unchanged += skipped
     boards = sync_boards(session, stored)
     counts.boards_created += boards.created
@@ -140,7 +154,7 @@ def _save_cursor(session: Session, head: str, now: datetime) -> None:
 
 
 @contextmanager
-def _sync_lock(session: Session) -> Iterator[None]:
+def sync_lock(session: Session) -> Iterator[None]:
     """Hold a Postgres advisory lock for the whole sync, on a connection of its own.
 
     A session gives its connection back after every commit, so the lock needs a separate one.
@@ -171,7 +185,7 @@ def sync_techmap(
     idempotent, so a repeat is safe. Only one sync runs at a time: a second raises
     ``SyncAlreadyRunning`` without touching any data.
     """
-    with _sync_lock(session):
+    with sync_lock(session):
         return _sync_locked(session, repo, now, batch_size)
 
 
@@ -186,9 +200,10 @@ def _sync_locked(
     try:
         cursor = session.get(SourceCursor, SOURCE_KEY)
         snapshot = repo.sync(cursor.cursor if cursor is not None else None)
+        sectors = _Sectors(repo.categories(), set())
         batches = list(batched(_ordered_changes(session, snapshot), batch_size))
         for index, batch in enumerate(batches):
-            _apply_batch(session, repo, batch, snapshot.head, now, counts)
+            _apply_batch(session, repo, batch, snapshot.head, now, sectors, counts)
             if index == len(batches) - 1:
                 _save_cursor(session, snapshot.head, now)
             session.commit()
