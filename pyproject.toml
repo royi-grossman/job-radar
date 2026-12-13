@@ -15,7 +15,7 @@ dependencies = [
     "httpx>=0.29.0",
     "psycopg[binary]>=3.3.9",
     "rapidfuzz>=3.14.7",
-    "sqlalchemy>=2",
+    "sqlalchemy>=2.1.10",
     "uvicorn>=0.56.0",
 ]
 
