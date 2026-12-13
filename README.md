@@ -25,6 +25,11 @@ The source in `src/` is mounted into the containers, so after a code change run
 | `make scheduler-down` | Stops the scheduler services and leaves the infrastructure running |
 | `make api` | Runs the HTTP API on `127.0.0.1:8000` with reload (needs `make up` first) |
 | `make openapi` | Rewrites `openapi.json`, the API schema the web UI generates its types from |
+| `make web-install` | Installs the web app's dependencies (needs Node, version in `web/.nvmrc`) |
+| `make web` | Runs the web app's dev server on `127.0.0.1:5173` (needs `make api`) |
+| `make web-build` | Builds the web app, which `make api` then serves on `127.0.0.1:8000` |
+| `make web-check` | Checks the generated types, type-checks, lints, tests and builds the web app |
+| `make types` | Rewrites `openapi.json` and the web app's types from it |
 | `make down` | Stops everything; the data volumes are kept |
 
 Never run more than one Beat: a second one makes every task run twice.

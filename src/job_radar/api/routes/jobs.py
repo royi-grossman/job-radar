@@ -189,9 +189,7 @@ def _filters(
             ]
         case Tab.WATCHLIST:
             # Hand-added postings show whatever their state; a watched company's follow the
-            # normal defaults.
-            # Postings the classifier has not seen yet stay on All.
-            where.append(not_(j.facts_missing))
+            # normal defaults. Postings the classifier has not seen yet are listed too.
             where.append(or_(j.watched_posting, and_(j.watched_company, *defaults)))
         case Tab.ALL:
             where += defaults
