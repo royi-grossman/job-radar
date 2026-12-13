@@ -17,15 +17,15 @@ from job_radar.feeds.api import Ats
 
 def parse(data: Any, num: str = "000012345") -> TechmapCompany:
     raw = data if isinstance(data, bytes) else json.dumps(data, ensure_ascii=False).encode()
-    return parse_company_file(num, raw)
+    return parse_company_file(num, raw, {"1": "Robotics"})
 
 
 FULL = {
     "name": "Acme Robotics",
     "description": "Invented robots.",
-    "category": "Robotics",
+    "categoryId": 1,
     "size": "m",
-    "website": "https://www.Acme-Robotics.example.com/about",
+    "websiteUrl": "https://www.Acme-Robotics.example.com/about",
     "careersUrl": "https://acme-robotics.example.com/careers",
     "isActive": True,
     "comeetId": "acme/12.345",
@@ -112,7 +112,7 @@ def test_other_sizes_become_none(size: Any) -> None:
     ],
 )
 def test_website_becomes_a_bare_lower_case_domain(website: Any, domain: str | None) -> None:
-    assert parse({"name": "Acme", "website": website}).domain == domain
+    assert parse({"name": "Acme", "websiteUrl": website}).domain == domain
 
 
 @pytest.mark.parametrize("flag", [True, False])
@@ -170,7 +170,7 @@ def test_empty_board_ids_make_no_board(value: Any) -> None:
 )
 def test_files_without_a_usable_name_are_invalid(raw: bytes) -> None:
     with pytest.raises(InvalidCompanyFile):
-        parse_company_file("000000001", raw)
+        parse_company_file("000000001", raw, {})
 
 
 def test_parsed_companies_are_immutable() -> None:

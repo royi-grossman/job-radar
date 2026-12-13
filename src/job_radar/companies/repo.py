@@ -1,12 +1,13 @@
 """The local clone of the techmap repository: clone, fetch and the list of changed files."""
 
+import json
 import logging
 import os
 import re
 import shutil
 import stat
 import subprocess
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
 
 from job_radar.companies.models import FileChange, RepoSnapshot, TechmapSyncError
@@ -65,6 +66,27 @@ class TechmapRepo:
     def read(self, company_number: str) -> bytes:
         """The bytes of one company file in the current checkout."""
         return self.company_file(company_number).read_bytes()
+
+    def has_clone(self) -> bool:
+        return (self.path / ".git").exists()
+
+    def categories(self) -> Mapping[str, str]:
+        """Sector names by category id, from ``categories.json`` in the current checkout.
+
+        A missing or unusable file gives an empty mapping and one warning.
+        """
+        source = self.path / "categories.json"
+        try:
+            data = json.loads(source.read_bytes())
+        except (OSError, ValueError) as exc:
+            log.warning("cannot read %s (%s); sectors are left as they are", source, exc)
+            return {}
+        if not isinstance(data, dict) or not all(
+            isinstance(name, str) and name.strip() for name in data.values()
+        ):
+            log.warning("%s is not a map of names; sectors are left as they are", source)
+            return {}
+        return {key: name.strip() for key, name in data.items()}
 
     def _git(self, *args: str, cwd: Path | None = None, check: bool = True) -> str:
         command = ["git", *args]

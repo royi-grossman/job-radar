@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from job_radar.companies.api import FileChange, RepoSnapshot, TechmapRepo, TechmapSyncError
-from tests.companies.acceptance.support import Upstream, company, number, run_git
+from tests.companies.acceptance.support import CATEGORY, Upstream, company, number, run_git
 
 A, B, C, D, E = (number(i) for i in (1, 2, 3, 4, 5))
 
@@ -16,7 +16,7 @@ def changes(snapshot: RepoSnapshot) -> set[tuple[FileChange, str]]:
 
 def seeded(upstream: Upstream) -> str:
     for num in (A, B, C):
-        upstream.put(num, company(f"Company {num}", category="Invented"))
+        upstream.put(num, company(f"Company {num}", categoryId=CATEGORY["Invented"]))
     return upstream.commit("first")
 
 
@@ -116,7 +116,7 @@ def test_a_cursor_gives_only_the_files_changed_since_then(
     first = seeded(upstream)
     TechmapRepo(upstream.url, clone_path).sync(None)
     upstream.put(D, company("Company D"))  # added
-    upstream.put(B, company("Company B", category="Changed"))  # modified
+    upstream.put(B, company("Company B", categoryId=CATEGORY["Changed"]))  # modified
     upstream.delete(f"companies/{C}.json")  # deleted
     upstream.put_raw("companies/notes.txt", b"hello")  # not json
     upstream.put_raw("docs/readme.json", b"{}")  # outside companies/
@@ -134,7 +134,7 @@ def test_a_cursor_gives_only_the_files_changed_since_then(
 
 
 def test_a_rename_is_one_deletion_and_one_addition(upstream: Upstream, clone_path: Path) -> None:
-    body = company("Company A", description="x " * 200, category="Invented")
+    body = company("Company A", description="x " * 200, categoryId=CATEGORY["Invented"])
     upstream.put(A, body)
     first = upstream.commit("first")
     TechmapRepo(upstream.url, clone_path).sync(None)
@@ -153,7 +153,7 @@ def test_a_renamed_and_slightly_edited_file_is_still_a_deletion_and_an_addition(
     first = upstream.commit("first")
     TechmapRepo(upstream.url, clone_path).sync(None)
     upstream.rename(A, E)
-    upstream.put(E, company("Company A", description="x " * 200, category="New"))
+    upstream.put(E, company("Company A", description="x " * 200, categoryId=CATEGORY["New"]))
     upstream.commit("rename and edit")
 
     snapshot = TechmapRepo(upstream.url, clone_path).sync(first)
@@ -166,12 +166,12 @@ def test_changes_over_several_commits_are_one_net_change_per_file(
 ) -> None:
     first = seeded(upstream)
     TechmapRepo(upstream.url, clone_path).sync(None)
-    upstream.put(B, company("Company B", category="One"))
+    upstream.put(B, company("Company B", categoryId=CATEGORY["One"]))
     upstream.commit("one")
-    upstream.put(B, company("Company B", category="Two"))
+    upstream.put(B, company("Company B", categoryId=CATEGORY["Two"]))
     upstream.put(D, company("Company D"))
     upstream.commit("two")
-    upstream.put(D, company("Company D", category="Later"))
+    upstream.put(D, company("Company D", categoryId=CATEGORY["Later"]))
     head = upstream.commit("three")
 
     snapshot = TechmapRepo(upstream.url, clone_path).sync(first)
@@ -210,7 +210,7 @@ def test_a_cursor_older_than_the_shallow_clone_is_followed_by_deepening_the_hist
     upstream: Upstream, clone_path: Path
 ) -> None:
     first = seeded(upstream)
-    upstream.put(B, company("Company B", category="Changed"))
+    upstream.put(B, company("Company B", categoryId=CATEGORY["Changed"]))
     upstream.commit("two")
     upstream.put(D, company("Company D"))
     upstream.commit("three")

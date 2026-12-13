@@ -29,6 +29,25 @@ IDENTITY = {
 }
 
 
+# Sector names of the fake repository's ``categories.json``, and the ids by name.
+SECTORS = (
+    "Robotics",
+    "Invented",
+    "Changed",
+    "One",
+    "Two",
+    "Later",
+    "Old",
+    "New",
+    "Automation",
+    "Cyber",
+    "Three",
+    "Four",
+)
+CATEGORY = {name: number for number, name in enumerate(SECTORS, start=1)}
+CATEGORIES_JSON = json.dumps({str(number): name for name, number in CATEGORY.items()})
+
+
 def at(hours: int) -> datetime:
     return NOW + timedelta(hours=hours)
 
@@ -64,6 +83,7 @@ class Upstream:
         run_git(path, "init", "-q", "-b", "main")
         run_git(path, "config", "core.autocrlf", "false")
         (path / "companies").mkdir()
+        self.put_raw("categories.json", CATEGORIES_JSON.encode())
 
     @property
     def url(self) -> str:

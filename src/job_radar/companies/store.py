@@ -27,6 +27,13 @@ GOLDEN_FIELDS: tuple[str, ...] = (
 _FIELD_SOURCES = dict.fromkeys(GOLDEN_FIELDS, SOURCE_KEY)
 
 
+def golden_fields(*, sectors_known: bool) -> tuple[str, ...]:
+    """The golden fields to compare and overwrite; without sector names, not the sector."""
+    if sectors_known:
+        return GOLDEN_FIELDS
+    return tuple(f for f in GOLDEN_FIELDS if f != "category")
+
+
 @dataclass(slots=True, frozen=True)
 class Stored:
     """A company whose file was saved as a new source row version.
@@ -76,11 +83,17 @@ def _change_rows(
 
 
 def store_companies(
-    session: Session, parsed: Sequence[TechmapCompany], version: str, now: datetime
+    session: Session,
+    parsed: Sequence[TechmapCompany],
+    version: str,
+    now: datetime,
+    *,
+    sectors_known: bool = True,
 ) -> tuple[list[Stored], int]:
     """Save parsed companies; returns those that got a new version, and how many were skipped.
 
-    A company whose file equals its current source row is skipped. Never commits.
+    A company whose file equals its current source row is skipped. With ``sectors_known``
+    false the stored sector of an existing company is kept. Never commits.
     """
     if not parsed:
         return [], 0
@@ -112,12 +125,13 @@ def store_companies(
             ).where(Company.company_number.in_([company.company_number for company in todo]))
         )
     }
+    updatable = golden_fields(sectors_known=sectors_known)
     field_changes: dict[str, tuple[str, ...]] = {}
     for company in todo:
         row = existing.get(company.company_number)
         if row is not None:
             field_changes[company.company_number] = tuple(
-                f for f in GOLDEN_FIELDS if getattr(row, f) != getattr(company, f)
+                f for f in updatable if getattr(row, f) != getattr(company, f)
             )
     to_write = [
         company
@@ -125,7 +139,7 @@ def store_companies(
         if company.company_number not in existing or field_changes[company.company_number]
     ]
     ids = {number: row.id for number, row in existing.items()}
-    ids.update(_upsert_golden(session, to_write, now))
+    ids.update(_upsert_golden(session, to_write, updatable, now))
     stale = [
         current[company.company_number].id for company in todo if company.company_number in current
     ]
@@ -168,7 +182,10 @@ def store_companies(
 
 
 def _upsert_golden(
-    session: Session, companies: Sequence[TechmapCompany], now: datetime
+    session: Session,
+    companies: Sequence[TechmapCompany],
+    updatable: tuple[str, ...],
+    now: datetime,
 ) -> dict[str, int]:
     """Insert or update the golden rows in one statement; returns ids by company number."""
     if not companies:
@@ -188,7 +205,7 @@ def _upsert_golden(
     upsert = stmt.on_conflict_do_update(
         index_elements=[Company.company_number],
         set_={
-            **{f: getattr(stmt.excluded, f) for f in GOLDEN_FIELDS},
+            **{f: getattr(stmt.excluded, f) for f in updatable},
             "field_sources": Company.field_sources.op("||")(stmt.excluded.field_sources),
             "updated_at": stmt.excluded.updated_at,
         },

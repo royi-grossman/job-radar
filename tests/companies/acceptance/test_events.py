@@ -4,7 +4,7 @@ from collections import Counter
 
 import pytest
 
-from tests.companies.acceptance.support import Env, Upstream, at, company, number
+from tests.companies.acceptance.support import CATEGORY, Env, Upstream, at, company, number
 
 pytestmark = pytest.mark.integration
 
@@ -31,12 +31,12 @@ def test_first_sync_writes_one_event_per_created_company(env: Env, upstream: Ups
 def test_a_modified_company_gets_one_event_and_unchanged_ones_none(
     env: Env, upstream: Upstream
 ) -> None:
-    upstream.put(A, company("Acme", category="Old"))
+    upstream.put(A, company("Acme", categoryId=CATEGORY["Old"]))
     upstream.put(B, company("Zebra"))
     upstream.commit("first")
     env.sync(at(0))
     before = len(env.events())
-    upstream.put(A, company("Acme", category="New"))
+    upstream.put(A, company("Acme", categoryId=CATEGORY["New"]))
     upstream.commit("edit")
 
     env.sync(at(1))
@@ -48,12 +48,12 @@ def test_a_modified_company_gets_one_event_and_unchanged_ones_none(
 def test_several_commits_to_one_company_between_syncs_give_one_event(
     env: Env, upstream: Upstream
 ) -> None:
-    upstream.put(A, company("Acme", category="One"))
+    upstream.put(A, company("Acme", categoryId=CATEGORY["One"]))
     upstream.commit("first")
     env.sync(at(0))
     before = len(env.events())
     for category in ("Two", "Three", "Four"):
-        upstream.put(A, company("Acme", category=category))
+        upstream.put(A, company("Acme", categoryId=CATEGORY[category]))
         upstream.commit(category)
 
     env.sync(at(1))
@@ -79,13 +79,13 @@ def test_a_mixed_incremental_sync_writes_exactly_one_event_per_affected_company(
     env: Env, upstream: Upstream
 ) -> None:
     upstream.put(A, company("Acme"))
-    upstream.put(B, company("Zebra", category="Old"))
+    upstream.put(B, company("Zebra", categoryId=CATEGORY["Old"]))
     upstream.put(C, company("Gone Inc"))
     upstream.commit("first")
     env.sync(at(0))
     before = len(env.events())
     upstream.put(D, company("Brand New"))
-    upstream.put(B, company("Zebra", category="New"))
+    upstream.put(B, company("Zebra", categoryId=CATEGORY["New"]))
     upstream.delete(f"companies/{C}.json")
     upstream.put_raw("companies/notes.txt", b"hello")
     upstream.commit("changes")

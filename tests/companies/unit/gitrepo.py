@@ -5,6 +5,8 @@ import os
 import subprocess
 from pathlib import Path
 
+CATEGORIES = {"1": "Cyber", "2": "Robotics"}
+
 _ENV = {
     **os.environ,
     "GIT_AUTHOR_NAME": "Test",
@@ -32,6 +34,7 @@ class FakeTechmap:
         path.mkdir(parents=True)
         git(path, "init", "--quiet", "--initial-branch=main")
         (path / "companies").mkdir()
+        (path / "categories.json").write_text(json.dumps(CATEGORIES), encoding="utf-8")
         (path / "README.md").write_text("fixture", encoding="utf-8")
 
     @property
