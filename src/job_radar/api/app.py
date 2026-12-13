@@ -17,6 +17,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from job_radar.api.cursor import CursorError
 from job_radar.api.routes import companies, dashboard, events, jobs, labels
 from job_radar.api.stream import EventHub
+from job_radar.api.web import mount_web
 from job_radar.db.api import AppUser, make_engine
 from job_radar.settings import ApiSettings
 
@@ -93,4 +94,6 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
 
     for router in (jobs.router, companies.router, dashboard.router, labels.router, events.router):
         app.include_router(router)
+    # Last, so that it only answers what no API route did.
+    mount_web(app, settings.web_dist)
     return app

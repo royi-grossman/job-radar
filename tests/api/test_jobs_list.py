@@ -113,7 +113,7 @@ def test_filters_by_verdict_role_family_company_ats_and_seen_dates(api: Api) -> 
     assert set(api.job_ids(tab="all", seen_until=until)) == {a}
 
 
-def test_posting_without_facts_is_on_all_only_with_unknown_verdict(api: Api) -> None:
+def test_posting_without_facts_is_not_on_for_me_and_has_unknown_verdict(api: Api) -> None:
     company = api.seed.company()
     board = api.seed.board(company)
     bare = api.seed.posting(company, board_id=board)
@@ -128,6 +128,27 @@ def test_posting_without_facts_is_on_all_only_with_unknown_verdict(api: Api) -> 
     assert all_rows[classified]["facts_missing"] is False
     assert api.job_ids(tab="for_me") == [classified]
     assert api.job_ids(tab="watchlist") == []
+
+
+def test_watchlist_tab_shows_postings_without_facts(api: Api) -> None:
+    watched = api.seed.company("Watched")
+    plain = api.seed.company("Plain")
+    board = api.seed.board(watched)
+    other_board = api.seed.board(plain)
+    api.seed.watch_company(api.user_id, watched)
+    from_company = api.seed.posting(watched, board_id=board)
+    api.seed.posting(watched, board_id=board, closed=True)
+    by_hand = api.seed.posting(plain, board_id=other_board, closed=True, in_israel=False)
+    api.seed.watch_posting(api.user_id, by_hand)
+
+    rows = {r["id"]: r for r in api.jobs(tab="watchlist")["items"]}
+
+    assert set(rows) == {from_company, by_hand}
+    assert all(r["facts_missing"] and r["verdict"] == "unknown" for r in rows.values())
+    assert set(api.job_ids(tab="watchlist", verdict="unknown")) == {from_company, by_hand}
+    assert set(api.job_ids(tab="watchlist", role_family="unknown")) == {from_company, by_hand}
+    assert api.job_ids(tab="watchlist", verdict="fit") == []
+    assert api.job_ids(tab="for_me") == []
 
 
 def test_watchlist_tab_shows_watched_companies_at_every_verdict(api: Api) -> None:
