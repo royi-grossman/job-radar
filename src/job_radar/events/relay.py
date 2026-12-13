@@ -14,9 +14,9 @@ from typing import Any, Final
 from confluent_kafka import Producer
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import OperationalError, SQLAlchemyError
 
-from job_radar.db.api import make_engine
+from job_radar.db.api import SchemaMismatch, make_engine, require_current_schema
 from job_radar.events.delivery import DeliveryFailure, epoch_ms, make_producer, produce_confirmed
 from job_radar.events.topics import Topic, kafka_topic
 from job_radar.settings import EventSettings, core_url_from_env
@@ -137,6 +137,12 @@ def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     settings = EventSettings.from_env()
     engine = make_engine(core_url_from_env())
+    try:
+        require_current_schema(engine)
+    except (SchemaMismatch, OperationalError) as exc:
+        log.error("%s", exc if isinstance(exc, SchemaMismatch) else "cannot reach the database")
+        engine.dispose()
+        return 1
     producer = make_producer(settings)
     stop = threading.Event()
     try:

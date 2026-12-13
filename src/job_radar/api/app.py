@@ -18,7 +18,7 @@ from job_radar.api.cursor import CursorError
 from job_radar.api.routes import companies, dashboard, events, jobs, labels
 from job_radar.api.stream import EventHub
 from job_radar.api.web import mount_web
-from job_radar.db.api import AppUser, make_engine
+from job_radar.db.api import AppUser, make_engine, require_current_schema
 from job_radar.settings import ApiSettings
 
 __all__ = ["create_app"]
@@ -62,6 +62,7 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         engine = make_engine(settings.db_url)
         try:
+            require_current_schema(engine)
             with engine.connect() as conn:
                 user_id = conn.execute(_FIRST_USER).scalar_one_or_none()
             if user_id is None:

@@ -9,12 +9,13 @@ from collections.abc import Mapping
 from types import MappingProxyType
 from typing import Final
 
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from job_radar.classify.chain import run_chain
 from job_radar.classify.rules import RulesStage
 from job_radar.classify.store import load_stored_posting, save_facts
-from job_radar.db.api import make_engine
+from job_radar.db.api import SchemaMismatch, make_engine, require_current_schema
 from job_radar.events.api import ConsumerRunner, ConsumerSpec, Event, Topic, enqueue
 from job_radar.settings import EventSettings, core_url_from_env
 
@@ -87,6 +88,12 @@ SPEC: Final = ConsumerSpec(CONSUMER_NAME, (Topic.POSTING_DISCOVERED,), handle)
 def main() -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     engine = make_engine(core_url_from_env())
+    try:
+        require_current_schema(engine)
+    except (SchemaMismatch, OperationalError) as exc:
+        log.error("%s", exc if isinstance(exc, SchemaMismatch) else "cannot reach the database")
+        engine.dispose()
+        return 1
     stop = threading.Event()
     for signum in (signal.SIGINT, signal.SIGTERM):
         signal.signal(signum, lambda *_: stop.set())
