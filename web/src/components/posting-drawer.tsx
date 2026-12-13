@@ -165,9 +165,11 @@ function Posting({ job }: { job: JobDrawer }) {
           <p className="text-sm text-muted-foreground">{t("drawer.noEvidence")}</p>
         ) : (
           <ul className="flex flex-col gap-1 text-sm">
-            {job.evidence.map((item) => (
+            {job.evidence.map((item, index) => (
               <li
-                key={`${item.fact}:${item.field}:${item.start}:${item.text}`}
+                // Items can repeat word for word, and the list is never reordered.
+                // biome-ignore lint/suspicious/noArrayIndexKey: the position is what tells them apart
+                key={index}
                 data-testid="evidence-item"
                 className="flex gap-3"
               >

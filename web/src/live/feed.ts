@@ -35,6 +35,39 @@ interface Slot {
   entry?: FeedEntry;
 }
 
+/**
+ * Puts seeded rows (newest first) among the slots by first-seen time. Slots still being fetched stay
+ * where they are, and a row no newer than an arrived item goes below it.
+ */
+function merge(
+  slots: readonly Slot[],
+  rows: readonly JobRow[],
+  rank: ReadonlyMap<number, number>,
+): Slot[] {
+  const merged: Slot[] = [];
+  let next = 0;
+  const take = (wanted: (posting: JobRow) => boolean) => {
+    for (let posting = rows[next]; posting && wanted(posting); posting = rows[++next]) {
+      merged.push({ id: posting.id, fresh: false, entry: { posting, fresh: false } });
+    }
+  };
+  for (const slot of slots) {
+    const held = slot.entry?.posting;
+    if (held !== undefined) {
+      const heldAt = Date.parse(held.first_seen_at);
+      take((posting) => {
+        const at = Date.parse(posting.first_seen_at);
+        // At the same moment, earlier seeded rows keep the order of the list.
+        const listedFirst = (rank.get(posting.id) ?? 0) < (rank.get(slot.id) ?? rows.length);
+        return at > heldAt || (at === heldAt && !slot.fresh && listedFirst);
+      });
+    }
+    merged.push(slot);
+  }
+  take(() => true);
+  return merged;
+}
+
 export function createFeedStore({ fetchPosting }: FeedStoreOptions): FeedStore {
   let slots: Slot[] = [];
   let shown: readonly FeedEntry[] = [];
@@ -111,17 +144,21 @@ export function createFeedStore({ fetchPosting }: FeedStoreOptions): FeedStore {
 
   return {
     seed(rows) {
-      const known = new Set(slots.map((slot) => slot.id));
-      const added: Slot[] = [];
-      for (const posting of rows) {
-        if (!known.has(posting.id)) {
-          known.add(posting.id);
-          added.push({ id: posting.id, fresh: false, entry: { posting, fresh: false } });
+      const rank = new Map(rows.map((posting, index) => [posting.id, index]));
+      const known = new Set<number>();
+      for (const slot of slots) {
+        known.add(slot.id);
+        const posting = rows[rank.get(slot.id) ?? -1];
+        // What was just listed is newer than what the feed holds.
+        if (slot.entry !== undefined && posting !== undefined && posting !== slot.entry.posting) {
+          slot.entry = { posting, fresh: slot.fresh };
         }
       }
-      // Below what arrived as events; rows seeded again are newer than the earlier seed.
-      const arrived = slots.filter((slot) => slot.fresh);
-      slots = [...arrived, ...added, ...slots.filter((slot) => !slot.fresh)];
+      slots = merge(
+        slots,
+        rows.filter((posting) => !known.has(posting.id)),
+        rank,
+      );
       trim();
       publish();
     },

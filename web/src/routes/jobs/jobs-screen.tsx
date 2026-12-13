@@ -29,9 +29,9 @@ export function JobsScreen() {
   const list = useJobsList(query);
   const rows = useMemo(() => list.data?.pages.flatMap((page) => page.items) ?? [], [list.data]);
 
-  const change = (changes: Partial<JobsSearch>) => {
+  const change = (changes: Partial<JobsSearch>, replace = false) => {
     const next: Record<string, unknown> = { ...search, ...changes };
-    void navigate({ to: "/jobs", search: parseJobsSearch(next) });
+    void navigate({ to: "/jobs", search: parseJobsSearch(next), replace });
   };
   const posting = search.posting;
   const setPosting = useCallback(

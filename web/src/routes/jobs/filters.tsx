@@ -1,4 +1,5 @@
 import { X } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Button } from "../../components/ui/button";
 import { Checkbox } from "../../components/ui/checkbox";
 import { Input } from "../../components/ui/input";
@@ -9,10 +10,13 @@ interface FiltersProps {
   search: JobsSearch;
   /** The filtered company's name; its id until a row names it. */
   companyName: string;
-  onChange: (changes: Partial<JobsSearch>) => void;
+  /** `replace` overwrites the history entry instead of adding one. */
+  onChange: (changes: Partial<JobsSearch>, replace?: boolean) => void;
 }
 
 const CHECK = "flex items-center gap-1.5";
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const FIRST_DATE = "2000-01-01";
 
 export function CheckGroup<T extends string>({
   legend,
@@ -65,15 +69,26 @@ function DateFilter({
   max?: string;
   onChange: (value: string | undefined) => void;
 }) {
+  // A year is typed digit by digit (0002, 0020, ...), so only a plausible date reaches the URL.
+  const [text, setText] = useState(value ?? "");
+  useEffect(() => setText(value ?? ""), [value]);
   return (
     <label className={CHECK}>
       {label}
       <Input
         type="date"
-        value={value ?? ""}
+        value={text}
         min={min}
         max={max}
-        onChange={(event) => onChange(event.target.value || undefined)}
+        onChange={(event) => {
+          const typed = event.target.value;
+          setText(typed);
+          if (typed === "") {
+            onChange(undefined);
+          } else if (DATE.test(typed) && typed >= FIRST_DATE) {
+            onChange(typed);
+          }
+        }}
       />
     </label>
   );
@@ -111,13 +126,13 @@ export function Filters({ search, companyName, onChange }: FiltersProps) {
         label={t("jobs.seenSince")}
         value={search.seen_since}
         max={search.seen_until}
-        onChange={(seen_since) => onChange({ seen_since })}
+        onChange={(seen_since) => onChange({ seen_since }, true)}
       />
       <DateFilter
         label={t("jobs.seenUntil")}
         value={search.seen_until}
         min={search.seen_since}
-        onChange={(seen_until) => onChange({ seen_until })}
+        onChange={(seen_until) => onChange({ seen_until }, true)}
       />
       <label className={CHECK}>
         <Checkbox

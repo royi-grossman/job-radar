@@ -37,18 +37,22 @@ export interface SaveLabelVariables {
   body: LabelBody;
 }
 
-type Snapshot = [QueryKey, unknown][];
+/** Puts back what one toggle changed, leaving other rows as they are now. */
+type Undo = () => void;
 
-/** Stops running fetches from overwriting the change, and remembers what to put back. */
-async function snapshot(client: QueryClient, keys: readonly QueryKey[]): Promise<Snapshot> {
+/** Stops running fetches from overwriting an optimistic change. */
+async function hold(client: QueryClient, keys: readonly QueryKey[]): Promise<void> {
   await Promise.all(keys.map((queryKey) => client.cancelQueries({ queryKey })));
-  return keys.flatMap((queryKey) => client.getQueriesData({ queryKey }));
 }
 
-function rollBack(client: QueryClient, saved: Snapshot | undefined, name: string): void {
-  for (const [key, data] of saved ?? []) {
-    client.setQueryData(key, data);
-  }
+function cachedRows<Row>(client: QueryClient, queryKey: QueryKey): Row[] {
+  return client
+    .getQueriesData<InfiniteData<{ items: Row[] }>>({ queryKey })
+    .flatMap(([, data]) => data?.pages.flatMap((page) => page.items) ?? []);
+}
+
+function rollBack(undo: Undo | undefined, name: string): void {
+  undo?.();
   toast.error(tNode("errors.watchFailed", { name: createElement("bdi", { key: "name" }, name) }));
 }
 
@@ -74,20 +78,32 @@ function reasons(row: JobRow | JobDrawer, watched: boolean): JobRow["watch_reaso
 export function useJobWatch(): UseMutationResult<WatchResult, ApiError, WatchVariables> {
   const { api } = useServices();
   const client = useQueryClient();
-  return useMutation<WatchResult, ApiError, WatchVariables, Snapshot>({
+  return useMutation<WatchResult, ApiError, WatchVariables, Undo>({
     mutationFn: ({ id, watched }) => putJobWatch(api, id, watched),
     onMutate: async ({ id, watched }) => {
-      const drawer = [...queryKeys.jobAll(), id];
-      const saved = await snapshot(client, [queryKeys.jobsAll(), drawer]);
-      client.setQueriesData<JobDrawer>({ queryKey: drawer }, (data) =>
-        data === undefined ? data : { ...data, watched, watch_reasons: reasons(data, watched) },
-      );
-      mapRows<JobRow, JobsPage>(client, queryKeys.jobsAll(), (row) =>
-        row.id === id ? { ...row, watch_reasons: reasons(row, watched) } : row,
-      );
-      return saved;
+      const drawerKey = [...queryKeys.jobAll(), id];
+      await hold(client, [queryKeys.jobsAll(), drawerKey]);
+      const drawer = client
+        .getQueriesData<JobDrawer>({ queryKey: drawerKey })
+        .find(([, data]) => data !== undefined)?.[1];
+      const row = cachedRows<JobRow>(client, queryKeys.jobsAll()).find((other) => other.id === id);
+      const listed = (row ?? drawer)?.watch_reasons.includes("posting") ?? !watched;
+      const starred = drawer?.watched ?? listed;
+
+      const apply = (inDrawer: boolean, inRows: boolean) => {
+        client.setQueriesData<JobDrawer>({ queryKey: drawerKey }, (data) =>
+          data === undefined
+            ? data
+            : { ...data, watched: inDrawer, watch_reasons: reasons(data, inRows) },
+        );
+        mapRows<JobRow, JobsPage>(client, queryKeys.jobsAll(), (other) =>
+          other.id === id ? { ...other, watch_reasons: reasons(other, inRows) } : other,
+        );
+      };
+      apply(watched, watched);
+      return () => apply(starred, listed);
     },
-    onError: (_error, { name }, saved) => rollBack(client, saved, name),
+    onError: (_error, { name }, undo) => rollBack(undo, name),
     onSettled: (_data, _error, { id }) => {
       void client.invalidateQueries({ queryKey: queryKeys.jobsAll() });
       void client.invalidateQueries({ queryKey: [...queryKeys.jobAll(), id] });
@@ -99,16 +115,21 @@ export function useJobWatch(): UseMutationResult<WatchResult, ApiError, WatchVar
 export function useCompanyWatch(): UseMutationResult<WatchResult, ApiError, WatchVariables> {
   const { api } = useServices();
   const client = useQueryClient();
-  return useMutation<WatchResult, ApiError, WatchVariables, Snapshot>({
+  return useMutation<WatchResult, ApiError, WatchVariables, Undo>({
     mutationFn: ({ id, watched }) => putCompanyWatch(api, id, watched),
     onMutate: async ({ id, watched }) => {
-      const saved = await snapshot(client, [queryKeys.companiesAll()]);
-      mapRows<CompanyRow, CompaniesPage>(client, queryKeys.companiesAll(), (row) =>
-        row.id === id ? { ...row, watched } : row,
-      );
-      return saved;
+      await hold(client, [queryKeys.companiesAll()]);
+      const before =
+        cachedRows<CompanyRow>(client, queryKeys.companiesAll()).find((row) => row.id === id)
+          ?.watched ?? !watched;
+      const apply = (value: boolean) =>
+        mapRows<CompanyRow, CompaniesPage>(client, queryKeys.companiesAll(), (row) =>
+          row.id === id ? { ...row, watched: value } : row,
+        );
+      apply(watched);
+      return () => apply(before);
     },
-    onError: (_error, { name }, saved) => rollBack(client, saved, name),
+    onError: (_error, { name }, undo) => rollBack(undo, name),
     onSettled: () => {
       // A watched company also changes the Watchlist tab and the drawer.
       for (const queryKey of [queryKeys.companiesAll(), queryKeys.jobsAll(), queryKeys.jobAll()]) {
