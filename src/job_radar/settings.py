@@ -9,6 +9,7 @@ import math
 import os
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Self
 
 DEFAULT_RAW_EXPIRE_DAYS = 30
@@ -184,6 +185,7 @@ class EventSettings:
 
 
 DEFAULT_CORS_ORIGINS = "http://localhost:5173,http://127.0.0.1:5173"
+DEFAULT_WEB_DIST = Path("web/dist")
 
 
 @dataclass(slots=True, frozen=True)
@@ -194,6 +196,8 @@ class ApiSettings:
     cors_origins: tuple[str, ...] = tuple(DEFAULT_CORS_ORIGINS.split(","))
     events: EventSettings = field(default_factory=EventSettings)
     sse_ping_seconds: float = 15.0
+    # The built web app, relative to the working directory; None serves no web app.
+    web_dist: Path | None = DEFAULT_WEB_DIST
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> Self:
@@ -208,4 +212,5 @@ class ApiSettings:
             sse_ping_seconds=_read_seconds(
                 source, "RADAR_API_SSE_PING_SECONDS", 15.0, positive=True
             ),
+            web_dist=Path(source.get("RADAR_WEB_DIST") or DEFAULT_WEB_DIST),
         )
