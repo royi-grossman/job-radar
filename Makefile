@@ -87,4 +87,22 @@ api:
 openapi:
 	uv run python -m job_radar.api.openapi > openapi.json
 
-.PHONY: install lint format type test check up down migrate init-storage init-events redrive scheduler-up scheduler-down classify-up classify-down scheduler-restart scheduler-logs api openapi
+# The web app in web/ (needs Node; the version is in web/.nvmrc). `web` is the dev server on
+# 127.0.0.1:5173, which forwards /api to `make api`.
+web-install:
+	cd web && npm ci
+
+web:
+	cd web && npm run dev
+
+web-build:
+	cd web && npm run build
+
+web-check:
+	cd web && npm run check
+
+# Rewrite openapi.json and the web app's types from it.
+types: openapi
+	cd web && npm run gen
+
+.PHONY: install lint format type test check up down migrate init-storage init-events redrive scheduler-up scheduler-down classify-up classify-down scheduler-restart scheduler-logs api openapi web-install web web-build web-check types
