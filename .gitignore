@@ -50,3 +50,6 @@ CLAUDE.md
 
 # Celery Beat state
 celerybeat-schedule*
+
+# Local scratch data (clones, bundles)
+var/
