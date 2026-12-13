@@ -325,7 +325,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"settings error: {exc}", file=sys.stderr)
         return EXIT_USAGE
     except (TechmapSyncError, SyncAlreadyRunning) as exc:
-        print(f"company sync or rebuild failed: {exc}", file=sys.stderr)
+        print(f"sync failed: {exc}", file=sys.stderr)
         return EXIT_FAILURE
     except OperationalError:
         print("cannot reach the database", file=sys.stderr)
