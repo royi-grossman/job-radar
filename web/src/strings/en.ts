@@ -32,6 +32,7 @@ export const en = {
     unreachable: "Cannot reach the API.",
     watchFailed: "Could not update the watchlist for {name}.",
     saveFailed: "Could not save.",
+    loadFailed: "Could not load this.",
   },
   verdict: {
     fit: "Fit",
@@ -178,6 +179,7 @@ export const en = {
     minYears: "Minimum years",
     minYearsHint: "Leave empty if not stated",
     minYearsInvalid: "Enter a whole number, 0 or more.",
+    minYearsTooHigh: "50 at most.",
     save: "Save",
     skip: "Skip",
     previous: "Previous",

@@ -7,6 +7,13 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <script id="theme-loader">
       // Sets the theme before the first paint.
+      {
+        let stored = null;
+        try {
+          stored = window.localStorage.getItem("job-radar.theme");
+        } catch {}
+        document.documentElement.classList.toggle("dark", stored !== "light");
+      }
     </script>
   </head>
   <body>

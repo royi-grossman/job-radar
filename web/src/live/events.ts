@@ -14,10 +14,38 @@ export type CacheAction =
   | { type: "feed-refresh"; postingId: number }
   | { type: "malformed" };
 
+const KNOWN: ReadonlySet<string> = new Set(LIVE_TOPICS);
+
 /**
  * Pure mapping of an event to cache actions. An unknown topic gives `[]`; data that is not the
  * expected JSON gives `[{ type: "malformed" }]`. Posting topics carry `posting_id`.
  */
-export function handleLiveEvent(_topic: string, _data: string): CacheAction[] {
-  throw new Error("not implemented");
+export function handleLiveEvent(topic: string, data: string): CacheAction[] {
+  if (!KNOWN.has(topic)) {
+    return [];
+  }
+  let payload: unknown;
+  try {
+    payload = JSON.parse(data);
+  } catch {
+    return [{ type: "malformed" }];
+  }
+  if (typeof payload !== "object" || payload === null || Array.isArray(payload)) {
+    return [{ type: "malformed" }];
+  }
+  if (topic === "source.run") {
+    return [{ type: "stale", target: "dashboard" }];
+  }
+  if (topic === "company.changed") {
+    return [{ type: "stale", target: "companies" }];
+  }
+  const postingId = "posting_id" in payload ? payload.posting_id : undefined;
+  if (typeof postingId !== "number" || !Number.isInteger(postingId)) {
+    return [{ type: "malformed" }];
+  }
+  return [
+    { type: "stale", target: "jobs" },
+    { type: "stale", target: "dashboard" },
+    { type: topic === "posting.discovered" ? "feed-add" : "feed-refresh", postingId },
+  ];
 }

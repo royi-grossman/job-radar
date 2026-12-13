@@ -1,3 +1,20 @@
+import { useMemo } from "react";
+import { useJobWatch } from "../api/mutations";
+import { useJob } from "../api/queries";
+import type { JobDrawer } from "../api/types";
+import { formatDateTime } from "../lib/format";
+import { buildMarks, splitSegments } from "../lib/text";
+import { isWebUrl } from "../lib/url";
+import { t, tValue } from "../strings/t";
+import { AtsBadge } from "./ats-badge";
+import { ErrorBanner } from "./error-banner";
+import { HighlightedText, PostingBody } from "./posting-body";
+import { Badge } from "./ui/badge";
+import { Button } from "./ui/button";
+import { Sheet, SheetContent, SheetTitle } from "./ui/sheet";
+import { Skeleton } from "./ui/skeleton";
+import { VerdictChip } from "./verdict-chip";
+
 export interface PostingDrawerProps {
   /** The sheet is open while this is set. */
   postingId: number | undefined;
@@ -9,6 +26,167 @@ export interface PostingDrawerProps {
   onClose: () => void;
 }
 
-export function PostingDrawer(_props: PostingDrawerProps) {
-  return null;
+export function PostingDrawer({ postingId, asOf, ready = true, onClose }: PostingDrawerProps) {
+  const job = useJob(postingId, asOf, ready);
+  const notFound = job.error?.status === 404;
+  return (
+    <Sheet
+      open={postingId !== undefined}
+      onOpenChange={(open) => {
+        if (!open) {
+          onClose();
+        }
+      }}
+    >
+      <SheetContent
+        data-testid="posting-drawer"
+        aria-describedby={undefined}
+        closeLabel={t("common.close")}
+      >
+        {job.data !== undefined && !notFound ? (
+          <Posting job={job.data} />
+        ) : (
+          <>
+            <SheetTitle className="text-lg font-semibold">
+              {notFound ? t("drawer.notFound") : t("drawer.loading")}
+            </SheetTitle>
+            {!notFound && <ErrorBanner error={job.error} onRetry={() => void job.refetch()} />}
+            {!job.isError && <Skeleton className="h-40" />}
+          </>
+        )}
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+const LINK = "rounded-md border px-3 py-1.5 text-sm hover:bg-accent";
+
+function Posting({ job }: { job: JobDrawer }) {
+  const watch = useJobWatch();
+  const { title, body } = job.text;
+  const titleSegments = useMemo(
+    () => splitSegments(title, buildMarks(title, "title", job.evidence)),
+    [title, job.evidence],
+  );
+  const bodyMarks = useMemo(() => buildMarks(body, "body", job.evidence), [body, job.evidence]);
+
+  return (
+    <>
+      <header className="flex flex-col gap-2">
+        <SheetTitle data-testid="drawer-title" dir="auto" className="text-xl font-semibold">
+          <HighlightedText segments={titleSegments} />
+        </SheetTitle>
+        <p data-testid="drawer-company" dir="auto">
+          {job.company?.name ?? t("common.none")}
+        </p>
+        <p data-testid="drawer-location" dir="auto" className="text-muted-foreground">
+          {job.location}
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          {job.department && (
+            <span dir="auto" className="text-sm text-muted-foreground">
+              {job.department}
+            </span>
+          )}
+          <AtsBadge ats={job.ats} />
+          {job.closed && <Badge data-testid="closed-chip">{t("jobs.closed")}</Badge>}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {isWebUrl(job.url) && (
+            <a className={LINK} href={job.url} target="_blank" rel="noopener noreferrer">
+              {t("drawer.openPosting")}
+            </a>
+          )}
+          {isWebUrl(job.apply_url) && (
+            <a className={LINK} href={job.apply_url} target="_blank" rel="noopener noreferrer">
+              {t("drawer.apply")}
+            </a>
+          )}
+          <Button
+            onClick={() => watch.mutate({ id: job.id, watched: !job.watched, name: job.title })}
+          >
+            {job.watched ? t("drawer.removeWatch") : t("drawer.addWatch")}
+          </Button>
+        </div>
+      </header>
+
+      <section className="flex flex-col gap-2">
+        <h3 className="font-semibold">{t("drawer.classification")}</h3>
+        <div>
+          <VerdictChip verdict={job.verdict} factsMissing={job.facts_missing} method={job.method} />
+        </div>
+        {job.facts_missing ? (
+          <p className="text-sm text-muted-foreground">{t("drawer.notClassified")}</p>
+        ) : (
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+            <Fact label={t("drawer.method")} value={job.method && tValue("method", job.method)} />
+            <Fact
+              label={t("drawer.roleFamily")}
+              value={job.role_family && tValue("roleFamily", job.role_family)}
+            />
+            <Fact
+              label={t("drawer.seniority")}
+              value={job.seniority && tValue("seniority", job.seniority)}
+            />
+            <Fact label={t("drawer.minYears")} value={job.min_years} />
+            <Fact label={t("drawer.rulesVersion")} value={job.rules_version} />
+            <Fact
+              label={t("drawer.classifiedAt")}
+              value={job.classified_at && formatDateTime(job.classified_at)}
+            />
+          </dl>
+        )}
+      </section>
+
+      <section className="flex flex-col gap-2">
+        <h3 className="font-semibold">{t("drawer.score")}</h3>
+        <p className="text-2xl tabular-nums">{Math.round(job.score_breakdown.total)}</p>
+        <ul className="flex flex-col gap-1 text-sm">
+          {job.score_breakdown.factors.map((factor) => (
+            <li key={factor.factor} data-testid="score-factor" className="flex gap-3">
+              <span className="font-medium">{tValue("factors", factor.factor)}</span>
+              <span className="tabular-nums">{factor.points}</span>
+              <span dir="auto" className="text-muted-foreground">
+                {factor.reason}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="flex flex-col gap-2">
+        <h3 className="font-semibold">{t("drawer.text")}</h3>
+        <PostingBody body={body} marks={bodyMarks} />
+      </section>
+
+      <section className="flex flex-col gap-2">
+        <h3 className="font-semibold">{t("drawer.evidence")}</h3>
+        {job.evidence.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{t("drawer.noEvidence")}</p>
+        ) : (
+          <ul className="flex flex-col gap-1 text-sm">
+            {job.evidence.map((item) => (
+              <li
+                key={`${item.fact}:${item.field}:${item.start}:${item.text}`}
+                data-testid="evidence-item"
+                className="flex gap-3"
+              >
+                <span className="font-medium">{tValue("facts", item.fact)}</span>
+                <span dir="auto">{item.text}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </>
+  );
+}
+
+function Fact({ label, value }: { label: string; value: string | number | null }) {
+  return (
+    <>
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd>{value ?? t("common.none")}</dd>
+    </>
+  );
 }
