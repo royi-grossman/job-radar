@@ -34,10 +34,12 @@ def _stored_revision(engine: Engine, wait_seconds: float, retry_seconds: float) 
         try:
             with engine.connect() as conn:
                 return ", ".join(conn.execute(_STORED).scalars()) or None
-        except OperationalError:
+        except OperationalError as exc:
             if time.monotonic() >= deadline:
                 raise
-            log.warning("cannot reach the database; trying again in %s s", retry_seconds)
+            log.warning(
+                "cannot reach the database (%s); trying again in %s s", exc.orig, retry_seconds
+            )
             time.sleep(retry_seconds)
 
 

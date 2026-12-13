@@ -91,7 +91,10 @@ def main() -> int:
     try:
         require_current_schema(engine)
     except (SchemaMismatch, OperationalError) as exc:
-        log.error("%s", exc if isinstance(exc, SchemaMismatch) else "cannot reach the database")
+        log.error(
+            "%s",
+            exc if isinstance(exc, SchemaMismatch) else f"cannot reach the database: {exc.orig}",
+        )
         engine.dispose()
         return 1
     stop = threading.Event()
