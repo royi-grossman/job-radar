@@ -1,0 +1,99 @@
+import type {
+  CompanyRow,
+  Dashboard,
+  JobDrawer,
+  JobRow,
+  JobsPage,
+  LabelNext,
+  LabelProgress,
+} from "@/api/types";
+
+export const AS_OF = "2026-12-13T10:00:00Z";
+
+export function jobRow(overrides: Partial<JobRow> = {}): JobRow {
+  return {
+    id: 1,
+    title: "Backend Developer",
+    company: { id: 10, name: "Acme" },
+    location: "Tel Aviv",
+    ats: "greenhouse",
+    url: "https://jobs.example/1",
+    first_seen_at: "2026-12-13T08:00:00Z",
+    published_at: null,
+    closed: false,
+    role_family: "backend",
+    min_years: 2,
+    seniority: "mid",
+    method: "rules",
+    verdict: "fit",
+    score: 72,
+    new_today: true,
+    watch_reasons: [],
+    facts_missing: false,
+    ...overrides,
+  };
+}
+
+export function jobDrawer(overrides: Partial<JobDrawer> = {}): JobDrawer {
+  return {
+    ...jobRow(),
+    as_of: AS_OF,
+    department: "R&D",
+    apply_url: "https://jobs.example/1/apply",
+    text: { title: "Backend Developer", body: "We need a developer." },
+    evidence: [],
+    rules_version: "1",
+    classified_at: "2026-12-13T08:01:00Z",
+    score_breakdown: {
+      total: 72,
+      factors: [{ factor: "verdict", points: 40, reason: "fit" }],
+    },
+    watched: false,
+    label: null,
+    ...overrides,
+  };
+}
+
+export function jobsPage(
+  items: JobRow[],
+  nextCursor: string | null = null,
+  asOf: string = AS_OF,
+): JobsPage {
+  return { items, next_cursor: nextCursor, as_of: asOf };
+}
+
+export function companyRow(overrides: Partial<CompanyRow> = {}): CompanyRow {
+  return {
+    id: 10,
+    name: "Acme",
+    name_he: null,
+    domain: "acme.example",
+    boards: 1,
+    open_israel_postings: 3,
+    watched: false,
+    ...overrides,
+  };
+}
+
+export function dashboard(overrides: Partial<Dashboard> = {}): Dashboard {
+  return {
+    companies: 0,
+    approved_boards: 0,
+    open_israel_postings: 0,
+    new_today: 0,
+    fit_today: 0,
+    as_of: AS_OF,
+    ...overrides,
+  };
+}
+
+export function labelProgress(overrides: Partial<LabelProgress> = {}): LabelProgress {
+  return { labelled: 0, labelled_hebrew: 0, target: 60, target_hebrew: 25, ...overrides };
+}
+
+export function labelNext(
+  posting: Partial<JobDrawer> = {},
+  progress: Partial<LabelProgress> = {},
+): LabelNext {
+  return { posting: jobDrawer(posting), progress: labelProgress(progress) };
+}
