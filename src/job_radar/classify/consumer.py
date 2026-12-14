@@ -14,9 +14,11 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from job_radar.classify.chain import run_chain
+from job_radar.classify.models import Facts, Field, Method, NormalisedPosting
+from job_radar.classify.normalise import normalise_posting
 from job_radar.classify.profile import DEFAULT_PROFILE, fit
 from job_radar.classify.rules import RulesStage
-from job_radar.classify.store import load_stored_posting, save_facts
+from job_radar.classify.store import load_facts, load_stored_posting, save_facts
 from job_radar.db.api import SchemaMismatch, make_engine, require_current_schema
 from job_radar.events.api import ConsumerRunner, ConsumerSpec, Event, Topic, enqueue
 from job_radar.obs import api as obs
@@ -32,6 +34,20 @@ CONSUMER_NAME: Final = "classifier-v1"
 SUMMARY_EVERY: Final = 100
 
 _STAGES: Final = (RulesStage(),)
+
+
+def _still_holds(kept: Facts, rules: Facts, posting: NormalisedPosting) -> bool:
+    """True when facts a model produced still describe the posting as it reads now.
+
+    Every quote must still sit at its stored offsets, and a role family that came without a
+    quote of its own must still be the one the rules find.
+    """
+    for item in kept.evidence:
+        text = posting.title if item.field is Field.TITLE else posting.body_text
+        if item.start < 0 or text[item.start : item.end] != item.text or not item.text:
+            return False
+    quoted = any(item.fact == "role_family" for item in kept.evidence)
+    return quoted or kept.role_family == rules.role_family
 
 
 class _Progress:
@@ -75,6 +91,13 @@ def handle(session: Session, event: Event) -> None:
             return
         started = time.perf_counter()
         facts = run_chain(stored.posting, _STAGES)
+        if facts.method is Method.NONE:
+            # The rules cannot decide it: facts a model read from this text stay while they hold.
+            kept = load_facts(session, posting_id)
+            if kept is not None and kept.method is Method.LLM:
+                normalised = normalise_posting(stored.posting)
+                if _still_holds(kept, facts, normalised):
+                    facts = kept
         verdict = fit(facts, DEFAULT_PROFILE)
         seconds = time.perf_counter() - started
         span.set("outcome", verdict.value)

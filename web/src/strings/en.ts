@@ -141,6 +141,9 @@ export const en = {
     seniority: "Seniority",
     minYears: "Minimum years",
     rulesVersion: "Rules version",
+    promptVersion: "Prompt version",
+    methodLlm: "LLM · {model}",
+    methodLlmUnnamed: "LLM",
     classifiedAt: "Classified",
     notClassified: "Not classified yet",
     score: "Score",
@@ -151,7 +154,7 @@ export const en = {
   },
   method: {
     rules: "Rules",
-    llm: "Model",
+    llm: "LLM",
     none: "None",
   },
   seniority: {

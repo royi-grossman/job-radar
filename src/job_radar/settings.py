@@ -10,7 +10,8 @@ import os
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Self
+from typing import Final, Self
+from urllib.parse import urlsplit
 
 DEFAULT_RAW_EXPIRE_DAYS = 30
 
@@ -275,4 +276,52 @@ class ObsSettings:
             timeout_seconds=_read_seconds(
                 source, "RADAR_OTLP_TIMEOUT_SECONDS", DEFAULT_OTLP_TIMEOUT_SECONDS, positive=True
             ),
+        )
+
+
+LOOPBACK_HOSTS: Final = frozenset({"localhost", "127.0.0.1", "::1"})
+
+
+@dataclass(slots=True, frozen=True)
+class LlmSettings:
+    """The chat-completions provider for ``job-radar classify-llm``.
+
+    ``base_url`` is the API root of any OpenAI-compatible server, ``model`` the model it is
+    asked for. The key is optional (local servers need none) and never shown by ``repr``.
+    """
+
+    base_url: str
+    model: str
+    api_key: str | None = field(default=None, repr=False)
+
+    def __post_init__(self) -> None:
+        parts = urlsplit(self.base_url)
+        if parts.username or parts.password:
+            raise SettingsError("RADAR_LLM_BASE_URL must not contain a user name or password")
+        if parts.query or parts.fragment:
+            raise SettingsError("RADAR_LLM_BASE_URL must not contain a query string or a fragment")
+        if self.api_key is not None and not (self.api_key.isascii() and self.api_key.isprintable()):
+            raise SettingsError("RADAR_LLM_API_KEY holds characters that cannot be in a key")
+        if parts.scheme == "https" and parts.hostname:
+            return
+        if parts.scheme == "http" and parts.hostname in LOOPBACK_HOSTS:
+            return
+        raise SettingsError(
+            "RADAR_LLM_BASE_URL must be an https:// address (http:// only for localhost)"
+        )
+
+    @classmethod
+    def from_env(cls, env: Mapping[str, str] | None = None) -> Self:
+        source = os.environ if env is None else env
+        values = {
+            name: (source.get(name) or "").strip()
+            for name in ("RADAR_LLM_BASE_URL", "RADAR_LLM_MODEL", "RADAR_LLM_API_KEY")
+        }
+        missing = [n for n in ("RADAR_LLM_BASE_URL", "RADAR_LLM_MODEL") if not values[n]]
+        if missing:
+            raise SettingsError("Missing environment variables: " + ", ".join(missing))
+        return cls(
+            base_url=values["RADAR_LLM_BASE_URL"],
+            model=values["RADAR_LLM_MODEL"],
+            api_key=values["RADAR_LLM_API_KEY"] or None,
         )
