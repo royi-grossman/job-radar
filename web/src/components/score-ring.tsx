@@ -60,12 +60,23 @@ export function ScoreRing({
 }
 
 /** A thin bar for a score in a table row; the number stays as text beside it. */
-export function ScoreBar({ value, max = 100 }: { value: number; max?: number }) {
+export function ScoreBar({
+  value,
+  max = 100,
+  hideValue = false,
+}: {
+  value: number;
+  max?: number;
+  hideValue?: boolean;
+}) {
   const share = Math.max(0, Math.min(1, max > 0 ? value / max : 0));
   return (
     <span className="flex items-center gap-2">
-      <span className="w-7 text-end tabular-nums">{Math.round(value)}</span>
-      <span aria-hidden="true" className="h-1.5 w-14 overflow-hidden rounded-full bg-muted">
+      {!hideValue && <span className="w-7 text-end tabular-nums">{Math.round(value)}</span>}
+      <span
+        aria-hidden="true"
+        className={`h-1.5 overflow-hidden rounded-full bg-muted ${hideValue ? "w-full" : "w-14"}`}
+      >
         <span className="block h-full rounded-full bg-brand" style={{ width: `${share * 100}%` }} />
       </span>
     </span>
