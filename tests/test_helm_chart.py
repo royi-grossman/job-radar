@@ -338,6 +338,27 @@ def test_the_jobs_are_ordinary_resources_named_by_their_content(default: Docs) -
     )
 
 
+def test_a_changed_setting_gives_new_jobs(default: Docs) -> None:
+    def names(docs: Docs) -> set[str]:
+        return {str(job["metadata"]["name"]) for job in _of_kind(docs, "Job")}
+
+    for setting in ("kafka.topicPrefix=next.", "s3.bucket=other", "image.tag=v2"):
+        assert names(default).isdisjoint(names(render(sets=(setting,)))), setting
+
+
+def test_names_fit_kubernetes_when_the_release_name_is_long() -> None:
+    docs = render(CI_VALUES["polling"], sets=(f"fullnameOverride={'a' * 60}",))
+
+    assert max(len(str(doc["metadata"]["name"])) for doc in docs) <= 63
+
+
+def test_infrastructure_pods_use_the_default_seccomp_profile(polling: Docs) -> None:
+    for name, deployment in _deployments(polling).items():
+        if name in INFRA_COMPONENTS:
+            profile = _pod_spec(deployment)["securityContext"]["seccompProfile"]
+            assert profile == {"type": "RuntimeDefault"}, name
+
+
 def test_there_is_a_test_pod_that_checks_the_health_endpoint(default: Docs) -> None:
     (pod,) = [doc for doc in default if doc["kind"] == "Pod"]
     assert pod["metadata"]["annotations"]["helm.sh/hook"] == "test"
