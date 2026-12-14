@@ -1,6 +1,7 @@
 """ApiSettings: read from RADAR_* variables, standard library only."""
 
 import dataclasses
+from pathlib import Path
 
 import pytest
 
@@ -15,6 +16,20 @@ def test_defaults() -> None:
     assert settings.cors_origins == ("http://localhost:5173", "http://127.0.0.1:5173")
     assert settings.sse_ping_seconds == 15.0
     assert settings.events == EventSettings.from_env({})
+
+
+def test_the_clone_and_local_data_folders_have_defaults_and_can_be_set() -> None:
+    settings = ApiSettings.from_env({"RADAR_DB_API_URL": URL})
+    assert settings.techmap_path == Path("./var/techmap")
+    assert settings.local_data_dir == Path("var/local")
+    env = {
+        "RADAR_DB_API_URL": URL,
+        "RADAR_TECHMAP_PATH": "/data/techmap",
+        "RADAR_LOCAL_DATA_DIR": "/data/local",
+    }
+    moved = ApiSettings.from_env(env)
+    assert moved.techmap_path == Path("/data/techmap")
+    assert moved.local_data_dir == Path("/data/local")
 
 
 def test_the_url_is_required_and_never_shown() -> None:
