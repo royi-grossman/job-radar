@@ -184,3 +184,42 @@ test("a posting without facts is not classified yet", async () => {
   expect(await within(dialog).findByText("Not classified yet")).toBeInTheDocument();
   expect(dialog).not.toHaveTextContent("Unclear");
 });
+
+test("a posting the rules decided shows its method and rules version as before", async () => {
+  const { dialog } = await openDrawer(apiWith(() => jobDrawer()));
+  expect(await within(dialog).findByText("Rules version")).toBeInTheDocument();
+  expect(within(dialog).getByText("Rules")).toBeInTheDocument();
+  expect(dialog).not.toHaveTextContent("Prompt version");
+});
+
+test("a posting a model read names the model and the prompt version", async () => {
+  const facts = { method: "llm", rules_version: "claude-haiku-5-5/llm-1" };
+  const { dialog } = await openDrawer(apiWith(() => jobDrawer(facts), facts));
+  expect(await within(dialog).findByText("LLM · Claude Haiku 5.5")).toBeInTheDocument();
+  expect(within(dialog).getByText("Prompt version")).toBeInTheDocument();
+  expect(within(dialog).getByText("llm-1")).toBeInTheDocument();
+  expect(dialog).not.toHaveTextContent("Rules version");
+});
+
+test("a model id without a display name shows as it is", async () => {
+  const facts = { method: "llm", rules_version: "acme/tiny-7b/llm-1" };
+  const { dialog } = await openDrawer(apiWith(() => jobDrawer(facts), facts));
+  expect(await within(dialog).findByText("LLM · acme/tiny-7b")).toBeInTheDocument();
+  expect(within(dialog).getByText("llm-1")).toBeInTheDocument();
+});
+
+test("the quotes of a model's facts are listed like the rules' evidence", async () => {
+  const text = { title: "Engineer", body: "Four years in the field is typical." };
+  const facts = {
+    method: "llm",
+    rules_version: "claude-haiku-5-5/llm-1",
+    text,
+    evidence: [
+      { fact: "min_years", field: "body", start: 0, end: 23, text: "Four years in the field" },
+    ],
+  };
+  const { dialog } = await openDrawer(apiWith(() => jobDrawer(facts), facts));
+  const items = await within(dialog).findAllByTestId("evidence-item");
+  expect(items).toHaveLength(1);
+  expect(items[0]).toHaveTextContent("Four years in the field");
+});

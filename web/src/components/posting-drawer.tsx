@@ -10,7 +10,7 @@ import { t, tValue } from "../strings/t";
 import { AtsBadge } from "./ats-badge";
 import { CompanyLogo } from "./company-logo";
 import { ErrorBanner } from "./error-banner";
-import { ModelInsights, SimilarRoles } from "./insights";
+import { ModelInsights, modelName, SimilarRoles } from "./insights";
 import { HighlightedText, PostingBody } from "./posting-body";
 import { ScoreBar, ScoreRing } from "./score-ring";
 import { Badge } from "./ui/badge";
@@ -179,7 +179,7 @@ function Posting({ job, onSelect }: { job: JobDrawer; onSelect?: (postingId: num
           <p className="text-sm text-muted-foreground">{t("drawer.notClassified")}</p>
         ) : (
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-            <Fact label={t("drawer.method")} value={job.method && tValue("method", job.method)} />
+            <Fact label={t("drawer.method")} value={methodLabel(job.method, job.rules_version)} />
             <Fact
               label={t("drawer.roleFamily")}
               value={job.role_family && tValue("roleFamily", job.role_family)}
@@ -189,7 +189,14 @@ function Posting({ job, onSelect }: { job: JobDrawer; onSelect?: (postingId: num
               value={job.seniority && tValue("seniority", job.seniority)}
             />
             <Fact label={t("drawer.minYears")} value={job.min_years} />
-            <Fact label={t("drawer.rulesVersion")} value={job.rules_version} />
+            <Fact
+              label={job.method === "llm" ? t("drawer.promptVersion") : t("drawer.rulesVersion")}
+              value={
+                job.method === "llm"
+                  ? splitModelVersion(job.rules_version).prompt
+                  : job.rules_version
+              }
+            />
             <Fact
               label={t("drawer.classifiedAt")}
               value={job.classified_at && formatDateTime(job.classified_at)}
@@ -228,6 +235,33 @@ function Posting({ job, onSelect }: { job: JobDrawer; onSelect?: (postingId: num
       </section>
     </>
   );
+}
+
+/** A model's facts keep the version as `<model>/<prompt version>`; the model id may hold slashes. */
+function splitModelVersion(version: string | null): {
+  model: string | null;
+  prompt: string | null;
+} {
+  if (version === null) {
+    return { model: null, prompt: null };
+  }
+  const cut = version.lastIndexOf("/");
+  return cut < 0
+    ? { model: null, prompt: version }
+    : { model: version.slice(0, cut), prompt: version.slice(cut + 1) };
+}
+
+function methodLabel(method: string | null, version: string | null): string | null {
+  if (method === null) {
+    return null;
+  }
+  if (method !== "llm") {
+    return tValue("method", method);
+  }
+  const { model } = splitModelVersion(version);
+  return model === null || model === ""
+    ? t("drawer.methodLlmUnnamed")
+    : t("drawer.methodLlm", { model: modelName(model) });
 }
 
 function Fact({ label, value }: { label: string; value: string | number | null }) {
