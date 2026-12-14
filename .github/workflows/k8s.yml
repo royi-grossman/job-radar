@@ -104,22 +104,28 @@ jobs:
         run: |
           set -euo pipefail
           pods() { kubectl --namespace "$NAMESPACE" get pods -o jsonpath='{range .items[*]}{.metadata.uid}{"\n"}{end}' | sort; }
+          # A hash, so that no credential is ever printed.
+          credentials() { kubectl --namespace "$NAMESPACE" get secret "$RELEASE-job-radar" -o jsonpath='{.data}' | sha256sum; }
           before=$(pods)
+          credentials_before=$(credentials)
           helm upgrade "$RELEASE" "$CHART" --namespace "$NAMESPACE" \
             --values "$CHART/ci/kind.yaml" --set image.tag="$IMAGE_TAG" \
             --wait --wait-for-jobs --timeout 5m
           after=$(pods)
           diff <(echo "$before") <(echo "$after")
+          test "$credentials_before" = "$(credentials)"
           helm test "$RELEASE" --namespace "$NAMESPACE" --timeout 3m
           deploy/helm/smoke.sh run "$RELEASE" "$NAMESPACE"
-      # A changed Job spec gives new Jobs (finished Jobs cannot be edited); the old ones go away.
+      # A changed setting gives new Jobs (finished Jobs cannot be edited); the old ones go away.
+      # The pipeline works on the new topics only if the setup Job ran again and created them.
       - name: Upgrade with new Jobs
         run: |
           helm upgrade "$RELEASE" "$CHART" --namespace "$NAMESPACE" \
             --values "$CHART/ci/kind.yaml" --set image.tag="$IMAGE_TAG" \
-            --set jobs.resources.limits.memory=320Mi \
+            --set kafka.topicPrefix=next. \
             --wait --wait-for-jobs --timeout 5m
           helm test "$RELEASE" --namespace "$NAMESPACE" --timeout 3m
+          deploy/helm/smoke.sh run "$RELEASE" "$NAMESPACE"
       - name: Show what happened
         if: failure()
         run: deploy/helm/smoke.sh diagnose "$RELEASE" "$NAMESPACE"
