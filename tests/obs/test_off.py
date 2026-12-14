@@ -39,9 +39,11 @@ def test_every_function_is_a_cheap_no_op() -> None:
     with first as span:
         span.set("outcome", "ok")
     assert api.current_traceparent() is None
+    assert not api.enabled()
     api.poll_finished("lever", "ok", 0.1, new=1)
     api.events_published("posting.discovered", 3)
     api.events_handled("classifier-v1", "processed")
+    api.prime_consumer("classifier-v1")
     api.classified(0.01, "fit")
     api.watch_lag(list)
     api.unwatch_lag(list)

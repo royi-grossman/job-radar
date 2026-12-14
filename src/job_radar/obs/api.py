@@ -26,6 +26,7 @@ __all__ = [
     "Span",
     "classified",
     "current_traceparent",
+    "enabled",
     "events_handled",
     "events_published",
     "instrument_fastapi",
@@ -116,6 +117,11 @@ def shutdown(timeout_seconds: float = DEFAULT_SHUTDOWN_SECONDS) -> None:
         backend.shutdown(timeout_seconds)
     except Exception:
         log.debug("telemetry did not shut down cleanly", exc_info=True)
+
+
+def enabled() -> bool:
+    """Whether telemetry is on in this process (so work only done for it can be skipped)."""
+    return _backend is not None
 
 
 def span(name: str, /, **attributes: str | int | float | bool) -> Span:

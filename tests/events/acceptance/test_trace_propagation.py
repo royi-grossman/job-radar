@@ -3,6 +3,8 @@ and Kafka, to the consumer. Retries, dead letters and redrives keep it; a missin
 trace context only means that the consumer starts a new trace.
 """
 
+import time
+
 import pytest
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -165,10 +167,13 @@ def test_events_published_handled_and_lag_are_measured(ev: EventsEnv, telemetry:
 
     assert ev.relay().published == 3
     step_until(runner, Outcome.PROCESSED)
+    deadline = time.monotonic() + 15
+    while not telemetry.points("radar.consumer.lag") and time.monotonic() < deadline:
+        runner.step(timeout=0.2)  # the loop refreshes the lag every few seconds
 
     assert telemetry.points("radar.events.published") == [({"topic": DISCOVERED.value}, 3)]
-    handled = telemetry.points("radar.events.handled")
-    assert handled == [({"consumer": ev.consumer_name(), "outcome": "processed"}, 1)]
+    handled = {a["outcome"]: v for a, v in telemetry.points("radar.events.handled")}
+    assert handled == {"processed": 1, "duplicate": 0, "parked": 0, "dead_lettered": 0}
     lag = telemetry.points("radar.consumer.lag")
     assert lag == [({"consumer": ev.consumer_name(), "topic": DISCOVERED.value}, 2)]
     runner.close()

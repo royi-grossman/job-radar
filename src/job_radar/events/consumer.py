@@ -45,7 +45,7 @@ log = logging.getLogger("job_radar.events")
 HEALTH_TIMEOUT_SECONDS: Final = 5.0
 MAX_ERROR_LENGTH: Final = 500
 MAX_TRACEPARENT_LENGTH: Final = 128
-LAG_TIMEOUT_SECONDS: Final = 1.0
+LAG_REFRESH_SECONDS: Final = 2.0
 RECOVER_WAIT_SECONDS: Final = 1.0
 _NAME: Final = re.compile(r"^[a-z][a-z0-9_]*-v[0-9]+$")
 _FIRST_RUN = text(
@@ -207,6 +207,11 @@ class ConsumerRunner:
         self._consumer.subscribe(
             list(self._origins), on_assign=self._on_assign, on_revoke=self._on_revoke
         )
+        # What the lag gauge reports; the loop thread refreshes it (see `_refresh_lag`).
+        self._lag_snapshot: list[tuple[str, str, int]] = []
+        self._lag_due = 0.0
+        # The next offset to read per partition: the committed one at assignment, then ours.
+        self._next_offset: dict[tuple[str, int], int] = {}
         obs.prime_consumer(spec.name)
         obs.watch_lag(self._lag)
 
@@ -219,25 +224,40 @@ class ConsumerRunner:
         outcome = self._step(timeout)
         if outcome in _DEALT_WITH:
             obs.events_handled(self._spec.name, outcome.value)
+        if obs.enabled():
+            self._refresh_lag()
         return outcome
 
     def _lag(self) -> list[tuple[str, str, int]]:
-        """Events waiting per topic: the broker's end offset minus the committed offset.
+        """The last lag per topic, as ``_refresh_lag`` left it (read by the telemetry thread)."""
+        return self._lag_snapshot
 
-        Called from the telemetry thread, never from the loop; it may raise.
+    def _refresh_lag(self) -> None:
+        """Work out the events waiting per topic: end offset minus the next offset to read.
+
+        It runs in the loop thread, every ``LAG_REFRESH_SECONDS``, and asks the client only
+        for what it already knows (the end offsets it last saw), so nothing waits for the
+        broker. The telemetry thread must not call the consumer itself: those
+        calls queue up behind the loop's own.
         """
-        assigned = self._consumer.assignment()
-        if not assigned:
-            return []
-        totals: dict[Topic, int] = {}
-        for tp in self._consumer.committed(assigned, timeout=LAG_TIMEOUT_SECONDS):
-            origin = self._origins.get(tp.topic)
-            if origin is None:
-                continue
-            low, high = self._consumer.get_watermark_offsets(tp, timeout=LAG_TIMEOUT_SECONDS)
-            position = tp.offset if tp.offset >= 0 else low
-            totals[origin] = totals.get(origin, 0) + max(0, high - position)
-        return [(self._spec.name, topic.value, lag) for topic, lag in totals.items()]
+        now = time.monotonic()
+        if now < self._lag_due:
+            return
+        self._lag_due = now + LAG_REFRESH_SECONDS
+        try:
+            totals: dict[Topic, int] = {}
+            for tp in self._consumer.assignment():
+                origin = self._origins.get(tp.topic)
+                if origin is None:
+                    continue
+                low, high = self._consumer.get_watermark_offsets(tp, cached=True)
+                position = self._next_offset.get((tp.topic, tp.partition), low)
+                if high >= 0 and position >= 0:
+                    totals[origin] = totals.get(origin, 0) + max(0, high - position)
+        except KafkaException as exc:
+            log.debug("consumer %s: lag not refreshed: %s", self._spec.name, exc)
+            return
+        self._lag_snapshot = [(self._spec.name, t.value, lag) for t, lag in totals.items()]
 
     def _step(self, timeout: float) -> Outcome:
         if self._halted:
@@ -314,6 +334,9 @@ class ConsumerRunner:
     def _on_assign(self, consumer: Consumer, partitions: list[TopicPartition]) -> None:
         """After a rebalance the new partitions start unpaused: pause those that must stay so."""
         consumer.assign(partitions)
+        for tp in partitions:
+            if tp.offset >= 0:  # the committed offset; negative means nothing is committed yet
+                self._next_offset[(tp.topic, tp.partition)] = tp.offset
         if self._halted or self._down:
             self._pause(partitions)
         else:
@@ -600,6 +623,7 @@ class ConsumerRunner:
             self._consumer.commit(message=msg, asynchronous=False)
         except KafkaException as exc:
             raise _DependencyDown(f"offset commit failed: {exc}") from exc
+        self._next_offset[(msg.topic() or "", msg.partition() or 0)] = (msg.offset() or 0) + 1
 
     def _transaction(self, event: Event) -> bool:
         """Claim the event and run the handler in one transaction. False for a duplicate."""
