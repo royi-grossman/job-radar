@@ -26,18 +26,24 @@ export function CoverageBar({
       aria-label={t("companies.coverage")}
       className="surface flex flex-col gap-4 rounded-card p-5"
     >
-      <div className="flex h-3 gap-1 overflow-hidden rounded-full">
-        {PARTS.map((part, index) => (
-          <motion.span
-            key={part.key}
-            aria-hidden="true"
-            className={`h-full rounded-full ${part.color}`}
-            initial={reduced ? false : { width: 0 }}
-            animate={{ width: `${(summary.coverage[part.key] / total) * 100}%` }}
-            transition={{ duration: 0.7, delay: index * 0.08, ease: [0.16, 1, 0.3, 1] }}
-          />
-        ))}
-      </div>
+      <motion.div
+        aria-hidden="true"
+        className="flex h-3 gap-1"
+        initial={reduced ? false : { clipPath: "inset(0 100% 0 0 round 999px)" }}
+        animate={{ clipPath: "inset(0 0% 0 0 round 999px)" }}
+        transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
+      >
+        {PARTS.map((part) => {
+          const count = summary.coverage[part.key];
+          return count > 0 ? (
+            <span
+              key={part.key}
+              className={`h-full min-w-2 rounded-full ${part.color}`}
+              style={{ flex: `${count} 1 0%` }}
+            />
+          ) : null;
+        })}
+      </motion.div>
       <ul className="grid grid-cols-3 gap-4">
         {PARTS.map((part) => {
           const count = summary.coverage[part.key];

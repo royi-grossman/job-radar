@@ -145,7 +145,11 @@ function Company({ company }: { company: CompanyDetail }) {
                   {company.category}
                 </Badge>
               )}
-              {company.size && <Badge className="bg-muted/60 tabular-nums">{company.size}</Badge>}
+              {company.size && (
+                <Badge className="bg-muted/60 tabular-nums">
+                  {tValue("companySize", company.size)}
+                </Badge>
+              )}
               {website && isWebUrl(website) && (
                 <a
                   href={website}

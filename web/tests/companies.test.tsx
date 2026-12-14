@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 import { createFakeApi, type Handler, json } from "./support/fake-api";
-import { companyRow, jobRow, jobsPage } from "./support/fixtures";
+import { companiesSummary, companyRow, jobRow, jobsPage } from "./support/fixtures";
 import { renderApp } from "./support/render";
 
 const LIST = "GET /api/v1/companies";
@@ -88,4 +88,32 @@ test("clicking the postings count opens all of that company's jobs", async () =>
   expect(router.state.location.search).toMatchObject({ tab: "all", company: 10 });
   expect(api.callsTo("GET /api/v1/jobs").at(-1)?.query.get("company_id")).toBe("10");
   expect(screen.getByTestId("company-filter-chip")).toHaveTextContent("Company: Acme");
+});
+
+test("sizes show as employee ranges and empty counts are muted", async () => {
+  const api = apiWith({
+    [LIST]: () => ({
+      items: [companyRow({ size: "m", boards: 0, open_israel_postings: 0 })],
+      next_cursor: null,
+    }),
+    "GET /api/v1/companies/summary": () =>
+      companiesSummary({ total: 10, sizes: [{ value: "xl", count: 2 }] }),
+  });
+  renderApp({ path: "/companies", api });
+  const row = await screen.findByTestId("company-row");
+  expect(row).toHaveTextContent("51-200");
+  expect(row).not.toHaveTextContent("Medium");
+  const sizes = await screen.findByRole("group", { name: "Size" });
+  expect(within(sizes).getByRole("checkbox", { name: "1,001+" })).toBeInTheDocument();
+});
+
+test("every coverage part fills the bar in proportion", async () => {
+  const api = apiWith({
+    "GET /api/v1/companies/summary": () =>
+      companiesSummary({ total: 100, coverage: { board: 2, careers_only: 18, none: 80 } }),
+  });
+  renderApp({ path: "/companies", api });
+  const section = await screen.findByRole("region", { name: "Coverage" });
+  const parts = section.querySelectorAll<HTMLElement>("div[aria-hidden='true'] > span");
+  expect(Array.from(parts, (part) => part.style.flex)).toEqual(["2 1 0%", "18 1 0%", "80 1 0%"]);
 });

@@ -117,7 +117,11 @@ export function CompaniesScreen() {
     {
       id: "size",
       header: t("companies.columnSize"),
-      cell: (row) => <span className="tabular-nums">{row.size ?? t("common.none")}</span>,
+      cell: (row) => (
+        <span className="tabular-nums">
+          {row.size ? tValue("companySize", row.size) : t("common.none")}
+        </span>
+      ),
     },
     {
       id: "domain",
@@ -127,7 +131,11 @@ export function CompaniesScreen() {
     {
       id: "boards",
       header: t("companies.columnBoards"),
-      cell: (row) => <span className="tabular-nums">{row.boards}</span>,
+      cell: (row) => (
+        <span className={row.boards > 0 ? "tabular-nums" : "tabular-nums text-muted-foreground/60"}>
+          {row.boards}
+        </span>
+      ),
     },
     {
       id: "postings",
@@ -143,7 +151,7 @@ export function CompaniesScreen() {
             {row.open_israel_postings}
           </Link>
         ) : (
-          <span className="tabular-nums text-muted-foreground">0</span>
+          <span className="tabular-nums text-muted-foreground/60">0</span>
         ),
     },
   ];
@@ -198,7 +206,7 @@ export function CompaniesScreen() {
             legend={t("companies.size")}
             values={summary.data.sizes.map((item) => item.value)}
             selected={search.size}
-            label={(value) => value}
+            label={(value) => tValue("companySize", value)}
             onChange={(size) => change({ size })}
           />
         )}
