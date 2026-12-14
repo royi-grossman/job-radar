@@ -155,6 +155,8 @@ export interface paths {
         /**
          * Get Dashboard Charts
          * @description Open Israeli postings by role family and verdict, the top companies, new per day.
+         *
+         *     ``first_seen`` has one entry for each of the last 30 Israel days, today last.
          */
         get: operations["get_dashboard_charts_api_v1_dashboard_charts_get"];
         put?: never;
@@ -237,6 +239,9 @@ export interface paths {
         /**
          * Get Job Insights
          * @description Similar open Israeli postings, and the written model assessment when there is one.
+         *
+         *     Similar means the same role family (none when it is not known), best title match first,
+         *     at most one per company and five in all.
          */
         get: operations["get_job_insights_api_v1_jobs__id__insights_get"];
         put?: never;
@@ -351,6 +356,8 @@ export interface paths {
         /**
          * Get Pipeline
          * @description The cards of ``pipeline.json`` with their posting details; empty without the file.
+         *
+         *     A card whose posting is not in the database is left out. Contacts show a role and a name only.
          */
         get: operations["get_pipeline_api_v1_pipeline_get"];
         put?: never;
@@ -370,7 +377,7 @@ export interface paths {
         };
         /**
          * List Review Boards
-         * @description Boards in ``pending_review``, those with a name-match score first.
+         * @description Boards in ``pending_review``, those with a name-match score first, lowest id first.
          */
         get: operations["list_review_boards_api_v1_review_boards_get"];
         put?: never;
@@ -411,6 +418,9 @@ export interface paths {
         /**
          * Get Sources
          * @description One entry per hiring system and the company dataset, the latest runs and event counts.
+         *
+         *     The run counts, ``items_new`` and ``last_error`` look at the last 7 days; the times of the
+         *     last run and the last good run look at all of them.
          */
         get: operations["get_sources_api_v1_sources_get"];
         put?: never;
