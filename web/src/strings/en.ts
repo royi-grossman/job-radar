@@ -1,7 +1,7 @@
 /** Every interface string. `{name}` is filled in by `t()` or `tNode()`. */
 export const en = {
   app: {
-    name: "Job radar",
+    name: "Job Radar",
   },
   nav: {
     main: "Main",
@@ -193,5 +193,7 @@ export const en = {
     theme: "Theme",
     dark: "Dark",
     light: "Light",
+    themeHint: "Applies at once and is remembered on this device.",
+    appearance: "Appearance",
   },
 } as const;
