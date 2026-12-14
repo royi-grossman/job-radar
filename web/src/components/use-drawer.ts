@@ -31,5 +31,7 @@ export function useDrawer(
       setPosting(undefined, true);
     }
   };
-  return { open, close };
+  /** Shows another posting in the open drawer without adding a history entry. */
+  const replace = useCallback((id: number) => setPosting(id, true), [setPosting]);
+  return { open, close, replace };
 }

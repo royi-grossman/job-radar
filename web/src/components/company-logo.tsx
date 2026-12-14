@@ -19,6 +19,9 @@ function hueOf(name: string): number {
   return hash;
 }
 
+/** Companies whose logo request failed, so a list does not ask for the same missing logo twice. */
+const MISSING = new Set<number>();
+
 export interface CompanyLogoProps {
   id: number | null | undefined;
   name: string;
@@ -30,8 +33,10 @@ export interface CompanyLogoProps {
 /** A company's logo on a light tile; a coloured initial when it has none or it fails to load. */
 export function CompanyLogo({ id, name, hasLogo, size = "md", className }: CompanyLogoProps) {
   const [failed, setFailed] = useState(false);
+  const known = id != null && MISSING.has(id);
   const base = cn("grid shrink-0 place-items-center overflow-hidden select-none", SIZES[size]);
-  if (hasLogo === true && id != null && !failed) {
+  // Without a flag (a posting names only the company) the logo is tried and may fall back.
+  if (hasLogo !== false && id != null && !failed && !known) {
     return (
       <span
         aria-hidden="true"
@@ -42,7 +47,10 @@ export function CompanyLogo({ id, name, hasLogo, size = "md", className }: Compa
           alt=""
           loading="lazy"
           decoding="async"
-          onError={() => setFailed(true)}
+          onError={() => {
+            MISSING.add(id);
+            setFailed(true);
+          }}
           className="size-full object-contain p-[12%]"
         />
       </span>
