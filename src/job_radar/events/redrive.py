@@ -110,15 +110,17 @@ def _republish(
             continue
         raw = msg.headers() or []
         items = raw.items() if isinstance(raw, dict) else raw
-        event_id = [
-            (k, v.encode() if isinstance(v, str) else v) for k, v in items if k == "event_id"
+        kept = [
+            (k, v.encode() if isinstance(v, str) else v)
+            for k, v in items
+            if k in ("event_id", "traceparent")
         ]
         failure = produce_confirmed(
             producer,
             target,
             key=msg.key(),
             value=msg.value(),
-            headers=[(k, v) for k, v in event_id if v is not None],
+            headers=[(k, v) for k, v in kept if v is not None],
             timestamp_ms=max(msg.timestamp()[1], 0),
             timeout_seconds=settings.delivery_timeout_seconds,
         )

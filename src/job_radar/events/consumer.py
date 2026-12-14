@@ -27,6 +27,7 @@ from sqlalchemy.orm import Session
 
 from job_radar.events.delivery import epoch_ms, make_producer, produce_confirmed
 from job_radar.events.topics import TOPIC_SPECS, Topic, dlq_topic, kafka_topic, retry_topic
+from job_radar.obs import api as obs
 from job_radar.settings import EventSettings
 
 __all__ = [
@@ -43,6 +44,8 @@ log = logging.getLogger("job_radar.events")
 
 HEALTH_TIMEOUT_SECONDS: Final = 5.0
 MAX_ERROR_LENGTH: Final = 500
+MAX_TRACEPARENT_LENGTH: Final = 128
+LAG_TIMEOUT_SECONDS: Final = 1.0
 RECOVER_WAIT_SECONDS: Final = 1.0
 _NAME: Final = re.compile(r"^[a-z][a-z0-9_]*-v[0-9]+$")
 _FIRST_RUN = text(
@@ -72,6 +75,8 @@ class Event:
     payload: Mapping[str, Any]
     timestamp_ms: int
     replay: bool
+    # The W3C traceparent the event was written under, if it had one.
+    traceparent: str | None = None
 
 
 class TemporaryKind(StrEnum):
@@ -116,6 +121,12 @@ class Outcome(StrEnum):
     PAUSED = "paused"
 
 
+# The outcomes that mean one event was dealt with (and its offset committed).
+_DEALT_WITH: Final = frozenset(
+    {Outcome.PROCESSED, Outcome.DUPLICATE, Outcome.PARKED, Outcome.DEAD_LETTERED}
+)
+
+
 def _header(msg: Message, name: str) -> bytes | None:
     raw = msg.headers() or []
     items = raw.items() if isinstance(raw, dict) else raw
@@ -128,6 +139,14 @@ def _header(msg: Message, name: str) -> bytes | None:
 def _int_header(msg: Message, name: str, default: int) -> int:
     raw = _header(msg, name)
     return int(raw) if raw is not None and raw.isdigit() else default
+
+
+def _traceparent(msg: Message) -> str | None:
+    """The ``traceparent`` header as text, or None; a bad value is passed on as it is."""
+    raw = _header(msg, "traceparent")
+    if not raw or len(raw) > MAX_TRACEPARENT_LENGTH:
+        return None
+    return raw.decode("ascii", "replace")
 
 
 def _now_ms() -> int:
@@ -188,6 +207,8 @@ class ConsumerRunner:
         self._consumer.subscribe(
             list(self._origins), on_assign=self._on_assign, on_revoke=self._on_revoke
         )
+        obs.prime_consumer(spec.name)
+        obs.watch_lag(self._lag)
 
     def step(self, timeout: float = 1.0) -> Outcome:
         """Poll once and handle at most one message.
@@ -195,6 +216,30 @@ class ConsumerRunner:
         While a dependency is down the runner is paused: ``step`` returns ``PAUSED`` and
         handles nothing until the health check passes.
         """
+        outcome = self._step(timeout)
+        if outcome in _DEALT_WITH:
+            obs.events_handled(self._spec.name, outcome.value)
+        return outcome
+
+    def _lag(self) -> list[tuple[str, str, int]]:
+        """Events waiting per topic: the broker's end offset minus the committed offset.
+
+        Called from the telemetry thread, never from the loop; it may raise.
+        """
+        assigned = self._consumer.assignment()
+        if not assigned:
+            return []
+        totals: dict[Topic, int] = {}
+        for tp in self._consumer.committed(assigned, timeout=LAG_TIMEOUT_SECONDS):
+            origin = self._origins.get(tp.topic)
+            if origin is None:
+                continue
+            low, high = self._consumer.get_watermark_offsets(tp, timeout=LAG_TIMEOUT_SECONDS)
+            position = tp.offset if tp.offset >= 0 else low
+            totals[origin] = totals.get(origin, 0) + max(0, high - position)
+        return [(self._spec.name, topic.value, lag) for topic, lag in totals.items()]
+
+    def _step(self, timeout: float) -> Outcome:
         if self._halted:
             self._poll_paused(timeout)
             return Outcome.PAUSED
@@ -246,6 +291,7 @@ class ConsumerRunner:
                 stop.wait(RECOVER_WAIT_SECONDS)
 
     def close(self) -> None:
+        obs.unwatch_lag(self._lag)
         self._consumer.close()
         if self._producer is not None:
             self._producer.flush(self._settings.delivery_timeout_seconds)
@@ -366,6 +412,7 @@ class ConsumerRunner:
             payload=payload,
             timestamp_ms=msg.timestamp()[1],
             replay=msg.timestamp()[1] < self._first_run_ms or payload.get("replay") is True,
+            traceparent=_traceparent(msg),
         )
 
     def _process(self, msg: Message) -> Outcome:
@@ -376,6 +423,22 @@ class ConsumerRunner:
             self._dead_letter(msg, origin, f"malformed message: {exc}", "MalformedMessage", 0)
             self._commit(msg)
             return self._dead_lettered()
+        with obs.span_from(
+            event.traceparent,
+            "consume",
+            event_id=event.event_id,
+            topic=event.topic.value,
+            consumer=self._spec.name,
+        ) as span:
+            try:
+                outcome = self._handle(msg, event)
+            except Exception:
+                span.set("outcome", "error")
+                raise
+            span.set("outcome", outcome.value)
+        return outcome
+
+    def _handle(self, msg: Message, event: Event) -> Outcome:
         if self._retry:
             not_before = _int_header(msg, "not_before_ms", 0)
             if not_before > _now_ms():
@@ -481,6 +544,8 @@ class ConsumerRunner:
             ("retries", str(retries).encode("ascii")),
             ("first_failed_ms", str(first_failed).encode("ascii")),
         ]
+        if event.traceparent is not None:
+            headers.append(("traceparent", event.traceparent.encode("ascii", "replace")))
         failure = produce_confirmed(
             self._get_producer(),
             retry_topic(event.topic, settings),
@@ -503,6 +568,9 @@ class ConsumerRunner:
         event_id = _header(msg, "event_id")
         if event_id is not None:
             headers.append(("event_id", event_id))
+        trace_context = _header(msg, "traceparent")
+        if trace_context is not None:
+            headers.append(("traceparent", trace_context))
         headers += [
             ("error", error[:MAX_ERROR_LENGTH].encode("utf-8")),
             ("error_type", error_type.encode("utf-8")),

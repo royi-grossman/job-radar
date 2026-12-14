@@ -19,6 +19,7 @@ from sqlalchemy.exc import OperationalError, SQLAlchemyError
 from job_radar.db.api import SchemaMismatch, make_engine, require_current_schema
 from job_radar.events.delivery import DeliveryFailure, epoch_ms, make_producer, produce_confirmed
 from job_radar.events.topics import Topic, kafka_topic
+from job_radar.obs import api as obs
 from job_radar.settings import EventSettings, core_url_from_env
 
 __all__ = ["RELAY_LOCK_ID", "RelayResult", "relay_once", "run_relay"]
@@ -30,7 +31,7 @@ RELAY_LOCK_ID: Final = 0x6A725F72656C6179
 
 _TRY_LOCK = text("SELECT pg_try_advisory_xact_lock(:id)")
 _SELECT_UNSENT = text(
-    "SELECT id, topic, key, payload, created_at FROM ops.outbox "
+    "SELECT id, topic, key, payload, created_at, trace_context FROM ops.outbox "
     "WHERE published_at IS NULL ORDER BY id LIMIT :limit"
 )
 _MARK_SENT = text(
@@ -56,17 +57,23 @@ def _send(
     payload: dict[str, Any],
     created_at: datetime,
     event_id: int,
+    trace_context: str | None = None,
 ) -> DeliveryFailure | None:
     """Produce one row's message and wait for its delivery report. None only if delivered."""
-    failure = produce_confirmed(
-        producer,
-        topic,
-        key=key.encode("utf-8"),
-        value=json.dumps(payload, separators=(",", ":")).encode("utf-8"),
-        headers=[("event_id", str(event_id).encode("ascii"))],
-        timestamp_ms=epoch_ms(created_at),
-        timeout_seconds=settings.delivery_timeout_seconds,
-    )
+    headers = [("event_id", str(event_id).encode("ascii"))]
+    if trace_context:
+        headers.append(("traceparent", trace_context.encode("ascii", "replace")))
+    with obs.span_from(trace_context, "publish", event_id=event_id, topic=topic) as span:
+        failure = produce_confirmed(
+            producer,
+            topic,
+            key=key.encode("utf-8"),
+            value=json.dumps(payload, separators=(",", ":")).encode("utf-8"),
+            headers=headers,
+            timestamp_ms=epoch_ms(created_at),
+            timeout_seconds=settings.delivery_timeout_seconds,
+        )
+        span.set("outcome", "delivered" if failure is None else "failed")
     if failure is not None:
         log.warning("event %s was not delivered: %s", event_id, failure)
     return failure
@@ -81,6 +88,7 @@ def relay_once(engine: Engine, producer: Producer, settings: EventSettings) -> R
     update; the failed row and everything after it stay unsent for the next pass.
     """
     published: list[int] = []
+    per_topic: dict[str, int] = {}
     failed_id: int | None = None
     fatal = False
     with engine.begin() as conn:
@@ -94,14 +102,26 @@ def relay_once(engine: Engine, producer: Producer, settings: EventSettings) -> R
                 log.error("outbox row %s has an unknown topic %r", row.id, row.topic)
                 failed_id = row.id
                 break
-            failure = _send(producer, settings, name, row.key, row.payload, row.created_at, row.id)
+            failure = _send(
+                producer,
+                settings,
+                name,
+                row.key,
+                row.payload,
+                row.created_at,
+                row.id,
+                row.trace_context,
+            )
             if failure is not None:
                 failed_id = row.id
                 fatal = failure.fatal
                 break
             published.append(row.id)
+            per_topic[row.topic] = per_topic.get(row.topic, 0) + 1
         if published:
             conn.execute(_MARK_SENT, {"ids": published})
+    for topic_value, count in per_topic.items():
+        obs.events_published(topic_value, count)
     return RelayResult(
         published=len(published), locked_out=False, failed_id=failed_id, producer_fatal=fatal
     )
@@ -148,6 +168,8 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     producer = make_producer(settings)
     stop = threading.Event()
+    obs.setup("relay")
+    obs.watch_database(engine)
     try:
         if args.once:
             result = relay_once(engine, producer, settings)
@@ -163,6 +185,7 @@ def main(argv: list[str] | None = None) -> int:
             run_relay(engine, producer, settings, stop)
     finally:
         producer.flush(settings.delivery_timeout_seconds)
+        obs.shutdown()
         engine.dispose()
     return 0
 
