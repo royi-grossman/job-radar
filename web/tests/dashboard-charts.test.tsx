@@ -27,7 +27,9 @@ test("the charts show their numbers as text", async () => {
     screen.getByRole("img", { name: "Roles published per day over the last 30 days" }),
   ).toBeInTheDocument();
   expect(screen.getByText("Roles published, last 30 days")).toBeInTheDocument();
-  expect(screen.getByText("Greenhouse and Lever; Comeet gives no publish date")).toBeInTheDocument();
+  expect(
+    screen.getByText("Greenhouse and Lever; Comeet gives no publish date"),
+  ).toBeInTheDocument();
   const top = screen.getByRole("list", { name: "Companies with the most open roles" });
   expect(within(top).getByRole("link", { name: /Acme/ })).toHaveAttribute("href", "/companies/10");
 });
