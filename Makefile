@@ -45,6 +45,10 @@ init-storage:
 init-events:
 	uv run python -m job_radar.events.topics
 
+# Run the read-only MCP server on stdio (an AI client normally starts it from .mcp.json).
+mcp:
+	uv run --no-sync job-radar mcp
+
 # Send the dead letters of a topic back to it: make redrive TOPIC=posting.discovered
 redrive:
 	uv run python -m job_radar.events.redrive $(TOPIC)
@@ -105,4 +109,4 @@ web-check:
 types: openapi
 	cd web && npm run gen
 
-.PHONY: install lint format type test check up down migrate init-storage init-events redrive scheduler-up scheduler-down classify-up classify-down scheduler-restart scheduler-logs api openapi web-install web web-build web-check types
+.PHONY: install lint format type test check up down migrate init-storage init-events redrive mcp scheduler-up scheduler-down classify-up classify-down scheduler-restart scheduler-logs api openapi web-install web web-build web-check types
