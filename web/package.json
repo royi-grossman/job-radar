@@ -13,6 +13,7 @@
     "lint": "biome check",
     "format": "biome format --write",
     "test": "vitest run",
+    "e2e": "playwright test",
     "gen": "openapi-typescript ../openapi.json -o src/api/schema.d.ts",
     "check": "npm run gen && git diff --exit-code src/api/schema.d.ts && npm run typecheck && npm run lint && npm run test && npm run build"
   },
@@ -35,6 +36,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
+    "@playwright/test": "1.66.0",
     "@tailwindcss/vite": "4.3.5",
     "@testing-library/dom": "10.4.2",
     "@testing-library/jest-dom": "8.0.0",

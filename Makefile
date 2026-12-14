@@ -122,8 +122,13 @@ web-build:
 web-check:
 	cd web && npm run check
 
+# A real browser drives the built app over a throwaway PostgreSQL (needs Docker; the first time run
+# `cd web && npx playwright install chromium`, or set PLAYWRIGHT_CHANNEL=msedge to use Edge).
+web-e2e:
+	cd web && npm run build && npm run e2e
+
 # Rewrite openapi.json and the web app's types from it.
 types: openapi
 	cd web && npm run gen
 
-.PHONY: install lint format type test check up down migrate init-storage init-events redrive mcp embed scheduler-up scheduler-down classify-up classify-down obs-up obs-down scheduler-restart scheduler-logs api openapi web-install web web-build web-check types
+.PHONY: install lint format type test check up down migrate init-storage init-events redrive mcp embed scheduler-up scheduler-down classify-up classify-down obs-up obs-down scheduler-restart scheduler-logs api openapi web-install web web-build web-check web-e2e types
