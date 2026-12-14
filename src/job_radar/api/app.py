@@ -63,13 +63,18 @@ class JsonOnlyWrites:
         await self.app(scope, receive, send)
 
 
-def create_app(settings: ApiSettings | None = None) -> FastAPI:
-    """Build the app. The engine and the Kafka reader start with it and stop at shutdown."""
+def create_app(settings: ApiSettings | None = None, *, warm_logos: bool = True) -> FastAPI:
+    """Build the app. The engine and the Kafka reader start with it and stop at shutdown.
+
+    With ``warm_logos`` the logo index is read on a background thread at startup.
+    """
     settings = settings or ApiSettings.from_env()
     hub = EventHub(settings.events)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        if warm_logos:
+            logos.warm_in_background()
         engine = make_engine(settings.db_url)
         try:
             require_current_schema(engine)
@@ -90,6 +95,7 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
     app.state.hub = hub
     app.state.ping_seconds = settings.sse_ping_seconds
     app.state.logos = LogoIndex(settings.techmap_path)
+    logos: LogoIndex = app.state.logos
     app.state.local_data_dir = settings.local_data_dir
 
     app.add_middleware(JsonOnlyWrites)

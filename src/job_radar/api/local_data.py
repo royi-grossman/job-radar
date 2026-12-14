@@ -75,7 +75,7 @@ def _read(folder: Path, name: str) -> Any:
         return json.loads(path.read_bytes())
     except FileNotFoundError:
         return None
-    except (OSError, ValueError) as exc:
+    except (OSError, ValueError, RecursionError) as exc:
         log.warning("cannot read %s (%s); ignored", path, exc)
         return None
 

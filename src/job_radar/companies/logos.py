@@ -5,7 +5,7 @@ import logging
 import os
 from collections.abc import Mapping
 from pathlib import Path
-from threading import Lock
+from threading import Lock, Thread
 from types import MappingProxyType
 
 log = logging.getLogger(__name__)
@@ -86,6 +86,19 @@ class LogoIndex:
                     self._index = _read_index(self.root)
                 index = self._index
         return index
+
+    def warm(self) -> None:
+        """Read the index now; a failure is logged and the index is read again on first use."""
+        try:
+            self._names()
+        except Exception:
+            log.exception("could not read the logo index of %s", self.root)
+
+    def warm_in_background(self) -> Thread:
+        """Start ``warm`` on a daemon thread, so the first request does not wait for it."""
+        thread = Thread(target=self.warm, name="logo-index", daemon=True)
+        thread.start()
+        return thread
 
     def has(self, company_number: str | None) -> bool:
         return company_number is not None and company_number in self._names()

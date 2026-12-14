@@ -110,7 +110,15 @@ def test_missing_lists_in_a_model_entry_are_empty(api: Api) -> None:
 
 @pytest.mark.parametrize(
     "content",
-    ["{not json", "[]", '"text"', '{"1": "not an object"}', '{"1": {"model": "m"}}', ""],
+    [
+        "{not json",
+        "[]",
+        '"text"',
+        '{"1": "not an object"}',
+        '{"1": {"model": "m"}}',
+        "",
+        "[" * 100_000,
+    ],
 )
 def test_an_invalid_file_is_logged_and_gives_no_model(
     api: Api, content: str, caplog: pytest.LogCaptureFixture

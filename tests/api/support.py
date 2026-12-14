@@ -346,7 +346,9 @@ def started(db: MigratedDb, folder: Path) -> Iterator[Api]:
     techmap, local = folder / "techmap", folder / "local"
     techmap.mkdir()
     local.mkdir()
-    app = create_app(make_app_settings(db, techmap_path=techmap, local_data_dir=local))
+    app = create_app(
+        make_app_settings(db, techmap_path=techmap, local_data_dir=local), warm_logos=False
+    )
     with TestClient(app, base_url=BASE_URL) as client:
         seed = Seed(db.owner)
         yield Api(db, client, seed, seed.owner_user(), techmap, local)
