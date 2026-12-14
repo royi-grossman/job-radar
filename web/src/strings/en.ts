@@ -197,6 +197,7 @@ export const en = {
     coverageCareers: "Careers page only",
     coverageNone: "No source yet",
     coverageSummary: "{count} companies, {changed} changed in the last 7 days",
+    coverageTotal: "{count} companies",
     openJobs: "Open postings of {name}",
   },
   company: {

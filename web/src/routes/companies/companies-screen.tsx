@@ -165,10 +165,15 @@ export function CompaniesScreen() {
         title={t("companies.title")}
         subtitle={
           summary.data &&
-          t("companies.coverageSummary", {
-            count: summary.data.total.toLocaleString("en-US"),
-            changed: summary.data.changed_last_7_days,
-          })
+          t(
+            summary.data.changed_last_7_days > 0
+              ? "companies.coverageSummary"
+              : "companies.coverageTotal",
+            {
+              count: summary.data.total.toLocaleString("en-US"),
+              changed: summary.data.changed_last_7_days,
+            },
+          )
         }
       />
       {summary.data && (
