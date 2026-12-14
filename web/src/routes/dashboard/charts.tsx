@@ -14,16 +14,20 @@ import { t, tValue } from "../../strings/t";
 import { ROLE_FAMILIES } from "../search";
 
 const ROLE_ROWS = 5;
-/** Families that are not software work; they stay out of the tech funnel and the family bars. */
-const NOT_SOFTWARE: ReadonlySet<string> = new Set([
-  "other",
-  "generic",
-  "product",
-  "design",
-  "unknown",
+/** The families of software work; the funnel on the server counts the same ones. */
+const SOFTWARE: ReadonlySet<string> = new Set([
+  "full_stack",
+  "backend",
+  "frontend",
+  "software_engineer",
+  "mobile",
+  "qa",
+  "devops",
+  "ml",
+  "data",
+  "embedded",
+  "security",
 ]);
-const NOT_SHOWN: ReadonlySet<string> = new Set(["other", "generic", "unknown"]);
-const MATCH_VERDICTS: ReadonlySet<string> = new Set(["fit", "unknown"]);
 
 /** Every chart of the dashboard, from one request; they share one loading and error state. */
 export function DashboardCharts() {
@@ -44,39 +48,33 @@ export function DashboardCharts() {
       </>
     );
   }
-  const points = data.first_seen.map((day) => ({ label: formatDay(day.date), value: day.count }));
+  const points = data.published.map((day) => ({ label: formatDay(day.date), value: day.count }));
   const roles = data.role_family
-    .filter((item) => item.count > 0 && !NOT_SHOWN.has(item.value))
+    .filter((item) => item.count > 0 && SOFTWARE.has(item.value))
     .slice(0, ROLE_ROWS)
     .map((item) => ({
       key: item.value,
       label: tValue("roleFamily", item.value),
       value: item.count,
     }));
-  const openInIsrael = data.role_family.reduce((sum, item) => sum + item.count, 0);
-  const softwareRoles = data.role_family
-    .filter((item) => !NOT_SOFTWARE.has(item.value))
-    .reduce((sum, item) => sum + item.count, 0);
-  const matches = data.verdict
-    .filter((item) => MATCH_VERDICTS.has(item.value))
-    .reduce((sum, item) => sum + item.count, 0);
   const stages = [
-    { key: "open", label: t("dashboard.funnelOpen"), value: openInIsrael },
-    { key: "software", label: t("dashboard.funnelSoftware"), value: softwareRoles },
-    { key: "matches", label: t("dashboard.funnelMatches"), value: matches },
+    { key: "open", label: t("dashboard.funnelOpen"), value: data.funnel.open },
+    { key: "software", label: t("dashboard.funnelSoftware"), value: data.funnel.software },
+    { key: "matches", label: t("dashboard.funnelMatches"), value: data.funnel.matches },
   ];
 
   return (
     <div className="grid grid-cols-12 gap-4">
       <Reveal index={5} className="col-span-6 h-60">
         <Card className="flex h-full flex-col p-4">
-          <CardTitle>{t("dashboard.firstSeen")}</CardTitle>
+          <CardTitle>{t("dashboard.published")}</CardTitle>
+          <p className="text-xs text-muted-foreground">{t("dashboard.publishedNote")}</p>
           <div className="mt-1 min-h-0 flex-1">
             <AreaChart
               points={points}
-              label={t("dashboard.firstSeenLabel")}
+              label={t("dashboard.publishedLabel")}
               readout={(point) =>
-                t("dashboard.firstSeenReadout", { date: point.label, count: point.value })
+                t("dashboard.publishedReadout", { date: point.label, count: point.value })
               }
             />
           </div>

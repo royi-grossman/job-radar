@@ -142,7 +142,13 @@ export function companyDetail(overrides: Partial<CompanyDetail> = {}): CompanyDe
 }
 
 export function dashboardCharts(overrides: Partial<DashboardCharts> = {}): DashboardCharts {
-  return { role_family: [], verdict: [], top_companies: [], first_seen: [], ...overrides };
+  return {
+    role_family: [],
+    funnel: { open: 0, software: 0, matches: 0 },
+    top_companies: [],
+    published: [],
+    ...overrides,
+  };
 }
 
 export function sources(overrides: Partial<Sources> = {}): Sources {

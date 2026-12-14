@@ -10,15 +10,10 @@ test("the charts show their numbers as text", async () => {
   const api = createFakeApi({
     "GET /api/v1/dashboard/charts": () =>
       dashboardCharts({
-        first_seen: Array.from({ length: 30 }, (_, index) => ({ date: day(index), count: index })),
+        published: Array.from({ length: 30 }, (_, index) => ({ date: day(index), count: index })),
         role_family: [
           { value: "backend", count: 12 },
           { value: "data", count: 5 },
-        ],
-        verdict: [
-          { value: "fit", count: 6 },
-          { value: "unknown", count: 3 },
-          { value: "unfit", count: 1 },
         ],
         top_companies: [{ id: 10, name: "Acme", has_logo: false, count: 9 }],
       }),
@@ -29,28 +24,18 @@ test("the charts show their numbers as text", async () => {
   expect(roles).toHaveTextContent("12");
   expect(roles).toHaveTextContent("Data");
   expect(
-    screen.getByRole("img", { name: "New postings per day over the last 30 days" }),
+    screen.getByRole("img", { name: "Roles published per day over the last 30 days" }),
   ).toBeInTheDocument();
+  expect(screen.getByText("Roles published, last 30 days")).toBeInTheDocument();
+  expect(screen.getByText("Greenhouse and Lever; Comeet gives no publish date")).toBeInTheDocument();
   const top = screen.getByRole("list", { name: "Companies with the most open roles" });
   expect(within(top).getByRole("link", { name: /Acme/ })).toHaveAttribute("href", "/companies/10");
 });
 
-test("the funnel counts open roles, software roles and matches", async () => {
+test("the funnel shows the numbers the server counted", async () => {
   const api = createFakeApi({
     "GET /api/v1/dashboard/charts": () =>
-      dashboardCharts({
-        role_family: [
-          { value: "other", count: 50 },
-          { value: "product", count: 10 },
-          { value: "backend", count: 12 },
-          { value: "devops", count: 8 },
-        ],
-        verdict: [
-          { value: "fit", count: 6 },
-          { value: "unknown", count: 3 },
-          { value: "unfit", count: 71 },
-        ],
-      }),
+      dashboardCharts({ funnel: { open: 80, software: 20, matches: 9 } }),
   });
   renderApp({ path: "/", api });
   const funnel = await screen.findByRole("list", { name: "Relevance funnel" });
@@ -64,7 +49,7 @@ test("the funnel counts open roles, software roles and matches", async () => {
   expect(stages[2]).toHaveTextContent("9");
 });
 
-test("the family bars leave out other, generic and unknown", async () => {
+test("the family bars show only the software families", async () => {
   const api = createFakeApi({
     "GET /api/v1/dashboard/charts": () =>
       dashboardCharts({
@@ -72,6 +57,8 @@ test("the family bars leave out other, generic and unknown", async () => {
           { value: "other", count: 90 },
           { value: "generic", count: 40 },
           { value: "unknown", count: 30 },
+          { value: "product", count: 20 },
+          { value: "design", count: 15 },
           { value: "backend", count: 12 },
         ],
       }),
@@ -79,9 +66,9 @@ test("the family bars leave out other, generic and unknown", async () => {
   renderApp({ path: "/", api });
   const roles = await screen.findByRole("list", { name: "Open tech roles by family" });
   expect(roles).toHaveTextContent("Backend");
-  expect(roles).not.toHaveTextContent("Other");
-  expect(roles).not.toHaveTextContent("Generic");
-  expect(roles).not.toHaveTextContent("Unknown");
+  for (const hidden of ["Other", "Generic", "Unknown", "Product", "Design"]) {
+    expect(roles).not.toHaveTextContent(hidden);
+  }
 });
 
 test("a role family bar opens the jobs of that family", async () => {
