@@ -2,12 +2,16 @@ import { Link, Outlet } from "@tanstack/react-router";
 import {
   Briefcase,
   Building2,
+  ClipboardCheck,
+  Columns3,
   LayoutDashboard,
   type LucideIcon,
+  Radio,
   Settings,
   Tags,
 } from "lucide-react";
 import { useEffect } from "react";
+import { useReviewBoards } from "../api/queries";
 import { applyTheme, loadTheme } from "../lib/theme";
 import type { LiveStatus } from "../live/controller";
 import { useLiveEvents } from "../live/use-live-events";
@@ -20,6 +24,9 @@ const LINKS: readonly { to: string; key: StringKey; icon: LucideIcon }[] = [
   { to: "/", key: "nav.dashboard", icon: LayoutDashboard },
   { to: "/jobs", key: "nav.jobs", icon: Briefcase },
   { to: "/companies", key: "nav.companies", icon: Building2 },
+  { to: "/pipeline", key: "nav.pipeline", icon: Columns3 },
+  { to: "/review", key: "nav.review", icon: ClipboardCheck },
+  { to: "/sources", key: "nav.sources", icon: Radio },
   { to: "/label", key: "nav.label", icon: Tags },
   { to: "/settings", key: "nav.settings", icon: Settings },
 ];
@@ -34,6 +41,7 @@ const DOTS: Record<LiveStatus, string> = {
 export function AppShell() {
   const status = useLiveEvents();
   useEffect(() => applyTheme(loadTheme()), []);
+  const waiting = useReviewBoards().data?.total ?? 0;
   return (
     <div className="flex h-screen">
       <aside className="flex w-60 shrink-0 flex-col gap-6 border-e bg-card/50 p-4 backdrop-blur">
@@ -62,6 +70,16 @@ export function AppShell() {
             >
               <Icon aria-hidden="true" className="size-4.5 shrink-0" />
               {t(key)}
+              {to === "/review" && waiting > 0 && (
+                <span
+                  data-testid="review-nav-count"
+                  role="img"
+                  aria-label={t("nav.reviewCount", { count: waiting })}
+                  className="ms-auto rounded-full bg-brand px-2 py-0.5 text-xs font-semibold text-primary-foreground tabular-nums"
+                >
+                  {waiting}
+                </span>
+              )}
             </Link>
           ))}
         </nav>
