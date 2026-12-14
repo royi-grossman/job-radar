@@ -2,16 +2,20 @@
 
 from collections.abc import Iterator
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import Depends, Request
 from sqlalchemy.orm import Session
 
 from job_radar.classify.api import DEFAULT_PROFILE, Profile
+from job_radar.companies.api import LogoIndex
 from job_radar.score.api import DEFAULT_WEIGHTS, ScoreWeights
 
 __all__ = [
     "ClockDep",
+    "LocalDataDep",
+    "LogosDep",
     "ProfileDep",
     "SessionDep",
     "UserDep",
@@ -21,6 +25,8 @@ __all__ = [
     "current_user",
     "current_weights",
     "get_session",
+    "local_data_dir",
+    "logo_index",
 ]
 
 
@@ -65,6 +71,20 @@ def current_weights(user_id: UserDep) -> ScoreWeights:
     return DEFAULT_WEIGHTS
 
 
+def logo_index(request: Request) -> LogoIndex:
+    """Which companies have a logo in the techmap clone (read once per process)."""
+    index: LogoIndex = request.app.state.logos
+    return index
+
+
+def local_data_dir(request: Request) -> Path:
+    """The folder of local, git-ignored files (model insights, the outreach pipeline)."""
+    folder: Path = request.app.state.local_data_dir
+    return folder
+
+
+LogosDep = Annotated[LogoIndex, Depends(logo_index)]
+LocalDataDep = Annotated[Path, Depends(local_data_dir)]
 ClockDep = Annotated[datetime, Depends(clock)]
 SessionDep = Annotated[Session, Depends(get_session, scope="function")]
 ProfileDep = Annotated[Profile, Depends(current_profile)]

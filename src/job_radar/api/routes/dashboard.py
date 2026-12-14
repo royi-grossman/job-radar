@@ -5,10 +5,10 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import func, select
 from sqlalchemy.exc import SQLAlchemyError
 
-from job_radar.api.deps import ClockDep, ProfileDep, SessionDep, UserDep, WeightsDep
+from job_radar.api.deps import ClockDep, LogosDep, ProfileDep, SessionDep, UserDep, WeightsDep
 from job_radar.api.jobs_sql import posting_rows
 from job_radar.api.routes.companies import APPROVED_STATUSES
-from job_radar.api.schemas import Dashboard, Health
+from job_radar.api.schemas import Dashboard, DashboardCharts, Health
 from job_radar.classify.api import Verdict
 from job_radar.db.api import AtsBoard, Company, Posting
 
@@ -51,6 +51,20 @@ def get_dashboard(
         fit_today=today[1],
         as_of=as_of,
     )
+
+
+@router.get("/dashboard/charts", response_model=DashboardCharts)
+def get_dashboard_charts(
+    session: SessionDep,
+    user_id: UserDep,
+    profile: ProfileDep,
+    weights: WeightsDep,
+    logos: LogosDep,
+    now: ClockDep,
+) -> DashboardCharts:
+    """Open Israeli postings by role family and verdict, the top companies, new per day."""
+    del session, user_id, profile, weights, logos, now
+    return DashboardCharts(role_family=[], verdict=[], top_companies=[], first_seen=[])
 
 
 @router.get("/health", response_model=Health, responses={503: {"description": "No database"}})
