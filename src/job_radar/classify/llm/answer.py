@@ -51,6 +51,13 @@ _NO_EXPERIENCE = re.compile(
     re.IGNORECASE,
 )
 _FACT_KEYS: Final = ("role_family", "seniority", "min_years")
+# The fewest letters and digits a quote needs: "QA" names a field and "mid" a level.
+_MIN_QUOTE: Final = {"role_family": 2, "seniority": 3, "min_years": 3}
+# A number alone may count people or products, so the quote must speak of years or experience.
+_ABOUT_YEARS = re.compile(
+    r"(?<![A-Za-z])(?:years?|yrs?|experience)(?![A-Za-z])|\u05e9\u05e0\u05d4|\u05e9\u05e0\u05d9\u05dd|\u05e9\u05e0\u05d5\u05ea|\u05e9\u05e0\u05ea\u05d9\u05d9\u05dd|\u05e0\u05d9\u05e1\u05d9\u05d5\u05df",
+    re.IGNORECASE,
+)
 
 
 class InvalidAnswer(ValueError):
@@ -109,14 +116,18 @@ def _quotes(data: dict[str, Any]) -> dict[str, str | None]:
 
 
 def _locate(fact: str, quote: str | None, posting: NormalisedPosting) -> Evidence | None:
-    """Evidence for an exact, non-empty quote found in the title or else the body."""
-    quote = normalise(quote) if quote else quote
-    if not quote or not quote.strip():
+    """Evidence for an exact quote of whole words, found in the title or else the body.
+
+    A quote too short to prove anything, or one that starts or ends inside a word, is no evidence.
+    """
+    quote = normalise(quote).strip() if quote else quote
+    if not quote or sum(c.isalnum() for c in quote) < _MIN_QUOTE[fact]:
         return None
+    whole = re.compile(rf"(?<!\w){re.escape(quote)}(?!\w)")
     for field, text in ((Field.TITLE, posting.title), (Field.BODY, posting.body_text)):
-        start = text.find(quote)
-        if start >= 0:
-            return Evidence(fact, field, start, start + len(quote), quote)
+        found = whole.search(text)
+        if found:
+            return Evidence(fact, field, found.start(), found.end(), quote)
     return None
 
 
@@ -130,9 +141,11 @@ def _token_value(token: str) -> int | None:
 
 
 def _names_number(quote: str, years: int) -> bool:
-    """True when the quote holds the number as digits or as an English or Hebrew word."""
+    """True when the quote speaks of years and holds the number, as digits or as a word."""
     if years == 0 and _NO_EXPERIENCE.search(quote):
         return True
+    if not _ABOUT_YEARS.search(quote):
+        return False
     return any(_token_value(token) == years for token in _TOKEN.findall(quote))
 
 

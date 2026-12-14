@@ -253,3 +253,86 @@ def test_malformed_answers_are_rejected(raw: str) -> None:
 def test_values_outside_the_allowed_ones_reject_the_answer(overrides: dict[str, object]) -> None:
     with pytest.raises(InvalidAnswer):
         parse(answer(**overrides))
+
+
+@pytest.mark.parametrize(
+    ("title", "body", "values", "quotes", "seniority", "years"),
+    [
+        (
+            "Developer",
+            "We lead a team.",
+            {"seniority": "senior"},
+            {"seniority": "a"},
+            "unknown",
+            None,
+        ),
+        (
+            "Developer",
+            "We lead a team.",
+            {"seniority": "senior"},
+            {"seniority": "lea"},
+            "unknown",
+            None,
+        ),
+        (
+            "Developer",
+            "A team of 5 developers.",
+            {"min_years": 5},
+            {"min_years": "5"},
+            "unknown",
+            None,
+        ),
+        (
+            "Developer",
+            "A team of 5 developers.",
+            {"min_years": 5},
+            {"min_years": "team of 5 developers"},
+            "unknown",
+            None,
+        ),
+        (
+            "Developer",
+            "Needs 5+ years in Go.",
+            {"min_years": 5},
+            {"min_years": "5+ years"},
+            "unknown",
+            5,
+        ),
+        (
+            "Developer",
+            "נדרשות 5 שנות ניסיון",
+            {"min_years": 5},
+            {"min_years": "5 שנות ניסיון"},
+            "unknown",
+            5,
+        ),
+    ],
+)
+def test_a_quote_must_be_whole_words_that_speak_of_the_fact(
+    title: str,
+    body: str,
+    values: dict[str, object],
+    quotes: dict[str, str],
+    seniority: str,
+    years: int | None,
+) -> None:
+    raw = json.dumps(
+        {"role_family": None, "min_years": None, "seniority": "unknown", **values, "quotes": quotes}
+    )
+    p = posting(title, body)
+    facts = parse_answer(raw, p, rules_for(p), MODEL)
+    assert (facts.seniority.value, facts.min_years) == (seniority, years)
+
+
+def test_one_letter_does_not_change_the_role_family() -> None:
+    p = posting("Developer", "Build things.")
+    rules = rules_for(p)
+    raw = json.dumps(
+        {
+            "role_family": "other",
+            "min_years": None,
+            "seniority": "unknown",
+            "quotes": {"role_family": "e"},
+        }
+    )
+    assert parse_answer(raw, p, rules, MODEL).role_family == rules.role_family
