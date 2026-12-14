@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Check, Copy, ExternalLink, MoreHorizontal, Send } from "lucide-react";
+import { Check, Copy, ExternalLink, MoreHorizontal, Send, UserRound } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { DropdownMenu } from "radix-ui";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
@@ -83,13 +83,19 @@ function CardTile({
             <span dir="auto" className="line-clamp-2 text-sm font-medium">
               {card.posting.title}
             </span>
-            <span dir="auto" className="truncate text-xs text-muted-foreground">
+            <span dir="auto" className="line-clamp-2 text-xs text-muted-foreground">
               {company}
             </span>
             {card.contact?.name && (
-              <span dir="auto" className="mt-1 truncate text-xs text-muted-foreground">
-                {card.contact.name}
-                {card.contact.role && <> · {card.contact.role}</>}
+              <span className="mt-1.5 flex flex-col text-xs">
+                <span dir="auto" className="font-medium break-words">
+                  {card.contact.name}
+                </span>
+                {card.contact.role && (
+                  <span dir="auto" className="line-clamp-2 break-words text-muted-foreground">
+                    {card.contact.role}
+                  </span>
+                )}
               </span>
             )}
           </span>
@@ -175,14 +181,18 @@ function Column({
           onDropCard(id);
         }
       }}
-      className={`flex min-h-64 min-w-0 flex-col gap-3 rounded-card border bg-card/30 p-3 transition-colors ${over ? "border-primary bg-accent/40" : ""}`}
+      className={`flex min-h-64 min-w-0 flex-col gap-3 overflow-hidden rounded-card border bg-card/30 p-3 transition-colors ${over ? "border-primary bg-accent/40" : ""}`}
     >
       <h2 className="flex items-center justify-between px-1 text-sm font-medium text-muted-foreground">
         {tValue("stage", stage)}
         <span className="rounded-full bg-muted px-2 py-0.5 text-xs tabular-nums">{cards}</span>
       </h2>
-      <ul className="flex flex-col gap-2">{children}</ul>
-      {cards === 0 && <p className="px-1 text-xs text-muted-foreground">{t("pipeline.empty")}</p>}
+      <ul className="-mx-1 flex min-h-0 flex-col gap-2 overflow-y-auto px-1 pb-1">{children}</ul>
+      {cards === 0 && (
+        <p className="grid flex-1 place-items-center px-1 text-xs text-muted-foreground">
+          {t("pipeline.empty")}
+        </p>
+      )}
     </section>
   );
 }
@@ -273,15 +283,34 @@ function CardPanel({
                 {tValue("stage", card.here)}
               </span>
             </div>
-            <section className="flex flex-col gap-1">
+            <ol aria-hidden="true" className="grid grid-cols-5 gap-1.5">
+              {STAGES.map((stage) => (
+                <li key={stage} className="flex flex-col gap-1.5">
+                  <span
+                    className={`h-1.5 rounded-full ${STAGES.indexOf(stage) <= STAGES.indexOf(card.here) ? "bg-brand" : "bg-muted"}`}
+                  />
+                  <span
+                    className={`text-xs ${stage === card.here ? "font-medium" : "text-muted-foreground"}`}
+                  >
+                    {tValue("stage", stage)}
+                  </span>
+                </li>
+              ))}
+            </ol>
+            <section className="flex flex-col gap-2">
               <h3 className="font-semibold">{t("pipeline.contact")}</h3>
               {card.contact?.name || card.contact?.role ? (
-                <p dir="auto">
-                  {card.contact.name}
-                  {card.contact.role && (
-                    <span className="text-muted-foreground"> · {card.contact.role}</span>
-                  )}
-                </p>
+                <div className="surface flex items-center gap-3 rounded-xl p-3">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent text-primary">
+                    <UserRound aria-hidden="true" className="size-5" />
+                  </span>
+                  <p dir="auto" className="flex flex-col">
+                    <span className="font-medium">{card.contact.name}</span>
+                    {card.contact.role && (
+                      <span className="text-sm text-muted-foreground">{card.contact.role}</span>
+                    )}
+                  </p>
+                </div>
               ) : (
                 <p className="text-sm text-muted-foreground">{t("pipeline.noContact")}</p>
               )}
@@ -292,7 +321,7 @@ function CardPanel({
                 <p
                   data-testid="pipeline-draft"
                   dir="auto"
-                  className="surface rounded-xl p-4 text-sm leading-relaxed whitespace-pre-wrap"
+                  className="surface rounded-xl p-5 leading-7 whitespace-pre-wrap"
                 >
                   {card.draft}
                 </p>
@@ -386,7 +415,7 @@ export function PipelineScreen() {
       <ErrorBanner error={pipeline.error} onRetry={() => void pipeline.refetch()} />
       {pipeline.isPending && <Skeleton className="h-64" />}
       {pipeline.data && (
-        <div className="grid min-h-0 flex-1 grid-cols-5 items-start gap-3">
+        <div className="grid min-h-80 flex-1 grid-cols-5 grid-rows-[minmax(0,1fr)] gap-3">
           {STAGES.map((stage) => {
             const inStage = cards.filter((card) => card.here === stage);
             return (
