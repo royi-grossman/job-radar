@@ -245,13 +245,13 @@ services:
       - --storage.tsdb.retention.time=7d
       - --web.enable-otlp-receiver
     environment:
-      GOMEMLIMIT: 300MiB
+      GOMEMLIMIT: 250MiB
     ports:
       - "127.0.0.1:9090:9090"
     volumes:
       - ./deploy/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - promdata:/prometheus
-    mem_limit: 384m
+    mem_limit: 320m
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:9090/-/ready"]
       interval: 5s
@@ -285,7 +285,7 @@ services:
     profiles: [obs]
     restart: unless-stopped
     environment:
-      GOMEMLIMIT: 300MiB
+      GOMEMLIMIT: 360MiB
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-change-me}
       GF_AUTH_ANONYMOUS_ENABLED: "true"
       GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
@@ -308,7 +308,7 @@ services:
         condition: service_healthy
       jaeger:
         condition: service_healthy
-    mem_limit: 384m
+    mem_limit: 448m
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3000/api/health"]
       interval: 5s
