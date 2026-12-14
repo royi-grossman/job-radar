@@ -1,6 +1,7 @@
 """Poll the pollable boards once and save what they return."""
 
 import logging
+import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -11,6 +12,8 @@ from sqlalchemy.orm import Session
 
 from job_radar.db.api import AtsBoard, BoardStatus, RunStatus
 from job_radar.feeds.api import Ats
+from job_radar.obs.api import poll_finished
+from job_radar.obs.api import span as trace_span
 from job_radar.poller.endpoints import HOSTS, fetch_board
 from job_radar.poller.http import PoliteClient
 from job_radar.postings.api import PollSummary, record_poll
@@ -99,6 +102,7 @@ class _Skipped(StrEnum):
 class _Candidate:
     board_id: int
     host: str
+    ats: str
 
 
 def _select_boards(
@@ -132,7 +136,7 @@ def _select_boards(
         if row.last_polled_at is not None and now - row.last_polled_at < min_interval:
             tally.skipped_recent += 1
             continue
-        chosen.append(_Candidate(row.id, HOSTS[Ats(row.ats)]))
+        chosen.append(_Candidate(row.id, HOSTS[Ats(row.ats)], row.ats))
     if limit is not None:
         chosen = chosen[:limit]
     first_id: dict[str, int] = {}
@@ -160,10 +164,19 @@ def _poll_one(
     if board.ats == Ats.COMEET.value and not board.extra.get("api_token"):
         log.warning("board %s (comeet) has no api token: run check-boards first", board_id)
         return _Skipped.INCOMPLETE
-    result = fetch_board(client, board)
-    summary = record_poll(session, raw_store, board_id, result.to_poll_response(), now_fn())
-    session.commit()
+    with trace_span("fetch"):
+        result = fetch_board(client, board)
+    with trace_span("save"):
+        summary = record_poll(session, raw_store, board_id, result.to_poll_response(), now_fn())
+        session.commit()
     return summary
+
+
+def _outcome_name(outcome: PollSummary | _Skipped | None) -> str:
+    """The poll outcome for the metrics: the run status, or why there was none."""
+    if isinstance(outcome, PollSummary):
+        return outcome.status.value
+    return "not_fetched" if outcome is _Skipped.INCOMPLETE else "error"
 
 
 def poll_boards(
@@ -189,15 +202,29 @@ def poll_boards(
         candidates = _select_boards(session, now_fn(), ats, board_ids, min_interval, limit, tally)
     for candidate in candidates:
         outcome: PollSummary | _Skipped | None
-        with session_factory() as session:
+        started = time.perf_counter()
+        with (
+            trace_span("poll", board_id=candidate.board_id, hiring_system=candidate.ats) as span,
+            session_factory() as session,
+        ):
             try:
                 outcome = _poll_one(session, client, raw_store, now_fn, candidate.board_id)
             except Exception:
                 session.rollback()
                 log.exception("poll of board %s failed", candidate.board_id)
                 outcome = None
+            span.set("outcome", _outcome_name(outcome))
         if outcome is _Skipped.NOT_POLLABLE:
             continue
+        found = outcome if isinstance(outcome, PollSummary) else None
+        poll_finished(
+            candidate.ats,
+            _outcome_name(outcome),
+            time.perf_counter() - started,
+            new=found.new if found else 0,
+            changed=found.changed if found else 0,
+            closed=found.closed if found else 0,
+        )
         summary = outcome if isinstance(outcome, PollSummary) else None
         if summary is not None:
             tally.add(summary)

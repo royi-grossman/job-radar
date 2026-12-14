@@ -337,6 +337,8 @@ class Outbox(Base):
     payload: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default=_EMPTY_JSON)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     published_at: Mapped[datetime | None] = mapped_column()
+    # W3C traceparent of the code that wrote the row; the relay passes it on to Kafka.
+    trace_context: Mapped[str | None] = mapped_column(Text)
 
 
 class ProcessedEvent(Base):

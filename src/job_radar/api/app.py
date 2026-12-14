@@ -29,6 +29,7 @@ from job_radar.api.stream import EventHub
 from job_radar.api.web import mount_web
 from job_radar.companies.api import LogoIndex
 from job_radar.db.api import AppUser, make_engine, require_current_schema
+from job_radar.obs import api as obs
 from job_radar.settings import ApiSettings
 
 __all__ = ["create_app"]
@@ -90,6 +91,7 @@ def create_app(settings: ApiSettings | None = None, *, warm_logos: bool = True) 
         finally:
             hub.close()
             engine.dispose()
+            obs.shutdown()
 
     app = FastAPI(title="Job radar API", version="1", lifespan=lifespan)
     app.state.hub = hub
@@ -125,4 +127,7 @@ def create_app(settings: ApiSettings | None = None, *, warm_logos: bool = True) 
         app.include_router(router)
     # Last, so that it only answers what no API route did.
     mount_web(app, settings.web_dist)
+    # Off unless an OTLP endpoint is set; then each request gets a span and a duration sample.
+    obs.setup("api")
+    obs.instrument_fastapi(app)
     return app

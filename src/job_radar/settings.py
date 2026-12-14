@@ -222,3 +222,45 @@ class ApiSettings:
             techmap_path=Path(source.get("RADAR_TECHMAP_PATH") or DEFAULT_TECHMAP_PATH),
             local_data_dir=Path(source.get("RADAR_LOCAL_DATA_DIR") or DEFAULT_LOCAL_DATA_DIR),
         )
+
+
+DEFAULT_OTLP_EXPORT_SECONDS = 5.0
+DEFAULT_OTLP_TIMEOUT_SECONDS = 2.0
+
+
+def _read_endpoint(env: Mapping[str, str], name: str) -> str | None:
+    """An http(s) URL, or None when the variable is empty or missing."""
+    raw = (env.get(name) or "").strip()
+    if not raw:
+        return None
+    if not raw.startswith(("http://", "https://")):
+        raise SettingsError(f"{name} must start with http:// or https://, got {raw!r}")
+    return raw
+
+
+@dataclass(slots=True, frozen=True)
+class ObsSettings:
+    """Where traces and metrics go (OTLP over HTTP). With no endpoint nothing is exported."""
+
+    traces_endpoint: str | None = None
+    metrics_endpoint: str | None = None
+    export_seconds: float = DEFAULT_OTLP_EXPORT_SECONDS
+    timeout_seconds: float = DEFAULT_OTLP_TIMEOUT_SECONDS
+
+    @property
+    def enabled(self) -> bool:
+        return self.traces_endpoint is not None or self.metrics_endpoint is not None
+
+    @classmethod
+    def from_env(cls, env: Mapping[str, str] | None = None) -> Self:
+        source = os.environ if env is None else env
+        return cls(
+            traces_endpoint=_read_endpoint(source, "RADAR_OTLP_TRACES_ENDPOINT"),
+            metrics_endpoint=_read_endpoint(source, "RADAR_OTLP_METRICS_ENDPOINT"),
+            export_seconds=_read_seconds(
+                source, "RADAR_OTLP_EXPORT_SECONDS", DEFAULT_OTLP_EXPORT_SECONDS, positive=True
+            ),
+            timeout_seconds=_read_seconds(
+                source, "RADAR_OTLP_TIMEOUT_SECONDS", DEFAULT_OTLP_TIMEOUT_SECONDS, positive=True
+            ),
+        )

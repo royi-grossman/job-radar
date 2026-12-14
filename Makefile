@@ -33,7 +33,7 @@ up:
 
 # Stop the stack. Volumes (the data) are kept.
 down:
-	$(COMPOSE) --profile scheduler down
+	$(COMPOSE) --profile scheduler --profile obs down
 
 migrate:
 	uv run alembic upgrade head
@@ -83,6 +83,18 @@ scheduler-restart:
 scheduler-logs:
 	$(COMPOSE) --profile scheduler logs -f --tail=100 $(or $(S),$(SCHEDULER_SERVICES))
 
+# Metrics, traces and one dashboard: Prometheus, Jaeger and Grafana in the `obs` profile, off by
+# default. The scheduler services send to them by container name. For a process on the host
+# (the API, `job-radar poll`) set RADAR_OTLP_TRACES_ENDPOINT and RADAR_OTLP_METRICS_ENDPOINT
+# as in .env.example. Grafana: http://127.0.0.1:3000, traces: http://127.0.0.1:16686
+obs-up:
+	$(COMPOSE) --profile obs up -d --wait prometheus jaeger grafana
+
+# Stops only the three services; the metrics volume is kept.
+obs-down:
+	$(COMPOSE) --profile obs stop prometheus jaeger grafana
+	$(COMPOSE) --profile obs rm -f prometheus jaeger grafana
+
 # The HTTP API for the web UI, on localhost only. Needs `make up` first.
 api:
 	uv run uvicorn --factory job_radar.api.app:create_app --reload --host 127.0.0.1 --port 8000 --timeout-graceful-shutdown 2
@@ -109,4 +121,4 @@ web-check:
 types: openapi
 	cd web && npm run gen
 
-.PHONY: install lint format type test check up down migrate init-storage init-events redrive mcp scheduler-up scheduler-down classify-up classify-down scheduler-restart scheduler-logs api openapi web-install web web-build web-check types
+.PHONY: install lint format type test check up down migrate init-storage init-events redrive mcp scheduler-up scheduler-down classify-up classify-down obs-up obs-down scheduler-restart scheduler-logs api openapi web-install web web-build web-check types

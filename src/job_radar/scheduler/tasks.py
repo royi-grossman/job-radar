@@ -30,6 +30,7 @@ from job_radar.companies.api import (
     sync_techmap,
 )
 from job_radar.db.api import Ats, make_engine
+from job_radar.obs import api as obs
 from job_radar.poller.api import HttpSettings, PoliteClient, check_pending_boards, poll_boards
 from job_radar.rawstore.api import (
     BotoCoreError,
@@ -105,6 +106,7 @@ def get_session_factory() -> sessionmaker[Session]:
 @worker_process_init.connect
 def _open_resources(**_: Any) -> None:
     """Build the shared client, raw store and engine once, when the worker process starts."""
+    obs.setup("worker")  # here and not at import: the pool's processes are forked
     get_client()
     get_session_factory()
     try:
@@ -115,6 +117,7 @@ def _open_resources(**_: Any) -> None:
 
 @worker_process_shutdown.connect
 def _close_resources(**_: Any) -> None:
+    obs.shutdown()
     if _resources.client is not None:
         _resources.client.close()
     if _resources.engine is not None:
