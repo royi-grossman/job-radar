@@ -65,7 +65,7 @@ flowchart TB
 | **Frontend** | ![React](https://img.shields.io/badge/React-20232A?style=flat-square&logo=react&logoColor=61DAFB) ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white) ![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white) ![TanStack](https://img.shields.io/badge/TanStack-FF4154?style=flat-square&logo=tanstack&logoColor=white) ![Vite](https://img.shields.io/badge/Vite-646CFF?style=flat-square&logo=vite&logoColor=white) |
 | **Observability** | ![OpenTelemetry](https://img.shields.io/badge/OpenTelemetry-425CC7?style=flat-square&logo=opentelemetry&logoColor=white) ![Prometheus](https://img.shields.io/badge/Prometheus-E6522C?style=flat-square&logo=prometheus&logoColor=white) ![Grafana](https://img.shields.io/badge/Grafana-F46800?style=flat-square&logo=grafana&logoColor=white) ![Jaeger](https://img.shields.io/badge/Jaeger-66CFE3?style=flat-square&logo=jaeger&logoColor=white) |
 | **Platform** | ![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white) ![Kubernetes](https://img.shields.io/badge/Kubernetes-326CE5?style=flat-square&logo=kubernetes&logoColor=white) ![Helm](https://img.shields.io/badge/Helm-0F1689?style=flat-square&logo=helm&logoColor=white) ![GitHub Actions](https://img.shields.io/badge/GitHub%20Actions-2088FF?style=flat-square&logo=githubactions&logoColor=white) |
-| **Quality** | ![Pytest](https://img.shields.io/badge/Pytest-0A9EDC?style=flat-square&logo=pytest&logoColor=white) ![Vitest](https://img.shields.io/badge/Vitest-6E9F18?style=flat-square&logo=vitest&logoColor=white) ![Ruff](https://img.shields.io/badge/Ruff-D7FF64?style=flat-square&logo=ruff&logoColor=black) ![mypy strict](https://img.shields.io/badge/mypy%20strict-2A6DB2?style=flat-square&logo=python&logoColor=white) |
+| **Quality** | ![Pytest](https://img.shields.io/badge/Pytest-0A9EDC?style=flat-square&logo=pytest&logoColor=white) ![Vitest](https://img.shields.io/badge/Vitest-6E9F18?style=flat-square&logo=vitest&logoColor=white) ![Playwright](https://img.shields.io/badge/Playwright-2EAD33?style=flat-square&logo=playwright&logoColor=white) ![Ruff](https://img.shields.io/badge/Ruff-D7FF64?style=flat-square&logo=ruff&logoColor=black) ![mypy strict](https://img.shields.io/badge/mypy%20strict-2A6DB2?style=flat-square&logo=python&logoColor=white) |
 
 Company data: [techmap](https://github.com/mluggy/techmap) (ODbL).
 
@@ -96,6 +96,7 @@ The source in `src/` is mounted into the containers, so after a code change run
 | `make web` | Runs the web app's dev server on `127.0.0.1:5173` (needs `make api`) |
 | `make web-build` | Builds the web app, which `make api` then serves on `127.0.0.1:8000` |
 | `make web-check` | Checks the generated types, type-checks, lints, tests and builds the web app |
+| `make web-e2e` | Builds the web app and drives it in a real browser, served by the API over a throwaway PostgreSQL (needs Docker) |
 | `make types` | Rewrites `openapi.json` and the web app's types from it |
 | `make embed` | Embeds your CV (`RADAR_CV_PATH` in `.env`) and the open roles with a local model, so the score shows a CV match; `uv sync --extra embed` and `job-radar embed --download` come first |
 | `make mcp` | Runs the MCP server over stdio |
