@@ -201,6 +201,14 @@ test("a posting a model read names the model and the prompt version", async () =
   expect(dialog).not.toHaveTextContent("Rules version");
 });
 
+test("a posting a model read but could not decide still names the prompt version", async () => {
+  const facts = { method: "none", rules_version: "claude-haiku-5-5/llm-1" };
+  const { dialog } = await openDrawer(apiWith(() => jobDrawer(facts), facts));
+  expect(await within(dialog).findByText("Prompt version")).toBeInTheDocument();
+  expect(within(dialog).getByText("llm-1")).toBeInTheDocument();
+  expect(dialog).not.toHaveTextContent("Rules version");
+});
+
 test("a model id without a display name shows as it is", async () => {
   const facts = { method: "llm", rules_version: "acme/tiny-7b/llm-1" };
   const { dialog } = await openDrawer(apiWith(() => jobDrawer(facts), facts));

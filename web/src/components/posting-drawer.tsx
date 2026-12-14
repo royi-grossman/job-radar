@@ -190,9 +190,13 @@ function Posting({ job, onSelect }: { job: JobDrawer; onSelect?: (postingId: num
             />
             <Fact label={t("drawer.minYears")} value={job.min_years} />
             <Fact
-              label={job.method === "llm" ? t("drawer.promptVersion") : t("drawer.rulesVersion")}
+              label={
+                readByModel(job.rules_version)
+                  ? t("drawer.promptVersion")
+                  : t("drawer.rulesVersion")
+              }
               value={
-                job.method === "llm"
+                readByModel(job.rules_version)
                   ? splitModelVersion(job.rules_version).prompt
                   : job.rules_version
               }
@@ -249,6 +253,11 @@ function splitModelVersion(version: string | null): {
   return cut < 0
     ? { model: null, prompt: version }
     : { model: version.slice(0, cut), prompt: version.slice(cut + 1) };
+}
+
+/** True for a posting a model has read, also when the model could not decide it. */
+function readByModel(version: string | null): boolean {
+  return splitModelVersion(version).model !== null;
 }
 
 function methodLabel(method: string | null, version: string | null): string | null {
