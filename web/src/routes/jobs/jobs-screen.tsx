@@ -104,6 +104,7 @@ export function JobsScreen() {
         asOf={list.data?.pages[0]?.as_of}
         ready={!list.isPending}
         onClose={drawer.close}
+        onSelect={drawer.replace}
       />
     </>
   );

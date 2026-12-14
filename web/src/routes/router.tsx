@@ -2,15 +2,16 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
+  lazyRouteComponent,
   type RouterHistory,
 } from "@tanstack/react-router";
 import { AppShell } from "../components/app-shell";
-import { CompaniesScreen } from "./companies/companies-screen";
-import { DashboardScreen } from "./dashboard/dashboard-screen";
-import { JobsScreen } from "./jobs/jobs-screen";
-import { LabelScreen } from "./label/label-screen";
-import { parseCompaniesSearch, parseDashboardSearch, parseJobsSearch } from "./search";
-import { SettingsScreen } from "./settings/settings-screen";
+import {
+  parseCompaniesSearch,
+  parseCompanySearch,
+  parseDashboardSearch,
+  parseJobsSearch,
+} from "./search";
 
 const rootRoute = createRootRoute({ component: AppShell });
 
@@ -18,39 +19,68 @@ const dashboardRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
   validateSearch: parseDashboardSearch,
-  component: DashboardScreen,
+  component: lazyRouteComponent(() => import("./dashboard/dashboard-screen"), "DashboardScreen"),
 });
 
 const jobsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/jobs",
   validateSearch: parseJobsSearch,
-  component: JobsScreen,
+  component: lazyRouteComponent(() => import("./jobs/jobs-screen"), "JobsScreen"),
 });
 
 const companiesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/companies",
   validateSearch: parseCompaniesSearch,
-  component: CompaniesScreen,
+  component: lazyRouteComponent(() => import("./companies/companies-screen"), "CompaniesScreen"),
 });
 
 const labelRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/label",
-  component: LabelScreen,
+  component: lazyRouteComponent(() => import("./label/label-screen"), "LabelScreen"),
 });
 
 const settingsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings",
-  component: SettingsScreen,
+  component: lazyRouteComponent(() => import("./settings/settings-screen"), "SettingsScreen"),
+});
+
+const companyRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/companies/$id",
+  validateSearch: parseCompanySearch,
+  component: lazyRouteComponent(() => import("./company/company-screen"), "CompanyScreen"),
+});
+
+const sourcesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/sources",
+  component: lazyRouteComponent(() => import("./sources/sources-screen"), "SourcesScreen"),
+});
+
+const reviewRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/review",
+  component: lazyRouteComponent(() => import("./review/review-screen"), "ReviewScreen"),
+});
+
+const pipelineRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/pipeline",
+  component: lazyRouteComponent(() => import("./pipeline/pipeline-screen"), "PipelineScreen"),
 });
 
 const routeTree = rootRoute.addChildren([
   dashboardRoute,
   jobsRoute,
   companiesRoute,
+  companyRoute,
+  sourcesRoute,
+  reviewRoute,
+  pipelineRoute,
   labelRoute,
   settingsRoute,
 ]);
