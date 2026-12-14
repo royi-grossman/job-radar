@@ -29,34 +29,18 @@ TypeScript.
 ## Architecture
 
 ```mermaid
-flowchart LR
-    boards["Hiring boards<br/>Greenhouse · Comeet · Lever"]
-
-    subgraph collect["Collect"]
-        beat["Celery Beat"] --> redis[("Redis")] --> workers["Celery workers<br/>one per hiring system"]
-    end
-
-    subgraph store["Store"]
-        s3[("S3 storage<br/>raw responses")]
-        pg[("PostgreSQL<br/>postings + outbox")]
-    end
-
-    subgraph stream["Process"]
-        relay["Outbox relay"] --> kafka{{"Kafka"}} --> classifier["Classifier<br/>Hebrew + English"]
-    end
-
-    subgraph serve["Serve"]
-        api["FastAPI"] -- "REST + live events" --> web["React app"]
-        mcp["MCP server"] --> ai["AI assistants"]
-    end
-
-    boards --> workers
-    workers --> s3
-    workers --> pg
-    pg --> relay
-    classifier --> pg
-    pg --> api
-    pg --> mcp
+flowchart TB
+    boards["Hiring boards<br/>Greenhouse · Comeet · Lever"] --> workers["Celery workers<br/>scheduled by Beat, queued in Redis"]
+    workers -- "raw responses" --> s3[("S3 storage")]
+    workers -- "postings + events" --> pg[("PostgreSQL")]
+    pg -- "outbox relay" --> kafka{{"Kafka"}}
+    kafka --> classifier["Classifier<br/>Hebrew + English"]
+    classifier -- "role, seniority, years" --> pg
+    pg --> api["FastAPI"]
+    pg --> mcp["MCP server"]
+    kafka -- "live updates" --> api
+    api --> web["React app"]
+    mcp --> ai["AI assistants"]
 ```
 
 - **No lost events.** A posting and its event are saved in one PostgreSQL transaction (the outbox
