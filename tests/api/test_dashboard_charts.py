@@ -1,4 +1,4 @@
-"""The dashboard charts: counts of open Israeli postings, four ways."""
+"""The dashboard charts: role families, the funnel, top companies and publications."""
 
 from datetime import UTC, datetime, timedelta
 
@@ -15,18 +15,18 @@ NOW = datetime(2026, 12, 11, 10, 0, tzinfo=UTC)
 def test_empty_charts_still_have_thirty_days(api: Api) -> None:
     api.pin(NOW)
     body = api.get("/dashboard/charts")
+    assert set(body) == {"role_family", "funnel", "top_companies", "published"}
     assert body["role_family"] == []
-    assert body["verdict"] == []
+    assert body["funnel"] == {"open": 0, "software": 0, "matches": 0}
     assert body["top_companies"] == []
-    days = body["first_seen"]
+    days = body["published"]
     assert len(days) == 30
-    assert days[0]["date"] == "2026-11-12"
-    assert days[-1]["date"] == "2026-12-11"
+    assert days[0] == {"date": "2026-11-12", "count": 0}
+    assert days[-1] == {"date": "2026-12-11", "count": 0}
     assert all(d["count"] == 0 for d in days)
-    assert set(body) == {"role_family", "verdict", "top_companies", "first_seen"}
 
 
-def test_counts_by_role_family_and_verdict_skip_closed_and_foreign_postings(api: Api) -> None:
+def test_counts_by_role_family_skip_closed_and_foreign_postings(api: Api) -> None:
     api.pin(NOW)
     company = api.seed.company("Acme")
     for family, count in (("backend", 3), ("data", 1)):
@@ -42,11 +42,26 @@ def test_counts_by_role_family_and_verdict_skip_closed_and_foreign_postings(api:
         {"value": "data", "count": 1},
         {"value": "unknown", "count": 1},
     ]
-    assert sum(v["count"] for v in body["verdict"]) == 5
-    assert all(v["value"] in {"fit", "unfit", "unknown"} for v in body["verdict"])
-    assert [v["count"] for v in body["verdict"]] == sorted(
-        (v["count"] for v in body["verdict"]), reverse=True
+
+
+def test_funnel_counts_matches_only_within_software_families(api: Api) -> None:
+    api.pin(NOW)
+    company = api.seed.company("Acme")
+    for family in ("backend", "frontend", "full_stack"):
+        api.seed.facts(api.seed.posting(company), role_family=family)
+    # Software, but outside the profile's families or too senior: no match.
+    api.seed.facts(api.seed.posting(company), role_family="devops")
+    api.seed.facts(
+        api.seed.posting(company), role_family="backend", seniority="senior", min_years=9
     )
+    # Not software, whatever the verdict (generic is a fit for the profile).
+    for family in ("product", "design", "other", "generic"):
+        api.seed.facts(api.seed.posting(company), role_family=family)
+    api.seed.posting(company)  # no facts: unknown family, never a match
+    api.seed.facts(api.seed.posting(company, closed=True), role_family="backend")
+    api.seed.facts(api.seed.posting(company, in_israel=False), role_family="backend")
+    body = api.get("/dashboard/charts")
+    assert body["funnel"] == {"open": 10, "software": 5, "matches": 3}
 
 
 def test_top_companies_are_the_eight_with_most_open_postings(api: Api) -> None:
@@ -73,20 +88,23 @@ def test_ties_in_the_top_list_go_by_name(api: Api) -> None:
     assert [c["name"] for c in api.get("/dashboard/charts")["top_companies"]] == ["Alpha", "beta"]
 
 
-def test_first_seen_uses_israel_days_and_fills_zeros(api: Api) -> None:
+def test_published_uses_israel_days_and_fills_zeros(api: Api) -> None:
     api.pin(NOW)
     company = api.seed.company("Acme")
-    # 22:30 UTC on Dec 10 is 00:30 on Dec 11 in Israel.
-    api.seed.posting(company, first_seen_at=datetime(2026, 12, 10, 22, 30, tzinfo=UTC))
-    api.seed.posting(company, first_seen_at=datetime(2026, 12, 10, 21, 30, tzinfo=UTC))
-    api.seed.posting(company, first_seen_at=NOW)
-    api.seed.posting(company, first_seen_at=NOW - timedelta(days=29))
-    api.seed.posting(company, first_seen_at=NOW - timedelta(days=31))  # too old
-    api.seed.posting(company, first_seen_at=NOW, closed=True)
-    api.seed.posting(company, first_seen_at=NOW, in_israel=False)
-    days = {d["date"]: d["count"] for d in api.get("/dashboard/charts")["first_seen"]}
-    assert days["2026-12-11"] == 2
+    first = datetime(2026, 11, 11, 22, 0, tzinfo=UTC)  # midnight at the start of Nov 12
+    # 22:00 UTC on Dec 10 is exactly 00:00 on Dec 11 in Israel.
+    api.seed.posting(company, published_at=datetime(2026, 12, 10, 22, 0, tzinfo=UTC))
+    api.seed.posting(company, published_at=datetime(2026, 12, 10, 21, 59, tzinfo=UTC))
+    api.seed.posting(company, published_at=NOW)
+    api.seed.posting(company, published_at=first)
+    api.seed.posting(company, published_at=first - timedelta(minutes=1))  # Nov 11: too old
+    api.seed.posting(company, published_at=NOW, closed=True)  # closed postings count
+    api.seed.posting(company, published_at=NOW, in_israel=False)
+    api.seed.posting(company, first_seen_at=NOW)  # no publish date: left out
+    days = {d["date"]: d["count"] for d in api.get("/dashboard/charts")["published"]}
+    assert len(days) == 30
+    assert days["2026-12-11"] == 3
     assert days["2026-12-10"] == 1
     assert days["2026-11-12"] == 1
     assert days["2026-12-05"] == 0
-    assert sum(days.values()) == 4
+    assert sum(days.values()) == 5

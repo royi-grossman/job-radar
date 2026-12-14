@@ -549,13 +549,16 @@
         "type": "object"
       },
       "DashboardCharts": {
-        "description": "Open Israeli postings, counted four ways. ``first_seen`` has one entry per Israel day.",
+        "description": "Open Israeli postings counted by family, the funnel and the top companies.\n\n``published`` has one entry per Israel day, by publish date.",
         "properties": {
-          "first_seen": {
+          "funnel": {
+            "$ref": "#/components/schemas/Funnel"
+          },
+          "published": {
             "items": {
               "$ref": "#/components/schemas/DayCount"
             },
-            "title": "First Seen",
+            "title": "Published",
             "type": "array"
           },
           "role_family": {
@@ -571,20 +574,13 @@
             },
             "title": "Top Companies",
             "type": "array"
-          },
-          "verdict": {
-            "items": {
-              "$ref": "#/components/schemas/ValueCount"
-            },
-            "title": "Verdict",
-            "type": "array"
           }
         },
         "required": [
           "role_family",
-          "verdict",
+          "funnel",
           "top_companies",
-          "first_seen"
+          "published"
         ],
         "title": "DashboardCharts",
         "type": "object"
@@ -677,6 +673,30 @@
           "reason"
         ],
         "title": "FactorOut",
+        "type": "object"
+      },
+      "Funnel": {
+        "description": "Open Israeli postings, then those in software families, then the fits among them.",
+        "properties": {
+          "matches": {
+            "title": "Matches",
+            "type": "integer"
+          },
+          "open": {
+            "title": "Open",
+            "type": "integer"
+          },
+          "software": {
+            "title": "Software",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "open",
+          "software",
+          "matches"
+        ],
+        "title": "Funnel",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -2479,7 +2499,7 @@
     },
     "/api/v1/dashboard/charts": {
       "get": {
-        "description": "Open Israeli postings by role family and verdict, the top companies, new per day.\n\n``first_seen`` has one entry for each of the last 30 Israel days, today last.",
+        "description": "Open Israeli postings by role family, the funnel, the top companies, publications per day.\n\n``published`` has one entry for each of the last 30 Israel days, today last. It counts\npostings by their publish date, closed ones too, and leaves out those without one.",
         "operationId": "get_dashboard_charts_api_v1_dashboard_charts_get",
         "responses": {
           "200": {

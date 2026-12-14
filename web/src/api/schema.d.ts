@@ -154,9 +154,10 @@ export interface paths {
         };
         /**
          * Get Dashboard Charts
-         * @description Open Israeli postings by role family and verdict, the top companies, new per day.
+         * @description Open Israeli postings by role family, the funnel, the top companies, publications per day.
          *
-         *     ``first_seen`` has one entry for each of the last 30 Israel days, today last.
+         *     ``published`` has one entry for each of the last 30 Israel days, today last. It counts
+         *     postings by their publish date, closed ones too, and leaves out those without one.
          */
         get: operations["get_dashboard_charts_api_v1_dashboard_charts_get"];
         put?: never;
@@ -618,17 +619,18 @@ export interface components {
         };
         /**
          * DashboardCharts
-         * @description Open Israeli postings, counted four ways. ``first_seen`` has one entry per Israel day.
+         * @description Open Israeli postings counted by family, the funnel and the top companies.
+         *
+         *     ``published`` has one entry per Israel day, by publish date.
          */
         DashboardCharts: {
-            /** First Seen */
-            first_seen: components["schemas"]["DayCount"][];
+            funnel: components["schemas"]["Funnel"];
+            /** Published */
+            published: components["schemas"]["DayCount"][];
             /** Role Family */
             role_family: components["schemas"]["ValueCount"][];
             /** Top Companies */
             top_companies: components["schemas"]["TopCompany"][];
-            /** Verdict */
-            verdict: components["schemas"]["ValueCount"][];
         };
         /** DayCount */
         DayCount: {
@@ -664,6 +666,18 @@ export interface components {
             points: number;
             /** Reason */
             reason: string;
+        };
+        /**
+         * Funnel
+         * @description Open Israeli postings, then those in software families, then the fits among them.
+         */
+        Funnel: {
+            /** Matches */
+            matches: number;
+            /** Open */
+            open: number;
+            /** Software */
+            software: number;
         };
         /** HTTPValidationError */
         HTTPValidationError: {

@@ -16,11 +16,12 @@ from job_radar.api.schemas import (
     Dashboard,
     DashboardCharts,
     DayCount,
+    Funnel,
     Health,
     TopCompany,
     ValueCount,
 )
-from job_radar.classify.api import Verdict
+from job_radar.classify.api import RoleFamily, Verdict
 from job_radar.db.api import AtsBoard, Company, Posting, PostingFacts
 
 router = APIRouter(prefix="/api/v1")
@@ -28,6 +29,23 @@ router = APIRouter(prefix="/api/v1")
 ISRAEL: Final = ZoneInfo(ISRAEL_TZ)
 DAYS: Final = 30
 TOP_COMPANIES: Final = 8
+SOFTWARE_FAMILIES: Final = frozenset(
+    {
+        RoleFamily.FULL_STACK,
+        RoleFamily.BACKEND,
+        RoleFamily.FRONTEND,
+        RoleFamily.SOFTWARE_ENGINEER,
+        RoleFamily.MOBILE,
+        RoleFamily.QA,
+        RoleFamily.DEVOPS,
+        RoleFamily.ML,
+        RoleFamily.DATA,
+        RoleFamily.EMBEDDED,
+        RoleFamily.SECURITY,
+    }
+)
+_SOFTWARE_VALUES: Final = sorted(family.value for family in SOFTWARE_FAMILIES)
+_MATCH_VERDICTS: Final = (Verdict.FIT.value, Verdict.UNKNOWN.value)
 
 _COMPANIES = select(func.count()).select_from(Company)
 _APPROVED_BOARDS = (
@@ -77,9 +95,10 @@ def get_dashboard_charts(
     logos: LogosDep,
     now: ClockDep,
 ) -> DashboardCharts:
-    """Open Israeli postings by role family and verdict, the top companies, new per day.
+    """Open Israeli postings by role family, the funnel, the top companies, publications per day.
 
-    ``first_seen`` has one entry for each of the last 30 Israel days, today last.
+    ``published`` has one entry for each of the last 30 Israel days, today last. It counts
+    postings by their publish date, closed ones too, and leaves out those without one.
     """
     open_israel = Posting.closed_at.is_(None), Posting.in_israel.is_(True)
     family = func.coalesce(PostingFacts.role_family, "unknown")
@@ -92,12 +111,15 @@ def get_dashboard_charts(
         .order_by(func.count().desc(), family)
     ).all()
     jobs = posting_rows(user_id, profile, weights, now).subquery.c
-    verdicts = session.execute(
-        select(jobs.verdict, func.count())
-        .where(~jobs.closed, jobs.in_israel.is_(True))
-        .group_by(jobs.verdict)
-        .order_by(func.count().desc(), jobs.verdict)
-    ).all()
+    in_software = jobs.family.in_(_SOFTWARE_VALUES)
+    open_row = (~jobs.closed) & jobs.in_israel.is_(True)
+    funnel = session.execute(
+        select(
+            func.count().filter(open_row),
+            func.count().filter(open_row & in_software),
+            func.count().filter(open_row & in_software & jobs.verdict.in_(_MATCH_VERDICTS)),
+        )
+    ).one()
     top = session.execute(
         select(Company.id, Company.name, Company.company_number, func.count())
         .select_from(Posting)
@@ -109,25 +131,25 @@ def get_dashboard_charts(
     ).all()
     today = now.astimezone(ISRAEL).date()
     first_day = today - timedelta(days=DAYS - 1)
-    local_day = cast(func.timezone(literal(ISRAEL_TZ, type_=Text), Posting.first_seen_at), Date)
+    local_day = cast(func.timezone(literal(ISRAEL_TZ, type_=Text), Posting.published_at), Date)
     per_day = dict(
         session.execute(
             select(local_day, func.count())
             .where(
-                *open_israel,
-                Posting.first_seen_at >= datetime.combine(first_day, time.min, tzinfo=ISRAEL),
+                Posting.in_israel.is_(True),
+                Posting.published_at >= datetime.combine(first_day, time.min, tzinfo=ISRAEL),
             )
             .group_by(local_day)
         ).all()
     )
     return DashboardCharts(
         role_family=[ValueCount(value=value, count=count) for value, count in families],
-        verdict=[ValueCount(value=value, count=count) for value, count in verdicts],
+        funnel=Funnel(open=funnel[0], software=funnel[1], matches=funnel[2]),
         top_companies=[
             TopCompany(id=cid, name=name, has_logo=logos.has(number), count=count)
             for cid, name, number, count in top
         ],
-        first_seen=[
+        published=[
             DayCount(date=day, count=per_day.get(day, 0))
             for day in (first_day + timedelta(days=n) for n in range(DAYS))
         ],

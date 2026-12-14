@@ -334,13 +334,24 @@ class DayCount(BaseModel):
     count: int
 
 
+class Funnel(BaseModel):
+    """Open Israeli postings, then those in software families, then the fits among them."""
+
+    open: int
+    software: int
+    matches: int
+
+
 class DashboardCharts(BaseModel):
-    """Open Israeli postings, counted four ways. ``first_seen`` has one entry per Israel day."""
+    """Open Israeli postings counted by family, the funnel and the top companies.
+
+    ``published`` has one entry per Israel day, by publish date.
+    """
 
     role_family: list[ValueCount]
-    verdict: list[ValueCount]
+    funnel: Funnel
     top_companies: list[TopCompany]
-    first_seen: list[DayCount]
+    published: list[DayCount]
 
 
 class SimilarJob(BaseModel):
