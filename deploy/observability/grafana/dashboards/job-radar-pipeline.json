@@ -30,7 +30,7 @@
       "type": "link",
       "icon": "external link",
       "targetBlank": true,
-      "url": "http://127.0.0.1:16686/search?service=cli&operation=poll&lookback=1h"
+      "url": "http://127.0.0.1:16686/search?service=relay&operation=publish&lookback=1h"
     }
   ],
   "annotations": {
@@ -337,7 +337,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(radar_boards{status=\"ok\"})",
+          "expr": "max(radar_boards{status=\"ok\"})",
           "legendFormat": "",
           "refId": "A",
           "editorMode": "code",
@@ -821,7 +821,7 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "### Follow one posting\n\nA trace starts at a board poll and goes through the outbox and Kafka to the classifier.\n\n### [Open the traces in Jaeger](http://127.0.0.1:16686/search?service=cli&operation=poll&lookback=1h)\n\nPick a **poll** trace, then open one **consume** span to see the classifier step."
+        "content": "### Follow one posting\n\nA trace starts at a board poll and goes through the outbox and Kafka to the classifier.\n\n### [Open the traces in Jaeger](http://127.0.0.1:16686/search?service=relay&operation=publish&lookback=1h)\n\nPick a **poll** trace, then open one **consume** span to see the classifier step."
       }
     }
   ]
