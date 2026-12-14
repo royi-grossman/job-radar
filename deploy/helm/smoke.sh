@@ -17,6 +17,8 @@ here=$(cd "$(dirname "$0")" && pwd)
 db_user=${DB_USER:-radar_owner}
 db_name=${DB_NAME:-radar}
 timeout_seconds=${SMOKE_TIMEOUT_SECONDS:-240}
+# Makes the names of the synthetic rows unique, so the check can run again on the same cluster.
+stamp=${SMOKE_STAMP:-$(date +%s)}
 
 kc() { kubectl --namespace "$namespace" "$@"; }
 
@@ -71,7 +73,7 @@ run() {
   classifier=$(deployment classifier)
 
   local first
-  first=$(insert_posting one)
+  first=$(insert_posting "$stamp-one")
   echo "inserted posting $first"
   wait_for "the event of posting $first is published by the relay" \
     "SELECT count(*) FROM ops.outbox WHERE key = '$first' AND topic = 'posting.discovered' AND published_at IS NOT NULL"
@@ -83,7 +85,7 @@ run() {
   kc rollout status "deployment/$classifier" --timeout="${timeout_seconds}s"
 
   local second
-  second=$(insert_posting two)
+  second=$(insert_posting "$stamp-two")
   echo "inserted posting $second"
   wait_for "the classifier recovered and stored the facts of posting $second" \
     "SELECT count(*) FROM core.posting_facts WHERE posting_id = $second"
@@ -92,7 +94,6 @@ run() {
 case "$mode" in
   run)
     postgres=""
-    trap 'status=$?; if [ "$status" -ne 0 ]; then diagnose; fi' EXIT
     run
     ;;
   diagnose) diagnose ;;
