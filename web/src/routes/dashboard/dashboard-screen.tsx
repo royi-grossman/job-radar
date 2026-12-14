@@ -10,6 +10,7 @@ import { Skeleton } from "../../components/ui/skeleton";
 import { useDrawer } from "../../components/use-drawer";
 import { t } from "../../strings/t";
 import { parseDashboardSearch } from "../search";
+import { DashboardCharts, TopCompanies } from "./charts";
 import { CountCard } from "./count-card";
 import { LiveFeed } from "./live-feed";
 import { useFeedSeed } from "./use-feed-seed";
@@ -53,8 +54,16 @@ export function DashboardScreen() {
             ))
           : counts.isPending && CARDS.map(([field]) => <Skeleton key={field} className="h-24" />)}
       </div>
-      <LiveFeed loading={seed.isPending} onOpen={drawer.open} />
-      <PostingDrawer postingId={posting} onClose={drawer.close} />
+      <DashboardCharts />
+      <div className="grid grid-cols-12 items-start gap-4">
+        <div className="col-span-8">
+          <LiveFeed loading={seed.isPending} onOpen={drawer.open} />
+        </div>
+        <div className="col-span-4">
+          <TopCompanies />
+        </div>
+      </div>
+      <PostingDrawer postingId={posting} onClose={drawer.close} onSelect={drawer.replace} />
     </>
   );
 }

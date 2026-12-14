@@ -18,18 +18,21 @@ export function Donut({
   slices,
   label,
   center,
+  stacked = false,
 }: {
   slices: readonly Slice[];
   label: string;
   /** Shown in the hole. */
   center: ReactNode;
+  /** Puts the legend under the donut. */
+  stacked?: boolean;
 }) {
   const reduced = useReducedMotion();
   const total = slices.reduce((sum, slice) => sum + slice.value, 0);
   let used = 0;
   return (
-    <div className="flex items-center gap-6">
-      <div className="relative size-36 shrink-0">
+    <div className={stacked ? "flex flex-col items-center gap-4" : "flex items-center gap-6"}>
+      <div className="relative size-32 shrink-0">
         <svg viewBox="0 0 100 100" role="img" aria-label={label} className="size-full -rotate-90">
           <circle cx="50" cy="50" r={R} fill="none" strokeWidth="12" className="stroke-muted" />
           {total > 0 &&
@@ -59,7 +62,7 @@ export function Donut({
         </svg>
         <div className="absolute inset-0 grid place-items-center text-center">{center}</div>
       </div>
-      <ul className="flex min-w-0 flex-1 flex-col gap-2 text-sm">
+      <ul className="flex w-full min-w-0 flex-1 flex-col gap-2 text-sm">
         {slices.map((slice) => (
           <li key={slice.key} className="flex items-center gap-2">
             <span

@@ -7,7 +7,7 @@ export interface AreaPoint {
 }
 
 const W = 600;
-const H = 200;
+const H = 150;
 const PAD_TOP = 16;
 const PAD_BOTTOM = 26;
 const PAD_X = 8;
