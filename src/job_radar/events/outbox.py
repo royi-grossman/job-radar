@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from job_radar.db.models import Outbox
 from job_radar.events.topics import Topic
+from job_radar.obs.api import current_traceparent
 
 __all__ = ["ALLOWED_FIELDS", "PAYLOAD_VERSION", "enqueue", "enqueue_many"]
 
@@ -46,6 +47,8 @@ def _row_values(
         "topic": topic.value,
         "key": str(key),
         "payload": {"v": PAYLOAD_VERSION, "replay": replay, **fields},
+        # The trace this event belongs to, so the relay and the consumers can continue it.
+        "trace_context": current_traceparent(),
     }
 
 

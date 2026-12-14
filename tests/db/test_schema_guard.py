@@ -123,7 +123,7 @@ def test_read_access_comes_and_goes_with_the_migration(migrated_db: MigratedDb) 
 
     read_only = [True, False, False, False] * 2
     assert privileges() == read_only
-    run_alembic(migrated_db.owner_url, "downgrade", "-1")
+    run_alembic(migrated_db.owner_url, "downgrade", "0004_user_watchlist_labels")
     assert privileges() == [False] * 8
     run_alembic(migrated_db.owner_url, "upgrade", "head")
     assert privileges() == read_only
