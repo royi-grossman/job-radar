@@ -46,7 +46,7 @@ _EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 _URL = re.compile(r"(?:(?:https?|ftp)://|www\.)[^\s<>\"')\]]+", re.IGNORECASE)
 _PHONE = re.compile(r"(?<![\w+])\+?\d[\d \t().-]{5,}\d")
 _MARKERS = re.compile(r"<<<|>>>")
-_MIN_PHONE_DIGITS: Final = 7
+_MIN_PHONE_DIGITS: Final = 9
 _REMOVED: Final = "[removed]"
 
 
