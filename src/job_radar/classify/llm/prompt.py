@@ -49,7 +49,12 @@ experience"}}}}"""
 
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 _URL = re.compile(r"(?:(?:https?|ftp)://|www\.)[^\s<>\"')\]]+", re.IGNORECASE)
-_PHONE = re.compile(r"(?<![\w+])\+?\d[\d \t().-]{5,}\d")
+# Links written without a scheme, such as "linkedin.com/in/name". Only common endings in lower
+# case count, so "Node.js/React" and "ASP.NET/C#" stay.
+_BARE_URL = re.compile(
+    r"(?<![\w@.])(?:[\w-]+\.)+(?:com|org|net|io|co|ai|dev|app|me|il|jobs|ly)/[^\s<>\"')\]]+"
+)
+_PHONE = re.compile(r"(?<![\d+])\+?\d[\d \t()./-]{5,}\d")
 _MARKERS = re.compile(r"<<<|>>>")
 _MIN_PHONE_DIGITS: Final = 9
 _REMOVED: Final = "[removed]"
@@ -64,6 +69,7 @@ def _clean(text: str, limit: int) -> str:
     """The text without contact details or marker look-alikes, cut to ``limit`` characters."""
     text = _EMAIL.sub(_REMOVED, text)
     text = _URL.sub(_REMOVED, text)
+    text = _BARE_URL.sub(_REMOVED, text)
     text = _PHONE.sub(_remove_phone, text)
     text = _MARKERS.sub("", text)
     return text[:limit]

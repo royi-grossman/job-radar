@@ -24,6 +24,19 @@ def test_contact_details_are_removed() -> None:
     assert "2020 - 2023" in sent
 
 
+def test_links_without_a_scheme_and_glued_phones_are_removed() -> None:
+    body = (
+        "Apply at careers.example.com/job/123 or linkedin.com/in/someone, phone 03/1234567.\n"
+        "\u05d1\u05d8\u05dc\u05e4\u05d5\u05df052-1234567\n"
+        "CI/CD, Node.js/React, ASP.NET/C#, TCP/IP and 24/7 stay."
+    )
+    sent = user_text("Backend Developer", body)
+    for gone in ("example.com/job", "linkedin.com/in", "1234567"):
+        assert gone not in sent
+    for kept in ("CI/CD", "Node.js/React", "ASP.NET/C#", "TCP/IP", "24/7"):
+        assert kept in sent
+
+
 def test_title_and_body_are_capped() -> None:
     sent = user_text("T" * (TITLE_LIMIT + 50), "b" * (BODY_LIMIT + 500))
     assert "T" * TITLE_LIMIT in sent
