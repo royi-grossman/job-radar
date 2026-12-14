@@ -298,6 +298,10 @@ class LlmSettings:
         parts = urlsplit(self.base_url)
         if parts.username or parts.password:
             raise SettingsError("RADAR_LLM_BASE_URL must not contain a user name or password")
+        if parts.query or parts.fragment:
+            raise SettingsError("RADAR_LLM_BASE_URL must not contain a query string or a fragment")
+        if self.api_key is not None and not (self.api_key.isascii() and self.api_key.isprintable()):
+            raise SettingsError("RADAR_LLM_API_KEY holds characters that cannot be in a key")
         if parts.scheme == "https" and parts.hostname:
             return
         if parts.scheme == "http" and parts.hostname in LOOPBACK_HOSTS:

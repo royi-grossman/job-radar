@@ -187,3 +187,19 @@ def test_the_settings_come_from_the_environment() -> None:
 def test_missing_settings_are_named() -> None:
     with pytest.raises(SettingsError, match="RADAR_LLM_BASE_URL, RADAR_LLM_MODEL"):
         LlmSettings.from_env({})
+
+
+@pytest.mark.parametrize(
+    ("url", "key"),
+    [
+        ("https://llm.example/v1?key=abc", None),
+        ("https://llm.example/v1#part", None),
+        ("https://llm.example/v1", "cl\u00e9"),
+        ("https://llm.example/v1", "two\nlines"),
+    ],
+)
+def test_settings_refuse_what_could_leak_or_break_the_request(url: str, key: str | None) -> None:
+    with pytest.raises(SettingsError) as caught:
+        LlmSettings(url, "m", key)
+    assert "abc" not in str(caught.value)
+    assert key is None or key not in str(caught.value)
