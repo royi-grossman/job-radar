@@ -10,7 +10,7 @@ import { t, tValue } from "../strings/t";
 import { AtsBadge } from "./ats-badge";
 import { CompanyLogo } from "./company-logo";
 import { ErrorBanner } from "./error-banner";
-import { Insights } from "./insights";
+import { ModelInsights, SimilarRoles } from "./insights";
 import { HighlightedText, PostingBody } from "./posting-body";
 import { ScoreBar, ScoreRing } from "./score-ring";
 import { Badge } from "./ui/badge";
@@ -80,7 +80,9 @@ function Posting({ job, onSelect }: { job: JobDrawer; onSelect?: (postingId: num
     () => splitSegments(title, buildMarks(title, "title", job.evidence)),
     [title, job.evidence],
   );
-  const maxPoints = Math.max(1, ...job.score_breakdown.factors.map((factor) => factor.points));
+  const scored = job.score_breakdown.factors.filter((factor) => factor.points !== 0);
+  const unscored = job.score_breakdown.factors.filter((factor) => factor.points === 0);
+  const maxPoints = Math.max(1, ...scored.map((factor) => factor.points));
   const bodyMarks = useMemo(() => buildMarks(body, "body", job.evidence), [body, job.evidence]);
 
   return (
@@ -138,6 +140,36 @@ function Posting({ job, onSelect }: { job: JobDrawer; onSelect?: (postingId: num
         </div>
       </header>
 
+      <ModelInsights postingId={job.id} />
+
+      <section className="flex flex-col gap-2">
+        <h3 className="font-semibold">{t("drawer.score")}</h3>
+        <div className="surface flex items-center gap-5 rounded-card p-4">
+          <ScoreRing value={job.score_breakdown.total} label={t("drawer.score")} />
+          <ul className="flex min-w-0 flex-1 flex-col gap-2.5 text-sm">
+            {scored.map((factor) => (
+              <li key={factor.factor} data-testid="score-factor" className="flex flex-col gap-1">
+                <span className="flex items-baseline gap-3">
+                  <span className="font-medium">{tValue("factors", factor.factor)}</span>
+                  <span className="tabular-nums">{factor.points}</span>
+                  <span dir="auto" className="truncate text-muted-foreground">
+                    {factor.reason}
+                  </span>
+                </span>
+                <ScoreBar value={factor.points} max={maxPoints} hideValue />
+              </li>
+            ))}
+            {unscored.length > 0 && (
+              <li data-testid="unscored-factors" className="text-xs text-muted-foreground">
+                {t("drawer.notScored", {
+                  factors: unscored.map((factor) => tValue("factors", factor.factor)).join(", "),
+                })}
+              </li>
+            )}
+          </ul>
+        </div>
+      </section>
+
       <section className="flex flex-col gap-2">
         <h3 className="font-semibold">{t("drawer.classification")}</h3>
         <div>
@@ -167,34 +199,6 @@ function Posting({ job, onSelect }: { job: JobDrawer; onSelect?: (postingId: num
       </section>
 
       <section className="flex flex-col gap-2">
-        <h3 className="font-semibold">{t("drawer.score")}</h3>
-        <div className="surface flex items-center gap-5 rounded-card p-4">
-          <ScoreRing value={job.score_breakdown.total} label={t("drawer.score")} />
-          <ul className="flex min-w-0 flex-1 flex-col gap-2.5 text-sm">
-            {job.score_breakdown.factors.map((factor) => (
-              <li key={factor.factor} data-testid="score-factor" className="flex flex-col gap-1">
-                <span className="flex items-baseline gap-3">
-                  <span className="font-medium">{tValue("factors", factor.factor)}</span>
-                  <span className="tabular-nums">{factor.points}</span>
-                  <span dir="auto" className="truncate text-muted-foreground">
-                    {factor.reason}
-                  </span>
-                </span>
-                <ScoreBar value={factor.points} max={maxPoints} hideValue />
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
-
-      <Insights postingId={job.id} onSelect={onSelect} />
-
-      <section className="flex flex-col gap-2">
-        <h3 className="font-semibold">{t("drawer.text")}</h3>
-        <PostingBody body={body} marks={bodyMarks} />
-      </section>
-
-      <section className="flex flex-col gap-2">
         <h3 className="font-semibold">{t("drawer.evidence")}</h3>
         {job.evidence.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t("drawer.noEvidence")}</p>
@@ -214,6 +218,13 @@ function Posting({ job, onSelect }: { job: JobDrawer; onSelect?: (postingId: num
             ))}
           </ul>
         )}
+      </section>
+
+      <SimilarRoles postingId={job.id} onSelect={onSelect} />
+
+      <section className="flex flex-col gap-2">
+        <h3 className="font-semibold">{t("drawer.text")}</h3>
+        <PostingBody body={body} marks={bodyMarks} />
       </section>
     </>
   );

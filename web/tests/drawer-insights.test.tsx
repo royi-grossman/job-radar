@@ -69,3 +69,50 @@ test("the score shows as a ring with its number and one bar per factor", async (
   expect(await within(dialog).findByRole("img", { name: "Score 72" })).toBeInTheDocument();
   expect(within(dialog).getAllByTestId("score-factor")).toHaveLength(1);
 });
+
+test("the drawer lists the model verdict first and the posting text last", async () => {
+  const api = createFakeApi({
+    "GET /api/v1/jobs/:id": () =>
+      jobDrawer({
+        id: 7,
+        score_breakdown: {
+          total: 40,
+          factors: [
+            { factor: "verdict", points: 40, reason: "fit" },
+            { factor: "cv_match", points: 0, reason: "" },
+            { factor: "funding", points: 0, reason: "" },
+          ],
+        },
+      }),
+    [INSIGHTS]: () => ({
+      similar: [],
+      model: {
+        model: "claude-opus-5-5",
+        verdict: "fit",
+        summary: "Good match.",
+        quotes: [],
+        strengths: [],
+        gaps: [],
+      },
+    }),
+  });
+  renderApp({ path: "/?posting=7", api });
+  const dialog = await screen.findByRole("dialog");
+  await within(dialog).findByTestId("model-verdict");
+  expect(within(dialog).getByTestId("model-verdict")).toHaveTextContent("Claude Opus 5.5");
+  const headings = within(dialog)
+    .getAllByRole("heading", { level: 3 })
+    .map((heading) => heading.textContent);
+  expect(headings).toEqual([
+    "Model verdict",
+    "Score",
+    "Classification",
+    "Evidence",
+    "Similar roles",
+    "Posting text",
+  ]);
+  expect(within(dialog).getAllByTestId("score-factor")).toHaveLength(1);
+  expect(within(dialog).getByTestId("unscored-factors")).toHaveTextContent(
+    "Not scored yet: CV match, Funding",
+  );
+});

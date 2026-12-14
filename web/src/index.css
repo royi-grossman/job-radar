@@ -125,10 +125,10 @@
   }
 }
 
+/* Position only: the panel stays opaque while it moves in. */
 @keyframes slide-in {
   from {
-    opacity: 0;
-    transform: translateX(2.5rem);
+    transform: translateX(100%);
   }
 }
 
@@ -190,8 +190,10 @@
   *,
   *::before,
   *::after {
+    /* biome-ignore-start lint/complexity/noImportantStyles: reduced motion must win over every component style */
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
+    /* biome-ignore-end lint/complexity/noImportantStyles: reduced motion must win over every component style */
   }
 }
