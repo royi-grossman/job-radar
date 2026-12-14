@@ -185,6 +185,7 @@ class EventSettings:
 
 
 DEFAULT_CORS_ORIGINS = "http://localhost:5173,http://127.0.0.1:5173"
+DEFAULT_ALLOWED_HOSTS = "localhost,127.0.0.1"
 DEFAULT_WEB_DIST = Path("web/dist")
 DEFAULT_TECHMAP_PATH = Path("./var/techmap")
 DEFAULT_LOCAL_DATA_DIR = Path("var/local")
@@ -196,6 +197,8 @@ class ApiSettings:
 
     db_url: str = field(repr=False)
     cors_origins: tuple[str, ...] = tuple(DEFAULT_CORS_ORIGINS.split(","))
+    # Host header values the API answers to; any other host is refused with 400.
+    allowed_hosts: tuple[str, ...] = tuple(DEFAULT_ALLOWED_HOSTS.split(","))
     events: EventSettings = field(default_factory=EventSettings)
     sse_ping_seconds: float = 15.0
     # The built web app, relative to the working directory; None serves no web app.
@@ -211,9 +214,12 @@ class ApiSettings:
         (db_url,) = _require(source, ("RADAR_DB_API_URL",))
         raw_origins = source.get("RADAR_API_CORS_ORIGINS") or DEFAULT_CORS_ORIGINS
         origins = tuple(o.strip() for o in raw_origins.split(",") if o.strip())
+        raw_hosts = source.get("RADAR_API_ALLOWED_HOSTS") or DEFAULT_ALLOWED_HOSTS
+        hosts = tuple(h.strip() for h in raw_hosts.split(",") if h.strip())
         return cls(
             db_url=db_url,
             cors_origins=origins,
+            allowed_hosts=hosts,
             events=EventSettings.from_env(source),
             sse_ping_seconds=_read_seconds(
                 source, "RADAR_API_SSE_PING_SECONDS", 15.0, positive=True
