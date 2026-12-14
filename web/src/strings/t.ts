@@ -46,6 +46,8 @@ export function tValue(
     | "verdict"
     | "boardStatus"
     | "sourceName"
+    | "runStatus"
+    | "companySize"
     | "stage",
   value: string,
 ): string {
