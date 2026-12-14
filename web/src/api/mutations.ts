@@ -210,8 +210,18 @@ export function useBoardDecision(): UseMutationResult<
       toast.error(t("review.undoFailed"));
     },
     onSettled: () => {
-      void client.invalidateQueries({ queryKey: queryKeys.reviewBoards() });
-      void client.invalidateQueries({ queryKey: queryKeys.companiesAll() });
+      // An approved board changes what the company pages, the dashboard and the sources show.
+      for (const queryKey of [
+        queryKeys.reviewBoards(),
+        queryKeys.companiesAll(),
+        queryKeys.companyAll(),
+        queryKeys.companiesSummary(),
+        queryKeys.dashboard(),
+        queryKeys.charts(),
+        queryKeys.sources(),
+      ]) {
+        void client.invalidateQueries({ queryKey });
+      }
     },
   });
 }

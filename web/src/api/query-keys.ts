@@ -10,6 +10,7 @@ export const queryKeys = {
   companiesAll: () => ["companies"] as const,
   companies: (query: CompaniesQuery) => ["companies", query] as const,
   companiesSummary: () => ["companies-summary"] as const,
+  companyAll: () => ["company"] as const,
   company: (id: number) => ["company", id] as const,
   charts: () => ["dashboard-charts"] as const,
   insights: (id: number) => ["insights", id] as const,
