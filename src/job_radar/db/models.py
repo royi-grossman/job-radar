@@ -35,6 +35,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from job_radar.classify.api import RoleFamily
+from job_radar.db.vector import Vector
 from job_radar.feeds.api import Ats
 
 NAMING_CONVENTION = {
@@ -48,6 +49,10 @@ NAMING_CONVENTION = {
 SCHEMAS = ("core", "ops", "pii")
 
 metadata = MetaData(naming_convention=NAMING_CONVENTION)
+
+
+# Size of the text vectors (multilingual-e5-small).
+EMBEDDING_DIMENSIONS = 384
 
 
 class BoardTier(StrEnum):
@@ -232,6 +237,34 @@ class PostingFacts(Base):
     evidence: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
     rules_version: Mapped[str] = mapped_column(Text)
     classified_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class PostingEmbedding(Base):
+    """One posting's text vector for one model (shared, no user)."""
+
+    __tablename__ = "posting_embedding"
+    __table_args__ = ({"schema": "core"},)
+
+    posting_id: Mapped[int] = mapped_column(
+        ForeignKey("core.posting.id", ondelete="CASCADE"), primary_key=True
+    )
+    model: Mapped[str] = mapped_column(Text, primary_key=True)
+    embedding: Mapped[list[float]] = mapped_column(Vector(EMBEDDING_DIMENSIONS))
+    content_hash: Mapped[str] = mapped_column(Text)
+    embedded_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class ProfileEmbedding(Base):
+    """One user's CV vector for one model."""
+
+    __tablename__ = "profile_embedding"
+    __table_args__ = ({"schema": "core"},)
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("core.app_user.id"), primary_key=True)
+    model: Mapped[str] = mapped_column(Text, primary_key=True)
+    embedding: Mapped[list[float]] = mapped_column(Vector(EMBEDDING_DIMENSIONS))
+    content_hash: Mapped[str] = mapped_column(Text)
+    embedded_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
 class AppUser(Base):

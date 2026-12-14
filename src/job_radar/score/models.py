@@ -73,8 +73,8 @@ class ScoreWeights:
     freshness_max: float = 25
     freshness_days: float = 7
     cv_max: float = 15
-    cv_floor: float = 0.5
-    cv_ceiling: float = 0.9
+    cv_floor: float = 0.83
+    cv_ceiling: float = 0.90
     employer_type: Mapping[EmployerType, float] = field(default_factory=_default_employer_points)
     warm_path: float = 20
     funding_max: float = 25

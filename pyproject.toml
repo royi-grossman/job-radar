@@ -23,6 +23,14 @@ dependencies = [
     "uvicorn>=0.56.0",
 ]
 
+[project.optional-dependencies]
+# The local CV match: left out of the Docker image, the API and the workers.
+embed = [
+    "numpy>=2.0",
+    "onnxruntime>=1.22",
+    "tokenizers>=0.21",
+]
+
 [project.scripts]
 job-radar = "job_radar.cli:main"
 
@@ -58,6 +66,11 @@ known-first-party = ["job_radar"]
 [tool.mypy]
 strict = true
 files = ["src", "tests"]
+
+# The embed extra is optional, so it may be absent where mypy runs.
+[[tool.mypy.overrides]]
+module = ["onnxruntime", "onnxruntime.*", "tokenizers", "tokenizers.*", "numpy", "numpy.*"]
+ignore_missing_imports = true
 
 # Celery ships no type information.
 [[tool.mypy.overrides]]

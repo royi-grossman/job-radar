@@ -2,6 +2,7 @@
 
 from job_radar.db.engine import make_engine
 from job_radar.db.models import (
+    EMBEDDING_DIMENSIONS,
     NAMING_CONVENTION,
     SCHEMAS,
     AppUser,
@@ -15,9 +16,11 @@ from job_radar.db.models import (
     GoldenLabel,
     Outbox,
     Posting,
+    PostingEmbedding,
     PostingFacts,
     PostingSourceRow,
     ProcessedEvent,
+    ProfileEmbedding,
     RunStatus,
     SourceCursor,
     SourceRun,
@@ -29,6 +32,7 @@ from job_radar.db.schema import SchemaMismatch, require_current_schema
 from job_radar.feeds.api import Ats
 
 __all__ = [
+    "EMBEDDING_DIMENSIONS",
     "NAMING_CONVENTION",
     "SCHEMAS",
     "AppUser",
@@ -43,9 +47,11 @@ __all__ = [
     "GoldenLabel",
     "Outbox",
     "Posting",
+    "PostingEmbedding",
     "PostingFacts",
     "PostingSourceRow",
     "ProcessedEvent",
+    "ProfileEmbedding",
     "RunStatus",
     "SchemaMismatch",
     "SourceCursor",

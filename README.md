@@ -18,12 +18,14 @@ TypeScript.
 - **Reads the post, not just the title.** Extracts role family, seniority and required years from
   Hebrew and English text.
 - **Explains every score.** Each role shows the factors behind its rank and the evidence in the text.
+- **Matches your CV, locally.** A small multilingual model runs on your own machine and scores how
+  close each role is to your CV; the CV never leaves it.
 - **Updates live.** New roles appear on the dashboard without a refresh.
 - **Answers questions from an AI assistant.** An MCP server lets Claude and other clients search
   the same data.
 
 <p align="center">
-  <img src=".github/assets/posting.png" width="640" alt="A backend role with its verdict, evidence quotes and score">
+  <img src=".github/assets/posting.png" width="640" alt="A software role with its verdict, CV match, evidence and score">
 </p>
 
 ## Architecture
@@ -59,7 +61,7 @@ flowchart TB
 | | |
 |---|---|
 | **Backend** | ![Python](https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white) ![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white) ![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-D71F00?style=flat-square&logo=sqlalchemy&logoColor=white) ![Celery](https://img.shields.io/badge/Celery-37814A?style=flat-square&logo=celery&logoColor=white) ![MCP](https://img.shields.io/badge/MCP-000000?style=flat-square&logo=modelcontextprotocol&logoColor=white) |
-| **Data and events** | ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white) ![Apache Kafka](https://img.shields.io/badge/Apache%20Kafka-231F20?style=flat-square&logo=apachekafka&logoColor=white) ![Redis](https://img.shields.io/badge/Redis-FF4438?style=flat-square&logo=redis&logoColor=white) ![S3 storage](https://img.shields.io/badge/S3%20storage-569A31?style=flat-square&logo=files&logoColor=white) |
+| **Data and events** | ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white) ![Apache Kafka](https://img.shields.io/badge/Apache%20Kafka-231F20?style=flat-square&logo=apachekafka&logoColor=white) ![pgvector](https://img.shields.io/badge/pgvector-336791?style=flat-square&logo=postgresql&logoColor=white) ![ONNX Runtime](https://img.shields.io/badge/ONNX%20Runtime-005CED?style=flat-square&logo=onnx&logoColor=white) ![Redis](https://img.shields.io/badge/Redis-FF4438?style=flat-square&logo=redis&logoColor=white) ![S3 storage](https://img.shields.io/badge/S3%20storage-569A31?style=flat-square&logo=files&logoColor=white) |
 | **Frontend** | ![React](https://img.shields.io/badge/React-20232A?style=flat-square&logo=react&logoColor=61DAFB) ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white) ![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white) ![TanStack](https://img.shields.io/badge/TanStack-FF4154?style=flat-square&logo=tanstack&logoColor=white) ![Vite](https://img.shields.io/badge/Vite-646CFF?style=flat-square&logo=vite&logoColor=white) |
 | **Observability** | ![OpenTelemetry](https://img.shields.io/badge/OpenTelemetry-425CC7?style=flat-square&logo=opentelemetry&logoColor=white) ![Prometheus](https://img.shields.io/badge/Prometheus-E6522C?style=flat-square&logo=prometheus&logoColor=white) ![Grafana](https://img.shields.io/badge/Grafana-F46800?style=flat-square&logo=grafana&logoColor=white) ![Jaeger](https://img.shields.io/badge/Jaeger-66CFE3?style=flat-square&logo=jaeger&logoColor=white) |
 | **Platform** | ![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white) ![Kubernetes](https://img.shields.io/badge/Kubernetes-326CE5?style=flat-square&logo=kubernetes&logoColor=white) ![Helm](https://img.shields.io/badge/Helm-0F1689?style=flat-square&logo=helm&logoColor=white) ![GitHub Actions](https://img.shields.io/badge/GitHub%20Actions-2088FF?style=flat-square&logo=githubactions&logoColor=white) |
@@ -95,6 +97,7 @@ The source in `src/` is mounted into the containers, so after a code change run
 | `make web-build` | Builds the web app, which `make api` then serves on `127.0.0.1:8000` |
 | `make web-check` | Checks the generated types, type-checks, lints, tests and builds the web app |
 | `make types` | Rewrites `openapi.json` and the web app's types from it |
+| `make embed` | Embeds your CV (`RADAR_CV_PATH` in `.env`) and the open roles with a local model, so the score shows a CV match; `uv sync --extra embed` and `job-radar embed --download` come first |
 | `make mcp` | Runs the MCP server over stdio |
 | `make obs-up` | Starts Prometheus, Jaeger and Grafana (`127.0.0.1:3000`) |
 | `make obs-down` | Stops them |

@@ -50,6 +50,12 @@ def core_url_from_env(env: Mapping[str, str] | None = None) -> str:
     return url
 
 
+def cv_path_from_env(env: Mapping[str, str] | None = None) -> Path | None:
+    """The CV file named by ``RADAR_CV_PATH``, or ``None`` when it is unset or empty."""
+    value = (os.environ if env is None else env).get("RADAR_CV_PATH", "").strip()
+    return Path(value) if value else None
+
+
 @dataclass(slots=True, frozen=True)
 class RawStoreSettings:
     """Where and how raw responses are stored (any S3-compatible server)."""

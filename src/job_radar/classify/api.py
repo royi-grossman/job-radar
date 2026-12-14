@@ -21,6 +21,7 @@ from job_radar.classify.normalise import (
 )
 from job_radar.classify.profile import DEFAULT_PROFILE, Profile, fit
 from job_radar.classify.rules import RULES_VERSION, RulesStage
+from job_radar.classify.sections import SectionKind, line_kinds
 
 __all__ = [
     "DEFAULT_PROFILE",
@@ -36,9 +37,11 @@ __all__ = [
     "Profile",
     "RoleFamily",
     "RulesStage",
+    "SectionKind",
     "Seniority",
     "Verdict",
     "fit",
+    "line_kinds",
     "normalise",
     "normalise_posting",
     "normalise_with_map",

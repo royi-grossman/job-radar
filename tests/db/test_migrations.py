@@ -25,6 +25,8 @@ EXPECTED_TABLES = {
         "watched_company",
         "watched_posting",
         "golden_label",
+        "posting_embedding",
+        "profile_embedding",
     },
     "ops": {"source_cursor", "source_run", "outbox", "processed_event"},
     "pii": set(),
