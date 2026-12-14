@@ -54,6 +54,12 @@ mcp:
 embed:
 	uv run --extra embed job-radar embed
 
+# A language model reads the postings the rules leave undecided (needs RADAR_LLM_BASE_URL and
+# RADAR_LLM_MODEL, and RADAR_LLM_API_KEY for a hosted provider). Pass flags with ARGS=, for example
+# make classify-llm ARGS="--limit 20" or ARGS="--export prompts.jsonl".
+classify-llm:
+	uv run job-radar classify-llm $(ARGS)
+
 # Send the dead letters of a topic back to it: make redrive TOPIC=posting.discovered
 redrive:
 	uv run python -m job_radar.events.redrive $(TOPIC)
@@ -131,4 +137,4 @@ web-e2e:
 types: openapi
 	cd web && npm run gen
 
-.PHONY: install lint format type test check up down migrate init-storage init-events redrive mcp embed scheduler-up scheduler-down classify-up classify-down obs-up obs-down scheduler-restart scheduler-logs api openapi web-install web web-build web-check web-e2e types
+.PHONY: install lint format type test check up down migrate init-storage init-events redrive mcp embed classify-llm scheduler-up scheduler-down classify-up classify-down obs-up obs-down scheduler-restart scheduler-logs api openapi web-install web web-build web-check web-e2e types
