@@ -57,9 +57,9 @@ def test_cv_match_nan_is_treated_as_missing() -> None:
 
 
 def test_cv_match_at_floor_gives_zero() -> None:
-    result = cv_match_points(0.5, DEFAULT_WEIGHTS)
+    result = cv_match_points(0.83, DEFAULT_WEIGHTS)
     assert result.points == 0
-    assert result.reason == "CV similarity 0.50"
+    assert result.reason == "CV similarity 0.83"
 
 
 def test_cv_match_below_floor_gives_zero() -> None:
@@ -71,9 +71,9 @@ def test_cv_match_negative_similarity_gives_zero() -> None:
 
 
 def test_cv_match_midway_between_floor_and_ceiling() -> None:
-    result = cv_match_points(0.7, DEFAULT_WEIGHTS)
+    result = cv_match_points(0.865, DEFAULT_WEIGHTS)
     assert result.points == pytest.approx(7.5)
-    assert result.reason == "CV similarity 0.70"
+    assert result.reason == "CV similarity 0.86"
 
 
 def test_cv_match_at_ceiling_gives_full_points() -> None:
@@ -93,7 +93,7 @@ def test_cv_match_reason_shows_two_decimals() -> None:
 
 def test_cv_match_points_are_rounded_to_two_decimals() -> None:
     # (0.7333 - 0.5) / 0.4 * 15 = 8.74875
-    assert cv_match_points(0.7333, DEFAULT_WEIGHTS).points == 8.75
+    assert cv_match_points(0.7333, ScoreWeights(cv_floor=0.5, cv_ceiling=0.9)).points == 8.75
 
 
 def test_cv_match_follows_custom_weights() -> None:

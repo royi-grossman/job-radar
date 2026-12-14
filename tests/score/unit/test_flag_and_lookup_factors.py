@@ -33,8 +33,8 @@ def test_verdict_points(verdict: Verdict, points: float, reason: str) -> None:
     [
         (0.9, 15),
         (0.95, 15),
-        (0.7, 7.5),
-        (0.5, 0),
+        (0.865, 7.5),
+        (0.83, 0),
         (0.2, 0),
         (-1.0, 0),
     ],

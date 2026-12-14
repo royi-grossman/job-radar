@@ -95,6 +95,9 @@ def test_zero_point_factors_still_carry_a_reason() -> None:
     assert reasons[Factor.FUNDING] == "no recent funding"
 
 
+WIDE_CV_BAND = ScoreWeights(cv_floor=0.5, cv_ceiling=0.9)
+
+
 def test_total_is_the_sum_of_rounded_factor_points() -> None:
     inp = make_input(
         verdict=Verdict.UNKNOWN,
@@ -104,7 +107,7 @@ def test_total_is_the_sum_of_rounded_factor_points() -> None:
         has_warm_path=True,
         latest_funding_at=days_ago(100),  # 25 * 80/90 = 22.222... -> 22.22
     )
-    breakdown = score(inp, NOW)
+    breakdown = score(inp, NOW, WIDE_CV_BAND)
     points = by_factor(breakdown)
     assert points[Factor.FRESHNESS] == 21.43
     assert points[Factor.CV_MATCH] == 8.75
@@ -131,7 +134,7 @@ def test_documented_time_and_similarity_examples_inside_a_breakdown() -> None:
         cv_similarity=0.7,
         latest_funding_at=days_ago(135),
     )
-    points = by_factor(score(inp, NOW))
+    points = by_factor(score(inp, NOW, WIDE_CV_BAND))
     assert points[Factor.FRESHNESS] == pytest.approx(12.5)
     assert points[Factor.CV_MATCH] == pytest.approx(7.5)
     assert points[Factor.FUNDING] == pytest.approx(12.5)

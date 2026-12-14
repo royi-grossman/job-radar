@@ -29,7 +29,7 @@ def test_default_weights_match_the_documented_values() -> None:
     assert w.freshness_max == 25
     assert w.freshness_days == 7
     assert w.cv_max == 15
-    assert w.cv_floor == 0.5
+    assert w.cv_floor == 0.83
     assert w.cv_ceiling == 0.9
     assert w.warm_path == 20
     assert w.funding_max == 25
