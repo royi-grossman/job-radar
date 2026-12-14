@@ -15,10 +15,10 @@ export function SheetContent({
 }: ComponentProps<typeof Dialog.Content> & { closeLabel: string }) {
   return (
     <Dialog.Portal>
-      <Dialog.Overlay className="fixed inset-0 z-40 bg-black/50" />
+      <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60 backdrop-blur-[2px] data-[state=open]:animate-fade-in" />
       <Dialog.Content
         className={cn(
-          "fixed inset-y-0 end-0 z-50 flex w-full max-w-2xl flex-col gap-4 overflow-y-auto border-s bg-background p-6 shadow-xl",
+          "fixed inset-y-0 end-0 z-50 flex w-full max-w-2xl flex-col gap-4 overflow-y-auto border-s bg-background p-7 shadow-[-24px_0_64px_-24px_black] data-[state=open]:animate-slide-in",
           className,
         )}
         {...props}
