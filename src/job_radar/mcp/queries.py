@@ -30,6 +30,7 @@ from job_radar.score.api import DEFAULT_WEIGHTS
 MAX_LIMIT: Final = 50
 COMPANY_ROLES: Final = 10
 CANDIDATES: Final = 10
+MAX_ID: Final = 2**63 - 1
 FAILING_SHOWN: Final = 20
 _ISRAEL = ZoneInfo(ISRAEL_TZ)
 _POLLED = (
@@ -141,7 +142,7 @@ def search_postings(session: Session, user_id: int, now: datetime, query: Search
 def get_company(session: Session, user_id: int, now: datetime, name_or_id: str) -> CompanyResult:
     """One company by id or name; several name matches give the candidates, none says so."""
     key = name_or_id.strip()
-    matches = _find_companies(session, key)
+    matches = _find_companies(session, key) if key else ()
     if not matches:
         return CompanyResult(
             status="not_found", message=f"No company matches {key!r}. Try a shorter name."
@@ -150,7 +151,10 @@ def get_company(session: Session, user_id: int, now: datetime, name_or_id: str) 
         return CompanyResult(
             status="ambiguous",
             candidates=[CandidateOut(id=c.id, name=c.name, domain=c.domain) for c in matches],
-            message="Several companies match; call again with the id of the one you mean.",
+            message=(
+                f"Several companies match (at most {CANDIDATES} are listed); call again with the "
+                "id of the one you mean, or with more of the name."
+            ),
         )
     company = matches[0]
     boards = session.execute(
@@ -178,7 +182,7 @@ def get_company(session: Session, user_id: int, now: datetime, name_or_id: str) 
 
 def _find_companies(session: Session, key: str) -> Sequence[Any]:
     columns = (Company.id, Company.name, Company.domain, Company.category)
-    if key.isascii() and key.isdecimal():
+    if key.isascii() and key.isdecimal() and int(key) <= MAX_ID:
         by_id = session.execute(select(*columns).where(Company.id == int(key))).all()
         if by_id:
             return by_id

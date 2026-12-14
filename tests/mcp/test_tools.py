@@ -230,6 +230,12 @@ def test_company_ambiguous_and_missing(mcp_env: Mcp) -> None:
     assert mcp_env.ok("get_company", name_or_id="%")["status"] == "not_found"
 
 
+@pytest.mark.parametrize("key", ["   ", "9" * 40, str(2**63)])
+def test_blank_and_oversized_company_keys_are_not_found(mcp_env: Mcp, key: str) -> None:
+    mcp_env.seed.company("Acme")
+    assert mcp_env.ok("get_company", name_or_id=key)["status"] == "not_found"
+
+
 def test_source_health(mcp_env: Mcp) -> None:
     seed = mcp_env.seed
     acme = seed.company("Acme")

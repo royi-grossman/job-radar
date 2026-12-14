@@ -75,7 +75,10 @@ def create_server(
     async def search_postings(
         role_families: Annotated[
             list[RoleFamily] | None,
-            Field(description="Only these role families, for example ['backend', 'full_stack']."),
+            Field(
+                max_length=len(RoleFamily),
+                description="Only these role families, for example ['backend', 'full_stack'].",
+            ),
         ] = None,
         verdict: Annotated[
             Verdict | None,
