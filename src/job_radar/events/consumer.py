@@ -46,6 +46,7 @@ HEALTH_TIMEOUT_SECONDS: Final = 5.0
 MAX_ERROR_LENGTH: Final = 500
 MAX_TRACEPARENT_LENGTH: Final = 128
 LAG_REFRESH_SECONDS: Final = 2.0
+COMMITTED_TIMEOUT_SECONDS: Final = 1.0
 RECOVER_WAIT_SECONDS: Final = 1.0
 _NAME: Final = re.compile(r"^[a-z][a-z0-9_]*-v[0-9]+$")
 _FIRST_RUN = text(
@@ -210,7 +211,7 @@ class ConsumerRunner:
         # What the lag gauge reports; the loop thread refreshes it (see `_refresh_lag`).
         self._lag_snapshot: list[tuple[str, str, int]] = []
         self._lag_due = 0.0
-        # The next offset to read per partition: the committed one at assignment, then ours.
+        # The next offset to read per partition: the committed one at first, then ours.
         self._next_offset: dict[tuple[str, int], int] = {}
         obs.prime_consumer(spec.name)
         obs.watch_lag(self._lag)
@@ -236,9 +237,10 @@ class ConsumerRunner:
         """Work out the events waiting per topic: end offset minus the next offset to read.
 
         It runs in the loop thread, every ``LAG_REFRESH_SECONDS``, and asks the client only
-        for what it already knows (the end offsets it last saw), so nothing waits for the
-        broker. The telemetry thread must not call the consumer itself: those
-        calls queue up behind the loop's own.
+        for what it already knows (the end offsets it last saw). The one call to the broker
+        is for the committed offset of a newly assigned partition, with a short timeout. The
+        telemetry thread must not call the consumer itself: those calls queue up behind the
+        loop's own.
         """
         now = time.monotonic()
         if now < self._lag_due:
@@ -246,7 +248,9 @@ class ConsumerRunner:
         self._lag_due = now + LAG_REFRESH_SECONDS
         try:
             totals: dict[Topic, int] = {}
-            for tp in self._consumer.assignment():
+            assigned = self._consumer.assignment()
+            self._read_committed(assigned)
+            for tp in assigned:
                 origin = self._origins.get(tp.topic)
                 if origin is None:
                     continue
@@ -258,6 +262,18 @@ class ConsumerRunner:
             log.debug("consumer %s: lag not refreshed: %s", self._spec.name, exc)
             return
         self._lag_snapshot = [(self._spec.name, t.value, lag) for t, lag in totals.items()]
+
+    def _read_committed(self, assigned: list[TopicPartition]) -> None:
+        """Start the position of each new partition at the group's committed offset.
+
+        A partition with no commit yet stays unknown and counts from its first event.
+        """
+        new = [tp for tp in assigned if (tp.topic, tp.partition) not in self._next_offset]
+        if not new:
+            return
+        for tp in self._consumer.committed(new, timeout=COMMITTED_TIMEOUT_SECONDS):
+            if tp.error is None and tp.offset >= 0:
+                self._next_offset[(tp.topic, tp.partition)] = tp.offset
 
     def _step(self, timeout: float) -> Outcome:
         if self._halted:
@@ -334,9 +350,6 @@ class ConsumerRunner:
     def _on_assign(self, consumer: Consumer, partitions: list[TopicPartition]) -> None:
         """After a rebalance the new partitions start unpaused: pause those that must stay so."""
         consumer.assign(partitions)
-        for tp in partitions:
-            if tp.offset >= 0:  # the committed offset; negative means nothing is committed yet
-                self._next_offset[(tp.topic, tp.partition)] = tp.offset
         if self._halted or self._down:
             self._pause(partitions)
         else:
@@ -347,6 +360,7 @@ class ConsumerRunner:
         for tp in partitions:
             self._held.discard((tp.topic, tp.partition))
             self._waiting.pop((tp.topic, tp.partition), None)
+            self._next_offset.pop((tp.topic, tp.partition), None)
 
     def _pause(self, partitions: list[TopicPartition]) -> None:
         self._for_each_assigned(self._consumer.pause, partitions)

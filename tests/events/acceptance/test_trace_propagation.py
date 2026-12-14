@@ -180,6 +180,29 @@ def test_events_published_handled_and_lag_are_measured(ev: EventsEnv, telemetry:
     assert telemetry.points("radar.consumer.lag") == []
 
 
+def test_the_lag_after_a_restart_starts_at_the_committed_offset(
+    ev: EventsEnv, telemetry: Telemetry
+) -> None:
+    ev.ensure(DISCOVERED)
+    for key in ("1", "2", "3"):
+        enqueue_commit(ev.core, DISCOVERED, key, {"posting_id": int(key)})
+    assert ev.relay().published == 3
+    name = ev.consumer_name()
+    first = ev.runner(name, (DISCOVERED,), Probe(ev.stem))
+    assert drain(first, 3).count(Outcome.PROCESSED) == 3
+    first.close()
+
+    second = ev.runner(name, (DISCOVERED,), Probe(ev.stem + "b"))
+    deadline = time.monotonic() + 15
+    while not telemetry.points("radar.consumer.lag") and time.monotonic() < deadline:
+        assert second.step(timeout=0.2) is Outcome.IDLE
+
+    # Everything was handled before the restart: the kept log is not a backlog.
+    assert telemetry.points("radar.consumer.lag") == [
+        ({"consumer": name, "topic": DISCOVERED.value}, 0)
+    ]
+
+
 def test_the_database_gauges_show_the_backlog_and_the_boards(ev: EventsEnv) -> None:
     with installed(ObsSettings(export_seconds=60.0)) as telemetry:
         _check_database_gauges(ev, telemetry)
