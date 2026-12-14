@@ -49,3 +49,19 @@ export function formatDateTime(iso: string): string {
   }
   return `${parts.day} ${parts.month} ${parts.year}, ${parts.hour}:${parts.minute}`;
 }
+
+const DAY_LABEL = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "UTC",
+  day: "numeric",
+  month: "short",
+});
+
+/** A `YYYY-MM-DD` calendar date such as "13 Dec" (no time zone shift: it is already a date). */
+export function formatDay(day: string): string {
+  return DAY_LABEL.format(new Date(`${day}T00:00:00Z`));
+}
+
+/** The Jerusalem calendar day of `now`, such as "2026-12-14". */
+export function jerusalemDay(now: Date): string {
+  return DAY_KEY.format(now);
+}

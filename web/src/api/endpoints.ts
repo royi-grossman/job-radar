@@ -1,14 +1,22 @@
 import { type ApiClient, ApiError } from "./client";
 import type {
+  BoardDecision,
   CompaniesPage,
   CompaniesQuery,
+  CompaniesSummary,
+  CompanyDetail,
   Dashboard,
+  DashboardCharts,
   JobDrawer,
+  JobInsights,
   JobsPage,
   JobsQuery,
   LabelBody,
   LabelNext,
   LabelProgress,
+  Pipeline,
+  ReviewBoards,
+  Sources,
   WatchResult,
 } from "./types";
 
@@ -113,4 +121,54 @@ export function putLabel(
 export function skipLabel(api: ApiClient, postingId: number): Promise<LabelProgress> {
   const params = { path: { posting_id: postingId } };
   return call(api.POST("/api/v1/labels/{posting_id}/skip", { params, body: {} }));
+}
+
+export function getCompaniesSummary(
+  api: ApiClient,
+  signal?: AbortSignal,
+): Promise<CompaniesSummary> {
+  return call(api.GET("/api/v1/companies/summary", { signal }), signal);
+}
+
+export function getCompany(
+  api: ApiClient,
+  id: number,
+  signal?: AbortSignal,
+): Promise<CompanyDetail> {
+  const params = { path: { id } };
+  return call(api.GET("/api/v1/companies/{id}", { params, signal }), signal);
+}
+
+export function getDashboardCharts(api: ApiClient, signal?: AbortSignal): Promise<DashboardCharts> {
+  return call(api.GET("/api/v1/dashboard/charts", { signal }), signal);
+}
+
+export function getJobInsights(
+  api: ApiClient,
+  id: number,
+  signal?: AbortSignal,
+): Promise<JobInsights> {
+  const params = { path: { id } };
+  return call(api.GET("/api/v1/jobs/{id}/insights", { params, signal }), signal);
+}
+
+export function getSources(api: ApiClient, signal?: AbortSignal): Promise<Sources> {
+  return call(api.GET("/api/v1/sources", { signal }), signal);
+}
+
+export function getReviewBoards(api: ApiClient, signal?: AbortSignal): Promise<ReviewBoards> {
+  return call(api.GET("/api/v1/review/boards", { signal }), signal);
+}
+
+export function putBoardDecision(
+  api: ApiClient,
+  id: number,
+  decision: "approve" | "reject",
+): Promise<BoardDecision> {
+  const params = { path: { id } };
+  return call(api.PUT("/api/v1/review/boards/{id}", { params, body: { decision } }));
+}
+
+export function getPipeline(api: ApiClient, signal?: AbortSignal): Promise<Pipeline> {
+  return call(api.GET("/api/v1/pipeline", { signal }), signal);
 }

@@ -48,6 +48,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/companies/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Companies Summary
+         * @description Totals for the coverage bar and the filters. Every company is in one coverage part.
+         */
+        get: operations["get_companies_summary_api_v1_companies_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/companies/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Company
+         * @description One company with its boards (never their private details) and its latest changes.
+         */
+        get: operations["get_company_api_v1_companies__id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/companies/{id}/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Company Logo
+         * @description The company's logo from the techmap clone, cached for a day.
+         */
+        get: operations["get_company_logo_api_v1_companies__id__logo_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/companies/{id}/watch": {
         parameters: {
             query?: never;
@@ -77,6 +137,26 @@ export interface paths {
          * @description Totals for the top of the dashboard; "today" is the Israel calendar day.
          */
         get: operations["get_dashboard_api_v1_dashboard_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dashboard/charts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Dashboard Charts
+         * @description Open Israeli postings by role family and verdict, the top companies, new per day.
+         */
+        get: operations["get_dashboard_charts_api_v1_dashboard_charts_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -139,6 +219,26 @@ export interface paths {
          *     Scored at ``as_of`` (an aware time; the list's ``as_of`` keeps both in agreement).
          */
         get: operations["get_job_api_v1_jobs__id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{id}/insights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Job Insights
+         * @description Similar open Israeli postings, and the written model assessment when there is one.
+         */
+        get: operations["get_job_insights_api_v1_jobs__id__insights_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -241,6 +341,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/pipeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Pipeline
+         * @description The cards of ``pipeline.json`` with their posting details; empty without the file.
+         */
+        get: operations["get_pipeline_api_v1_pipeline_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/review/boards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Review Boards
+         * @description Boards in ``pending_review``, those with a name-match score first.
+         */
+        get: operations["list_review_boards_api_v1_review_boards_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/review/boards/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Decide Review Board
+         * @description Approve (the board is polled from now on) or reject (the board is switched off).
+         */
+        put: operations["decide_review_board_api_v1_review_boards__id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Sources
+         * @description One entry per hiring system and the company dataset, the latest runs and event counts.
+         */
+        get: operations["get_sources_api_v1_sources_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -251,12 +431,132 @@ export interface components {
          * @enum {string}
          */
         Ats: "greenhouse" | "comeet" | "lever";
+        /** BoardDecision */
+        BoardDecision: {
+            /** Id */
+            id: number;
+            /** Status */
+            status: string;
+        };
+        /** BoardDecisionBody */
+        BoardDecisionBody: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "approve" | "reject";
+        };
         /** CompaniesPage */
         CompaniesPage: {
             /** Items */
             items: components["schemas"]["CompanyRow"][];
             /** Next Cursor */
             next_cursor: string | null;
+        };
+        /** CompaniesSummary */
+        CompaniesSummary: {
+            /** Categories */
+            categories: components["schemas"]["ValueCount"][];
+            /** Changed Last 7 Days */
+            changed_last_7_days: number;
+            coverage: components["schemas"]["CompanyCoverage"];
+            /** Sizes */
+            sizes: components["schemas"]["ValueCount"][];
+            /** Total */
+            total: number;
+        };
+        /**
+         * CompanyBoardOut
+         * @description A hiring-system board of a company (never its private details).
+         */
+        CompanyBoardOut: {
+            /** Ats */
+            ats: string;
+            /** Found By */
+            found_by: string;
+            /** Id */
+            id: number;
+            /** Last Error */
+            last_error: string | null;
+            /** Last Polled At */
+            last_polled_at: string | null;
+            /** Match Score */
+            match_score: number | null;
+            /** Status */
+            status: string;
+            /** Tier */
+            tier: string;
+            /** Token */
+            token: string;
+        };
+        /** CompanyChangeOut */
+        CompanyChangeOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Field */
+            field: string;
+            /** New Value */
+            new_value: string | null;
+            /** Old Value */
+            old_value: string | null;
+            /** Source */
+            source: string;
+        };
+        /**
+         * CompanyCoverage
+         * @description Every company is in exactly one part: they sum to the total.
+         */
+        CompanyCoverage: {
+            /** Board */
+            board: number;
+            /** Careers Only */
+            careers_only: number;
+            /** None */
+            none: number;
+        };
+        /** CompanyDetail */
+        CompanyDetail: {
+            /** Boards */
+            boards: components["schemas"]["CompanyBoardOut"][];
+            /** Careers Url */
+            careers_url: string | null;
+            /** Category */
+            category: string | null;
+            /** Changes */
+            changes: components["schemas"]["CompanyChangeOut"][];
+            /** Company Number */
+            company_number: string | null;
+            /** Domain */
+            domain: string | null;
+            /**
+             * First Seen At
+             * Format: date-time
+             */
+            first_seen_at: string;
+            /** Has Logo */
+            has_logo: boolean;
+            /** Id */
+            id: number;
+            /** Legal Name He */
+            legal_name_he: string | null;
+            /** Name */
+            name: string;
+            /** Name He */
+            name_he: string | null;
+            /** Open Israel Postings */
+            open_israel_postings: number;
+            /** Size */
+            size: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Watched */
+            watched: boolean;
         };
         /** CompanyRef */
         CompanyRef: {
@@ -269,8 +569,12 @@ export interface components {
         CompanyRow: {
             /** Boards */
             boards: number;
+            /** Category */
+            category: string | null;
             /** Domain */
             domain: string | null;
+            /** Has Logo */
+            has_logo: boolean;
             /** Id */
             id: number;
             /** Name */
@@ -279,6 +583,8 @@ export interface components {
             name_he: string | null;
             /** Open Israel Postings */
             open_israel_postings: number;
+            /** Size */
+            size: string | null;
             /** Watched */
             watched: boolean;
         };
@@ -299,6 +605,30 @@ export interface components {
             new_today: number;
             /** Open Israel Postings */
             open_israel_postings: number;
+        };
+        /**
+         * DashboardCharts
+         * @description Open Israeli postings, counted four ways. ``first_seen`` has one entry per Israel day.
+         */
+        DashboardCharts: {
+            /** First Seen */
+            first_seen: components["schemas"]["DayCount"][];
+            /** Role Family */
+            role_family: components["schemas"]["ValueCount"][];
+            /** Top Companies */
+            top_companies: components["schemas"]["TopCompany"][];
+            /** Verdict */
+            verdict: components["schemas"]["ValueCount"][];
+        };
+        /** DayCount */
+        DayCount: {
+            /** Count */
+            count: number;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
         };
         /**
          * EvidenceItem
@@ -401,6 +731,12 @@ export interface components {
             watch_reasons: ("company" | "posting")[];
             /** Watched */
             watched: boolean;
+        };
+        /** JobInsights */
+        JobInsights: {
+            model: components["schemas"]["ModelInsight"] | null;
+            /** Similar */
+            similar: components["schemas"]["SimilarJob"][];
         };
         /**
          * JobRow
@@ -513,21 +849,172 @@ export interface components {
             target_hebrew: number;
         };
         /**
+         * ModelInsight
+         * @description A written assessment of one posting by a language model, read from a local file.
+         */
+        ModelInsight: {
+            /**
+             * Gaps
+             * @default []
+             */
+            gaps: string[];
+            /** Model */
+            model: string;
+            /**
+             * Quotes
+             * @default []
+             */
+            quotes: string[];
+            /**
+             * Strengths
+             * @default []
+             */
+            strengths: string[];
+            /** Summary */
+            summary: string;
+            /** Verdict */
+            verdict: string;
+        };
+        /**
          * Order
          * @enum {string}
          */
         Order: "asc" | "desc";
+        /** Pipeline */
+        Pipeline: {
+            /** Cards */
+            cards: components["schemas"]["PipelineCard"][];
+            quota: components["schemas"]["PipelineQuota"];
+        };
+        /** PipelineCard */
+        PipelineCard: {
+            contact: components["schemas"]["PipelineContact"] | null;
+            /** Draft */
+            draft: string | null;
+            /** Id */
+            id: string;
+            /** Note */
+            note: string | null;
+            posting: components["schemas"]["PipelinePosting"];
+            /**
+             * Stage
+             * @enum {string}
+             */
+            stage: "saved" | "contacted" | "applied" | "interview" | "offer";
+            /** Updated At */
+            updated_at: string | null;
+        };
+        /** PipelineContact */
+        PipelineContact: {
+            /** Name */
+            name: string | null;
+            /** Role */
+            role: string | null;
+        };
+        /** PipelinePosting */
+        PipelinePosting: {
+            /** Company Id */
+            company_id: number | null;
+            /** Company Name */
+            company_name: string | null;
+            /** Has Logo */
+            has_logo: boolean;
+            /** Id */
+            id: number;
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+        };
+        /** PipelineQuota */
+        PipelineQuota: {
+            /** Limit */
+            limit: number;
+            /** Used */
+            used: number;
+        };
+        /** ReviewBoard */
+        ReviewBoard: {
+            /** Ats */
+            ats: string;
+            /** Board Url */
+            board_url: string | null;
+            /** Company Domain */
+            company_domain: string | null;
+            /** Company Id */
+            company_id: number;
+            /** Company Name */
+            company_name: string;
+            /** Found By */
+            found_by: string;
+            /** Has Logo */
+            has_logo: boolean;
+            /** Id */
+            id: number;
+            /** Last Error */
+            last_error: string | null;
+            /** Match Score */
+            match_score: number | null;
+            /** Token */
+            token: string;
+        };
+        /** ReviewBoards */
+        ReviewBoards: {
+            /** Items */
+            items: components["schemas"]["ReviewBoard"][];
+            /** Total */
+            total: number;
+        };
         /**
          * RoleFamily
          * @enum {string}
          */
         RoleFamily: "full_stack" | "backend" | "frontend" | "software_engineer" | "generic" | "mobile" | "qa" | "devops" | "ml" | "data" | "embedded" | "security" | "product" | "design" | "other" | "unknown";
+        /** RunOut */
+        RunOut: {
+            /** Company Name */
+            company_name: string | null;
+            /** Duration Ms */
+            duration_ms: number | null;
+            /** Error */
+            error: string | null;
+            /** Http Status */
+            http_status: number | null;
+            /** Id */
+            id: number;
+            /** Items New */
+            items_new: number;
+            /** Source */
+            source: string;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Status */
+            status: string;
+        };
         /** ScoreBreakdownOut */
         ScoreBreakdownOut: {
             /** Factors */
             factors: components["schemas"]["FactorOut"][];
             /** Total */
             total: number;
+        };
+        /** SimilarJob */
+        SimilarJob: {
+            /** Company Id */
+            company_id: number;
+            /** Company Name */
+            company_name: string;
+            /** Has Logo */
+            has_logo: boolean;
+            /** Id */
+            id: number;
+            /** Score */
+            score: number;
+            /** Title */
+            title: string;
         };
         /** SkipBody */
         SkipBody: Record<string, never>;
@@ -537,10 +1024,67 @@ export interface components {
          */
         Sort: "score" | "date" | "company";
         /**
+         * SourceOut
+         * @description One hiring system (or the company dataset). Run counts cover the last 7 days.
+         */
+        SourceOut: {
+            /** Boards */
+            boards: {
+                [key: string]: number;
+            };
+            /** Failures */
+            failures: number;
+            /** Items New */
+            items_new: number;
+            /** Key */
+            key: string;
+            /** Last Error */
+            last_error: string | null;
+            /** Last Ok At */
+            last_ok_at: string | null;
+            /** Last Run At */
+            last_run_at: string | null;
+            /** Postings Israel */
+            postings_israel: number;
+            /** Postings Open */
+            postings_open: number;
+            /** Runs */
+            runs: number;
+        };
+        /** Sources */
+        Sources: {
+            /** Events */
+            events: components["schemas"]["TopicCount"][];
+            /** Recent Runs */
+            recent_runs: components["schemas"]["RunOut"][];
+            /** Sources */
+            sources: components["schemas"]["SourceOut"][];
+        };
+        /**
          * Tab
          * @enum {string}
          */
         Tab: "for_me" | "watchlist" | "all";
+        /** TopCompany */
+        TopCompany: {
+            /** Count */
+            count: number;
+            /** Has Logo */
+            has_logo: boolean;
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+        };
+        /** TopicCount */
+        TopicCount: {
+            /** Sent */
+            sent: number;
+            /** Topic */
+            topic: string;
+            /** Waiting */
+            waiting: number;
+        };
         /** ValidationError */
         ValidationError: {
             /** Context */
@@ -553,6 +1097,13 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /** ValueCount */
+        ValueCount: {
+            /** Count */
+            count: number;
+            /** Value */
+            value: string;
         };
         /**
          * Verdict
@@ -603,6 +1154,8 @@ export interface operations {
                 watched?: boolean | null;
                 has_boards?: boolean | null;
                 ats?: components["schemas"]["Ats"][] | null;
+                size?: string[] | null;
+                category?: string[] | null;
                 limit?: number;
                 cursor?: string | null;
             };
@@ -620,6 +1173,102 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CompaniesPage"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_companies_summary_api_v1_companies_summary_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompaniesSummary"];
+                };
+            };
+        };
+    };
+    get_company_api_v1_companies__id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyDetail"];
+                };
+            };
+            /** @description No such company */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_company_logo_api_v1_companies__id__logo_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/*": unknown;
+                };
+            };
+            /** @description No logo */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -683,6 +1332,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Dashboard"];
+                };
+            };
+        };
+    };
+    get_dashboard_charts_api_v1_dashboard_charts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardCharts"];
                 };
             };
         };
@@ -778,6 +1447,44 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["JobDrawer"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_job_insights_api_v1_jobs__id__insights_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobInsights"];
+                };
+            };
+            /** @description No such posting */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -938,6 +1645,126 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_pipeline_api_v1_pipeline_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Pipeline"];
+                };
+            };
+        };
+    };
+    list_review_boards_api_v1_review_boards_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewBoards"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decide_review_board_api_v1_review_boards__id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BoardDecisionBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoardDecision"];
+                };
+            };
+            /** @description No such board */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The board is not waiting for review, or needs its token first */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_sources_api_v1_sources_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sources"];
                 };
             };
         };

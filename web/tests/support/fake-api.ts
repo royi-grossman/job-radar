@@ -1,5 +1,13 @@
 import type { FetchLike } from "@/api/client";
-import { dashboard, jobsPage, labelProgress } from "./fixtures";
+import {
+  companiesSummary,
+  dashboard,
+  dashboardCharts,
+  jobsPage,
+  labelProgress,
+  pipeline,
+  sources,
+} from "./fixtures";
 
 export interface RecordedCall {
   method: string;
@@ -67,6 +75,12 @@ export function createFakeApi(routes: Record<string, Handler> = {}): FakeApi {
       "GET /api/v1/dashboard": () => dashboard(),
       "GET /api/v1/jobs": () => jobsPage([]),
       "GET /api/v1/companies": () => ({ items: [], next_cursor: null }),
+      "GET /api/v1/companies/summary": () => companiesSummary(),
+      "GET /api/v1/dashboard/charts": () => dashboardCharts(),
+      "GET /api/v1/jobs/:id/insights": () => ({ similar: [], model: null }),
+      "GET /api/v1/sources": () => sources(),
+      "GET /api/v1/review/boards": () => ({ items: [], total: 0 }),
+      "GET /api/v1/pipeline": () => pipeline(),
       "GET /api/v1/labels/next": () => noContent(),
       "GET /api/v1/labels/progress": () => labelProgress(),
       ...routes,

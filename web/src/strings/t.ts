@@ -36,7 +36,17 @@ export function tNode(key: StringKey, params: Readonly<Record<string, ReactNode>
 
 /** The string under `group` for a value that comes from the API; unknown values show as they are. */
 export function tValue(
-  group: "roleFamily" | "ats" | "method" | "seniority" | "facts" | "factors",
+  group:
+    | "roleFamily"
+    | "ats"
+    | "method"
+    | "seniority"
+    | "facts"
+    | "factors"
+    | "verdict"
+    | "boardStatus"
+    | "sourceName"
+    | "stage",
   value: string,
 ): string {
   const table: Readonly<Record<string, string>> = en[group];
