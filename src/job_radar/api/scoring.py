@@ -1,7 +1,7 @@
 """Fit and score as SQL, so lists can sort and filter by them, and as Python for the drawer.
 
 The SQL must give what ``classify.fit`` and ``score.score`` give; tests compare them on grids.
-Factors that are not built yet (CV match, warm path, funding, open outreach) are zero.
+Factors that are not built yet (warm path, funding, open outreach) are zero.
 """
 
 import math
@@ -82,6 +82,7 @@ class ScoreSource:
     published_at: Sql
     first_sync: Sql
     employer_type: Sql
+    cv_similarity: Sql  # cosine similarity of CV and posting (float), NULL without vectors
 
 
 @dataclass(slots=True, frozen=True)
@@ -92,6 +93,7 @@ class ScoreColumns:
     verdict_points: Sql
     freshness_points: Sql
     employer_points: Sql
+    cv_points: Sql
     total: Sql
 
 
@@ -168,12 +170,19 @@ def score_sql(
         ),
         else_=_points(0),
     )
+    similarity = sources.cv_similarity
+    fraction = (similarity - weights.cv_floor) / (weights.cv_ceiling - weights.cv_floor)
+    cv = case(
+        (similarity.is_(None), _points(0)),
+        else_=_rounded(weights.cv_max * func.least(1.0, func.greatest(0.0, fraction))),
+    )
     return ScoreColumns(
         verdict=verdict,
         verdict_points=verdict_points,
         freshness_points=freshness,
         employer_points=employer,
-        total=_rounded(verdict_points + freshness + employer),
+        cv_points=cv,
+        total=_rounded(verdict_points + freshness + employer + cv),
     )
 
 
@@ -186,8 +195,8 @@ def breakdown(row: Any, profile: Profile, weights: ScoreWeights, as_of: datetime
     """The explainable score of one posting.
 
     ``row`` is any object with ``role_family``, ``seniority``, ``min_years`` (None when facts
-    are missing), ``ats``, ``first_seen_at``, ``published_at``, ``first_sync`` and
-    ``employer_type``.
+    are missing), ``ats``, ``first_seen_at``, ``published_at``, ``first_sync``,
+    ``employer_type`` and optionally ``cv_similarity`` (None or missing: no CV match yet).
     """
     facts = Facts(
         RoleFamily(row.role_family or RoleFamily.UNKNOWN),
@@ -211,5 +220,7 @@ def breakdown(row: Any, profile: Profile, weights: ScoreWeights, as_of: datetime
         published_at=row.published_at,
         seen_in_first_sync=row.first_sync,
     )
-    inputs = ScoreInput(fit(facts, profile), when, None, employer, False, None, False)
+    inputs = ScoreInput(
+        fit(facts, profile), when, getattr(row, "cv_similarity", None), employer, False, None, False
+    )
     return score(inputs, as_of, weights)

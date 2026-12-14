@@ -27,13 +27,16 @@ from job_radar.db.api import (
     Company,
     GoldenLabel,
     Posting,
+    PostingEmbedding,
     PostingFacts,
     PostingSourceRow,
+    ProfileEmbedding,
     RunStatus,
     SourceRun,
     WatchedCompany,
     WatchedPosting,
 )
+from job_radar.embed.api import MODEL_NAME
 from job_radar.score.api import ScoreWeights
 
 ISRAEL_TZ: Final = "Asia/Jerusalem"
@@ -85,6 +88,8 @@ def posting_rows(user_id: int, profile: Profile, weights: ScoreWeights, as_of: d
     Callers add the filters, the sort and the limit. ``as_of`` is the moment freshness and
     "today" are measured at.
     """
+    # 1 - cosine distance; NULL when the posting or the CV has no vector for this model.
+    cv_similarity = 1 - PostingEmbedding.embedding.cosine_distance(ProfileEmbedding.embedding)
     sources = ScoreSource(
         facts=_FACTS,
         ats=_SOURCE.c.ats,
@@ -92,6 +97,7 @@ def posting_rows(user_id: int, profile: Profile, weights: ScoreWeights, as_of: d
         published_at=Posting.published_at,
         first_sync=_FIRST_SYNC,
         employer_type=Company.employer_type,
+        cv_similarity=cv_similarity,
     )
     scored = score_sql(sources, profile, weights, as_of)
     now_moment = literal(as_of, type_=DateTime(timezone=True))
@@ -123,6 +129,7 @@ def posting_rows(user_id: int, profile: Profile, weights: ScoreWeights, as_of: d
             PostingFacts.classified_at.label("classified_at"),
             PostingFacts.posting_id.is_(None).label("facts_missing"),
             func.coalesce(PostingFacts.role_family, "unknown").label("family"),
+            cv_similarity.label("cv_similarity"),
             scored.verdict.label("verdict"),
             scored.total.label("score_total"),
             cast(func.floor(scored.total + 0.5), Integer).label("score"),
@@ -143,6 +150,14 @@ def posting_rows(user_id: int, profile: Profile, weights: ScoreWeights, as_of: d
         .select_from(Posting)
         .outerjoin(Company, Company.id == Posting.company_id)
         .outerjoin(PostingFacts, PostingFacts.posting_id == Posting.id)
+        .outerjoin(
+            PostingEmbedding,
+            (PostingEmbedding.posting_id == Posting.id) & (PostingEmbedding.model == MODEL_NAME),
+        )
+        .outerjoin(
+            ProfileEmbedding,
+            (ProfileEmbedding.user_id == user_id) & (ProfileEmbedding.model == MODEL_NAME),
+        )
         .outerjoin(_SOURCE, true())
     )
     return Rows(stmt.subquery("jobs"))
