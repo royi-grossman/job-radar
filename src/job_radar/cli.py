@@ -35,6 +35,16 @@ from job_radar.db.api import (
     SchemaMismatch,
     make_engine,
 )
+from job_radar.embed.api import (
+    MODEL_FILES,
+    CvError,
+    DownloadError,
+    ModelNotFound,
+    cv_text,
+    download_model,
+    load_embedder,
+    run_embed,
+)
 from job_radar.obs import api as obs
 from job_radar.poller.api import (
     HttpSettings,
@@ -46,7 +56,12 @@ from job_radar.poller.api import (
 from job_radar.postings.api import PollSummary
 from job_radar.rawstore.api import RawStore, S3RawStore, make_s3_client
 from job_radar.scheduler.api import RESUME_EVERY, ScheduleSettings, due_summary
-from job_radar.settings import RawStoreSettings, SettingsError, core_url_from_env
+from job_radar.settings import (
+    RawStoreSettings,
+    SettingsError,
+    core_url_from_env,
+    cv_path_from_env,
+)
 
 DEFAULT_MIN_INTERVAL_MINUTES = 10.0
 
@@ -266,6 +281,42 @@ def _mcp(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+DEFAULT_MODEL_DIR = Path("var/models")
+
+
+def _embed(args: argparse.Namespace) -> int:
+    if args.download:
+        try:
+            download_model(args.model_dir)
+        except DownloadError as exc:
+            print(f"embed: {exc}", file=sys.stderr)
+            return EXIT_FAILURE
+        print(f"embed: model files ready in {args.model_dir} ({len(MODEL_FILES)} files)")
+    cv_path = args.cv or cv_path_from_env()
+    if cv_path is None:
+        print(
+            "embed: set RADAR_CV_PATH or pass --cv PATH (a .tex, .txt or .md file)", file=sys.stderr
+        )
+        return EXIT_USAGE
+    try:
+        cv_text(cv_path)  # fail on a bad CV before loading the model; nothing is written
+        embedder = load_embedder(args.model_dir)
+    except (CvError, ModelNotFound) as exc:
+        print(f"embed: {exc}", file=sys.stderr)
+        return EXIT_USAGE
+    try:
+        with _database() as session_factory:
+            report = run_embed(session_factory, embedder, cv_path=cv_path)
+    except CvError as exc:
+        print(f"embed: {exc}", file=sys.stderr)
+        return EXIT_USAGE
+    print(
+        f"embed: cv_embedded={report.cv_embedded} postings_embedded={report.postings_embedded} "
+        f"postings_skipped={report.postings_skipped}"
+    )
+    return EXIT_OK
+
+
 def _positive_int(text: str) -> int:
     value = int(text)
     if value < 1:
@@ -322,6 +373,12 @@ def build_parser() -> argparse.ArgumentParser:
         "mcp", help="run the read-only MCP server over stdio (for AI clients)"
     )
     mcp.set_defaults(handler=_mcp)
+
+    embed = commands.add_parser("embed", help="match postings to your CV (local embeddings)")
+    embed.add_argument("--download", action="store_true", help="fetch the model files first")
+    embed.add_argument("--cv", type=Path, help="the CV file (default: RADAR_CV_PATH)")
+    embed.add_argument("--model-dir", type=Path, default=DEFAULT_MODEL_DIR, help=argparse.SUPPRESS)
+    embed.set_defaults(handler=_embed)
 
     boards = commands.add_parser("boards", help="list and review boards")
     board_commands = boards.add_subparsers(dest="boards_command", required=True)

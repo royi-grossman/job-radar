@@ -49,6 +49,11 @@ init-events:
 mcp:
 	uv run --no-sync job-radar mcp
 
+# Match postings to your CV with local embeddings (needs `uv sync --extra embed`; the first
+# time run `uv run job-radar embed --download`). RADAR_CV_PATH names the CV file.
+embed:
+	uv run --extra embed job-radar embed
+
 # Send the dead letters of a topic back to it: make redrive TOPIC=posting.discovered
 redrive:
 	uv run python -m job_radar.events.redrive $(TOPIC)
@@ -121,4 +126,4 @@ web-check:
 types: openapi
 	cd web && npm run gen
 
-.PHONY: install lint format type test check up down migrate init-storage init-events redrive mcp scheduler-up scheduler-down classify-up classify-down obs-up obs-down scheduler-restart scheduler-logs api openapi web-install web web-build web-check types
+.PHONY: install lint format type test check up down migrate init-storage init-events redrive mcp embed scheduler-up scheduler-down classify-up classify-down obs-up obs-down scheduler-restart scheduler-logs api openapi web-install web web-build web-check types
