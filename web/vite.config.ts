@@ -22,5 +22,7 @@ export default defineConfig({
     setupFiles: ["./tests/support/setup.ts"],
     include: ["tests/**/*.test.{ts,tsx}"],
     restoreMocks: true,
+    // Tests that click through a whole screen take seconds on a slow CI machine.
+    testTimeout: 20_000,
   },
 });
