@@ -10,10 +10,23 @@ from sqlalchemy.orm import Session
 
 from job_radar.companies.store import SOURCE_KEY, Stored
 from job_radar.db.api import AtsBoard, BoardStatus, BoardTier
+from job_radar.feeds.api import Ats
 
 log = logging.getLogger(__name__)
 
 _Key = tuple[str, str]
+
+
+class BoardNotPending(Exception):
+    """The board is no longer waiting for review; ``status`` is what it is now."""
+
+    def __init__(self, board_id: int, status: str) -> None:
+        super().__init__(f"board {board_id} is {status}, not pending review")
+        self.status = status
+
+
+class BoardNeedsToken(Exception):
+    """A Comeet board cannot be approved before its API token has been found."""
 
 
 @dataclass(slots=True, frozen=True)
@@ -170,3 +183,37 @@ def _set_off(session: Session, board_ids: list[int]) -> int:
             .execution_options(synchronize_session=False)
         )
     return len(board_ids)
+
+
+def set_board_status(
+    session: Session,
+    board_id: int,
+    status: BoardStatus,
+    *,
+    only_pending: bool = False,
+    require_token: bool = False,
+) -> str:
+    """Set the status of one board and return the status it had. Never commits.
+
+    The row is locked until the caller's transaction ends, so two decisions on the same board
+    cannot both win. Raises ``LookupError`` for an unknown board. With ``only_pending`` a board
+    in any other state raises ``BoardNotPending``; with ``require_token`` approving a Comeet
+    board that has no API token raises ``BoardNeedsToken``.
+    """
+    board = session.scalars(
+        select(AtsBoard).where(AtsBoard.id == board_id).with_for_update()
+    ).one_or_none()
+    if board is None:
+        raise LookupError(f"unknown board id {board_id}")
+    before = board.status
+    if only_pending and before != BoardStatus.PENDING_REVIEW.value:
+        raise BoardNotPending(board_id, before)
+    if (
+        require_token
+        and status is BoardStatus.OK
+        and board.ats == Ats.COMEET.value
+        and not board.extra.get("api_token")
+    ):
+        raise BoardNeedsToken(f"board {board_id} has no API token yet")
+    board.status = status.value
+    return before

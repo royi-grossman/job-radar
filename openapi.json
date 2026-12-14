@@ -11,6 +11,41 @@
         "title": "Ats",
         "type": "string"
       },
+      "BoardDecision": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status"
+        ],
+        "title": "BoardDecision",
+        "type": "object"
+      },
+      "BoardDecisionBody": {
+        "properties": {
+          "decision": {
+            "enum": [
+              "approve",
+              "reject"
+            ],
+            "title": "Decision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "BoardDecisionBody",
+        "type": "object"
+      },
       "CompaniesPage": {
         "properties": {
           "items": {
@@ -39,6 +74,337 @@
         "title": "CompaniesPage",
         "type": "object"
       },
+      "CompaniesSummary": {
+        "properties": {
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/ValueCount"
+            },
+            "title": "Categories",
+            "type": "array"
+          },
+          "changed_last_7_days": {
+            "title": "Changed Last 7 Days",
+            "type": "integer"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/CompanyCoverage"
+          },
+          "sizes": {
+            "items": {
+              "$ref": "#/components/schemas/ValueCount"
+            },
+            "title": "Sizes",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "coverage",
+          "sizes",
+          "categories",
+          "changed_last_7_days"
+        ],
+        "title": "CompaniesSummary",
+        "type": "object"
+      },
+      "CompanyBoardOut": {
+        "description": "A hiring-system board of a company (never its private details).",
+        "properties": {
+          "ats": {
+            "title": "Ats",
+            "type": "string"
+          },
+          "found_by": {
+            "title": "Found By",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error"
+          },
+          "last_polled_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Polled At"
+          },
+          "match_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Match Score"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "tier": {
+            "title": "Tier",
+            "type": "string"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "ats",
+          "token",
+          "status",
+          "tier",
+          "found_by",
+          "match_score",
+          "last_polled_at",
+          "last_error"
+        ],
+        "title": "CompanyBoardOut",
+        "type": "object"
+      },
+      "CompanyChangeOut": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "field": {
+            "title": "Field",
+            "type": "string"
+          },
+          "new_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Value"
+          },
+          "old_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Old Value"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "old_value",
+          "new_value",
+          "source",
+          "at"
+        ],
+        "title": "CompanyChangeOut",
+        "type": "object"
+      },
+      "CompanyCoverage": {
+        "description": "Every company is in exactly one part: they sum to the total.",
+        "properties": {
+          "board": {
+            "title": "Board",
+            "type": "integer"
+          },
+          "careers_only": {
+            "title": "Careers Only",
+            "type": "integer"
+          },
+          "none": {
+            "title": "None",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "board",
+          "careers_only",
+          "none"
+        ],
+        "title": "CompanyCoverage",
+        "type": "object"
+      },
+      "CompanyDetail": {
+        "properties": {
+          "boards": {
+            "items": {
+              "$ref": "#/components/schemas/CompanyBoardOut"
+            },
+            "title": "Boards",
+            "type": "array"
+          },
+          "careers_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Careers Url"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/CompanyChangeOut"
+            },
+            "title": "Changes",
+            "type": "array"
+          },
+          "company_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Number"
+          },
+          "domain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Domain"
+          },
+          "first_seen_at": {
+            "format": "date-time",
+            "title": "First Seen At",
+            "type": "string"
+          },
+          "has_logo": {
+            "title": "Has Logo",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "legal_name_he": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Legal Name He"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "name_he": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name He"
+          },
+          "open_israel_postings": {
+            "title": "Open Israel Postings",
+            "type": "integer"
+          },
+          "size": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "watched": {
+            "title": "Watched",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "name_he",
+          "legal_name_he",
+          "domain",
+          "careers_url",
+          "size",
+          "category",
+          "company_number",
+          "watched",
+          "has_logo",
+          "first_seen_at",
+          "updated_at",
+          "open_israel_postings",
+          "boards",
+          "changes"
+        ],
+        "title": "CompanyDetail",
+        "type": "object"
+      },
       "CompanyRef": {
         "properties": {
           "id": {
@@ -63,6 +429,17 @@
             "title": "Boards",
             "type": "integer"
           },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
           "domain": {
             "anyOf": [
               {
@@ -73,6 +450,10 @@
               }
             ],
             "title": "Domain"
+          },
+          "has_logo": {
+            "title": "Has Logo",
+            "type": "boolean"
           },
           "id": {
             "title": "Id",
@@ -97,6 +478,17 @@
             "title": "Open Israel Postings",
             "type": "integer"
           },
+          "size": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size"
+          },
           "watched": {
             "title": "Watched",
             "type": "boolean"
@@ -107,6 +499,9 @@
           "name",
           "name_he",
           "domain",
+          "size",
+          "category",
+          "has_logo",
           "boards",
           "open_israel_postings",
           "watched"
@@ -151,6 +546,62 @@
           "as_of"
         ],
         "title": "Dashboard",
+        "type": "object"
+      },
+      "DashboardCharts": {
+        "description": "Open Israeli postings counted by family, the funnel and the top companies.\n\n``published`` has one entry per Israel day, by publish date.",
+        "properties": {
+          "funnel": {
+            "$ref": "#/components/schemas/Funnel"
+          },
+          "published": {
+            "items": {
+              "$ref": "#/components/schemas/DayCount"
+            },
+            "title": "Published",
+            "type": "array"
+          },
+          "role_family": {
+            "items": {
+              "$ref": "#/components/schemas/ValueCount"
+            },
+            "title": "Role Family",
+            "type": "array"
+          },
+          "top_companies": {
+            "items": {
+              "$ref": "#/components/schemas/TopCompany"
+            },
+            "title": "Top Companies",
+            "type": "array"
+          }
+        },
+        "required": [
+          "role_family",
+          "funnel",
+          "top_companies",
+          "published"
+        ],
+        "title": "DashboardCharts",
+        "type": "object"
+      },
+      "DayCount": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "count"
+        ],
+        "title": "DayCount",
         "type": "object"
       },
       "EvidenceItem": {
@@ -222,6 +673,30 @@
           "reason"
         ],
         "title": "FactorOut",
+        "type": "object"
+      },
+      "Funnel": {
+        "description": "Open Israeli postings, then those in software families, then the fits among them.",
+        "properties": {
+          "matches": {
+            "title": "Matches",
+            "type": "integer"
+          },
+          "open": {
+            "title": "Open",
+            "type": "integer"
+          },
+          "software": {
+            "title": "Software",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "open",
+          "software",
+          "matches"
+        ],
+        "title": "Funnel",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -492,6 +967,33 @@
           "label"
         ],
         "title": "JobDrawer",
+        "type": "object"
+      },
+      "JobInsights": {
+        "properties": {
+          "model": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ModelInsight"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "similar": {
+            "items": {
+              "$ref": "#/components/schemas/SimilarJob"
+            },
+            "title": "Similar",
+            "type": "array"
+          }
+        },
+        "required": [
+          "similar",
+          "model"
+        ],
+        "title": "JobInsights",
         "type": "object"
       },
       "JobRow": {
@@ -825,6 +1327,54 @@
         "title": "LabelProgressOut",
         "type": "object"
       },
+      "ModelInsight": {
+        "description": "A written assessment of one posting by a language model, read from a local file.",
+        "properties": {
+          "gaps": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Gaps",
+            "type": "array"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "quotes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Quotes",
+            "type": "array"
+          },
+          "strengths": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Strengths",
+            "type": "array"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "verdict": {
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model",
+          "verdict",
+          "summary"
+        ],
+        "title": "ModelInsight",
+        "type": "object"
+      },
       "Order": {
         "enum": [
           "asc",
@@ -832,6 +1382,317 @@
         ],
         "title": "Order",
         "type": "string"
+      },
+      "Pipeline": {
+        "properties": {
+          "cards": {
+            "items": {
+              "$ref": "#/components/schemas/PipelineCard"
+            },
+            "title": "Cards",
+            "type": "array"
+          },
+          "quota": {
+            "$ref": "#/components/schemas/PipelineQuota"
+          }
+        },
+        "required": [
+          "cards",
+          "quota"
+        ],
+        "title": "Pipeline",
+        "type": "object"
+      },
+      "PipelineCard": {
+        "properties": {
+          "contact": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PipelineContact"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "draft": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Draft"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "posting": {
+            "$ref": "#/components/schemas/PipelinePosting"
+          },
+          "stage": {
+            "enum": [
+              "saved",
+              "contacted",
+              "applied",
+              "interview",
+              "offer"
+            ],
+            "title": "Stage",
+            "type": "string"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "id",
+          "stage",
+          "posting",
+          "contact",
+          "draft",
+          "updated_at",
+          "note"
+        ],
+        "title": "PipelineCard",
+        "type": "object"
+      },
+      "PipelineContact": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          }
+        },
+        "required": [
+          "role",
+          "name"
+        ],
+        "title": "PipelineContact",
+        "type": "object"
+      },
+      "PipelinePosting": {
+        "properties": {
+          "company_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Id"
+          },
+          "company_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Name"
+          },
+          "has_logo": {
+            "title": "Has Logo",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "company_id",
+          "company_name",
+          "has_logo",
+          "url"
+        ],
+        "title": "PipelinePosting",
+        "type": "object"
+      },
+      "PipelineQuota": {
+        "properties": {
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "used": {
+            "title": "Used",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "used",
+          "limit"
+        ],
+        "title": "PipelineQuota",
+        "type": "object"
+      },
+      "ReviewBoard": {
+        "properties": {
+          "ats": {
+            "title": "Ats",
+            "type": "string"
+          },
+          "board_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Board Url"
+          },
+          "company_domain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Domain"
+          },
+          "company_id": {
+            "title": "Company Id",
+            "type": "integer"
+          },
+          "company_name": {
+            "title": "Company Name",
+            "type": "string"
+          },
+          "found_by": {
+            "title": "Found By",
+            "type": "string"
+          },
+          "has_logo": {
+            "title": "Has Logo",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error"
+          },
+          "match_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Match Score"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "company_id",
+          "company_name",
+          "company_domain",
+          "has_logo",
+          "ats",
+          "token",
+          "board_url",
+          "match_score",
+          "found_by",
+          "last_error"
+        ],
+        "title": "ReviewBoard",
+        "type": "object"
+      },
+      "ReviewBoards": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewBoard"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "ReviewBoards",
+        "type": "object"
       },
       "RoleFamily": {
         "enum": [
@@ -855,6 +1716,88 @@
         "title": "RoleFamily",
         "type": "string"
       },
+      "RunOut": {
+        "properties": {
+          "company_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Name"
+          },
+          "duration_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Ms"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "http_status": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Http Status"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "items_new": {
+            "title": "Items New",
+            "type": "integer"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "source",
+          "company_name",
+          "status",
+          "http_status",
+          "items_new",
+          "started_at",
+          "duration_ms",
+          "error"
+        ],
+        "title": "RunOut",
+        "type": "object"
+      },
       "ScoreBreakdownOut": {
         "properties": {
           "factors": {
@@ -876,6 +1819,44 @@
         "title": "ScoreBreakdownOut",
         "type": "object"
       },
+      "SimilarJob": {
+        "properties": {
+          "company_id": {
+            "title": "Company Id",
+            "type": "integer"
+          },
+          "company_name": {
+            "title": "Company Name",
+            "type": "string"
+          },
+          "has_logo": {
+            "title": "Has Logo",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "score": {
+            "title": "Score",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "company_name",
+          "company_id",
+          "has_logo",
+          "score"
+        ],
+        "title": "SimilarJob",
+        "type": "object"
+      },
       "SkipBody": {
         "properties": {},
         "title": "SkipBody",
@@ -890,6 +1871,123 @@
         "title": "Sort",
         "type": "string"
       },
+      "SourceOut": {
+        "description": "One hiring system (or the company dataset). Run counts cover the last 7 days.",
+        "properties": {
+          "boards": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Boards",
+            "type": "object"
+          },
+          "failures": {
+            "title": "Failures",
+            "type": "integer"
+          },
+          "items_new": {
+            "title": "Items New",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error"
+          },
+          "last_ok_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Ok At"
+          },
+          "last_run_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Run At"
+          },
+          "postings_israel": {
+            "title": "Postings Israel",
+            "type": "integer"
+          },
+          "postings_open": {
+            "title": "Postings Open",
+            "type": "integer"
+          },
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "boards",
+          "postings_open",
+          "postings_israel",
+          "runs",
+          "failures",
+          "last_run_at",
+          "last_ok_at",
+          "last_error",
+          "items_new"
+        ],
+        "title": "SourceOut",
+        "type": "object"
+      },
+      "Sources": {
+        "properties": {
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/TopicCount"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "recent_runs": {
+            "items": {
+              "$ref": "#/components/schemas/RunOut"
+            },
+            "title": "Recent Runs",
+            "type": "array"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceOut"
+            },
+            "title": "Sources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sources",
+          "recent_runs",
+          "events"
+        ],
+        "title": "Sources",
+        "type": "object"
+      },
       "Tab": {
         "enum": [
           "for_me",
@@ -898,6 +1996,57 @@
         ],
         "title": "Tab",
         "type": "string"
+      },
+      "TopCompany": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "has_logo": {
+            "title": "Has Logo",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "has_logo",
+          "count"
+        ],
+        "title": "TopCompany",
+        "type": "object"
+      },
+      "TopicCount": {
+        "properties": {
+          "sent": {
+            "title": "Sent",
+            "type": "integer"
+          },
+          "topic": {
+            "title": "Topic",
+            "type": "string"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "topic",
+          "waiting",
+          "sent"
+        ],
+        "title": "TopicCount",
+        "type": "object"
       },
       "ValidationError": {
         "properties": {
@@ -937,6 +2086,24 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "ValueCount": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "count"
+        ],
+        "title": "ValueCount",
         "type": "object"
       },
       "Verdict": {
@@ -1069,6 +2236,46 @@
           },
           {
             "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 20,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Size"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category"
+            }
+          },
+          {
+            "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
@@ -1119,6 +2326,107 @@
           }
         },
         "summary": "List Companies"
+      }
+    },
+    "/api/v1/companies/summary": {
+      "get": {
+        "description": "Totals for the coverage bar and the filters. Every company is in one coverage part.",
+        "operationId": "get_companies_summary_api_v1_companies_summary_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompaniesSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Companies Summary"
+      }
+    },
+    "/api/v1/companies/{id}": {
+      "get": {
+        "description": "One company with its boards (never their private details) and its latest changes.",
+        "operationId": "get_company_api_v1_companies__id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "title": "Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such company"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Company"
+      }
+    },
+    "/api/v1/companies/{id}/logo": {
+      "get": {
+        "description": "The company's logo from the techmap clone, cached for a day.",
+        "operationId": "get_company_logo_api_v1_companies__id__logo_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "title": "Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/*": {}
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No logo"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Company Logo"
       }
     },
     "/api/v1/companies/{id}/watch": {
@@ -1187,6 +2495,25 @@
           }
         },
         "summary": "Get Dashboard"
+      }
+    },
+    "/api/v1/dashboard/charts": {
+      "get": {
+        "description": "Open Israeli postings by role family, the funnel, the top companies, publications per day.\n\n``published`` has one entry for each of the last 30 Israel days, today last. It counts\npostings by their publish date, closed ones too, and leaves out those without one.",
+        "operationId": "get_dashboard_charts_api_v1_dashboard_charts_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardCharts"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Dashboard Charts"
       }
     },
     "/api/v1/health": {
@@ -1488,6 +2815,49 @@
         "summary": "Get Job"
       }
     },
+    "/api/v1/jobs/{id}/insights": {
+      "get": {
+        "description": "Similar open Israeli postings, and the written model assessment when there is one.\n\nSimilar means the same role family (none when it is not known), best title match first,\nat most one per company and five in all.",
+        "operationId": "get_job_insights_api_v1_jobs__id__insights_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "title": "Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobInsights"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such posting"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Job Insights"
+      }
+    },
     "/api/v1/jobs/{id}/watch": {
       "put": {
         "operationId": "put_job_watch_api_v1_jobs__id__watch_put",
@@ -1675,6 +3045,143 @@
           }
         },
         "summary": "Post Label Skip"
+      }
+    },
+    "/api/v1/pipeline": {
+      "get": {
+        "description": "The cards of ``pipeline.json`` with their posting details; empty without the file.\n\nA card whose posting is not in the database is left out. Contacts show a role and a name only.",
+        "operationId": "get_pipeline_api_v1_pipeline_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pipeline"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Pipeline"
+      }
+    },
+    "/api/v1/review/boards": {
+      "get": {
+        "description": "Boards in ``pending_review``, those with a name-match score first, lowest id first.",
+        "operationId": "list_review_boards_api_v1_review_boards_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewBoards"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Review Boards"
+      }
+    },
+    "/api/v1/review/boards/{id}": {
+      "put": {
+        "description": "Approve (the board is polled from now on) or reject (the board is switched off).",
+        "operationId": "decide_review_board_api_v1_review_boards__id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "title": "Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BoardDecisionBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardDecision"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such board"
+          },
+          "409": {
+            "description": "The board is not waiting for review, or needs its token first"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decide Review Board"
+      }
+    },
+    "/api/v1/sources": {
+      "get": {
+        "description": "One entry per hiring system and the company dataset, the latest runs and event counts.\n\nThe run counts, ``items_new`` and ``last_error`` look at the last 7 days; the times of the\nlast run and the last good run look at all of them.",
+        "operationId": "get_sources_api_v1_sources_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sources"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Sources"
       }
     }
   }

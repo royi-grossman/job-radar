@@ -99,22 +99,26 @@ export function LabelForm(props: LabelFormProps) {
 
   return (
     <form
+      className="surface h-fit rounded-card p-5"
       onSubmit={(event) => {
         event.preventDefault();
         save();
       }}
     >
       <fieldset disabled={busy} className="flex flex-col gap-3">
-        <div role="radiogroup" aria-label={t("label.verdict")} className="flex gap-4">
+        <div role="radiogroup" aria-label={t("label.verdict")} className="grid grid-cols-3 gap-2">
           {CHOICES.map(([value, key]) => (
-            <label key={value} className="flex items-center gap-1.5">
+            <label
+              key={value}
+              className="flex cursor-pointer items-center justify-center rounded-lg border bg-muted/40 px-2 py-2 text-sm transition-colors hover:bg-accent has-checked:border-primary has-checked:bg-accent has-checked:font-medium has-checked:text-primary has-focus-visible:ring-2 has-focus-visible:ring-ring"
+            >
               <input
                 type="radio"
                 name="verdict"
                 value={value}
                 checked={verdict === value}
                 onChange={() => setVerdict(value)}
-                className="accent-primary"
+                className="sr-only"
               />
               {t(key)}
             </label>

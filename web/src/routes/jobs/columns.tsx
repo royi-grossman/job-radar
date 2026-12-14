@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import type { JobRow, Order, Sort } from "../../api/types";
 import { AtsBadge } from "../../components/ats-badge";
+import { CompanyLogo } from "../../components/company-logo";
+import { ScoreBar } from "../../components/score-ring";
 import { Badge } from "../../components/ui/badge";
 import { VerdictChip } from "../../components/verdict-chip";
 import type { Column } from "../../components/virtual-table";
@@ -34,7 +36,7 @@ export function jobColumns(
     header: (
       <button
         type="button"
-        className="font-medium hover:underline"
+        className="font-medium hover:text-foreground"
         onClick={() => {
           if (column !== active) {
             onSort({ sort: column, order: undefined });
@@ -50,9 +52,7 @@ export function jobColumns(
   });
 
   const columns: Column<JobRow>[] = [
-    sortable("score", t("jobs.columnScore"), (row) => (
-      <span className="tabular-nums">{Math.round(row.score)}</span>
-    )),
+    sortable("score", t("jobs.columnScore"), (row) => <ScoreBar value={row.score} />),
     {
       id: "title",
       header: t("jobs.columnTitle"),
@@ -66,7 +66,16 @@ export function jobColumns(
       ),
     },
     sortable("company", t("jobs.columnCompany"), (row) =>
-      row.company ? <span dir="auto">{row.company.name}</span> : t("common.none"),
+      row.company ? (
+        <span className="flex items-center gap-2">
+          <CompanyLogo id={row.company.id} name={row.company.name} size="sm" />
+          <span dir="auto" className="truncate">
+            {row.company.name}
+          </span>
+        </span>
+      ) : (
+        t("common.none")
+      ),
     ),
     {
       id: "verdict",
@@ -99,7 +108,7 @@ export function jobColumns(
             role="img"
             data-testid="new-today-dot"
             aria-label={t("common.newToday")}
-            className="size-2 rounded-full bg-primary"
+            className="size-2 rounded-full bg-brand glow"
           />
         )}
       </span>

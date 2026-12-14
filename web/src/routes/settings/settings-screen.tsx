@@ -1,10 +1,13 @@
+import { Moon, Sun } from "lucide-react";
 import { useState } from "react";
+import { Card } from "../../components/card";
+import { PageHeader } from "../../components/page-header";
 import { applyTheme, loadTheme, saveTheme, type Theme } from "../../lib/theme";
 import { t } from "../../strings/t";
 
 const THEMES = [
-  ["dark", "settings.dark"],
-  ["light", "settings.light"],
+  ["dark", "settings.dark", Moon],
+  ["light", "settings.light", Sun],
 ] as const;
 
 export function SettingsScreen() {
@@ -16,23 +19,32 @@ export function SettingsScreen() {
   };
   return (
     <>
-      <h1 className="text-2xl font-semibold">{t("settings.title")}</h1>
-      <div role="radiogroup" aria-label={t("settings.theme")} className="flex items-center gap-4">
-        <span aria-hidden="true">{t("settings.theme")}</span>
-        {THEMES.map(([value, key]) => (
-          <label key={value} className="flex items-center gap-1.5">
-            <input
-              type="radio"
-              name="theme"
-              value={value}
-              checked={theme === value}
-              onChange={() => choose(value)}
-              className="accent-primary"
-            />
-            {t(key)}
-          </label>
-        ))}
-      </div>
+      <PageHeader title={t("settings.title")} />
+      <Card className="flex max-w-xl flex-col gap-4">
+        <div>
+          <h2 className="font-medium">{t("settings.appearance")}</h2>
+          <p className="text-sm text-muted-foreground">{t("settings.themeHint")}</p>
+        </div>
+        <div role="radiogroup" aria-label={t("settings.theme")} className="grid grid-cols-2 gap-3">
+          {THEMES.map(([value, key, Icon]) => (
+            <label
+              key={value}
+              className="flex cursor-pointer items-center gap-3 rounded-xl border bg-muted/40 p-4 transition-colors hover:bg-accent has-checked:border-primary has-checked:bg-accent has-checked:glow has-focus-visible:ring-2 has-focus-visible:ring-ring"
+            >
+              <input
+                type="radio"
+                name="theme"
+                value={value}
+                checked={theme === value}
+                onChange={() => choose(value)}
+                className="sr-only"
+              />
+              <Icon aria-hidden="true" className="size-5 text-primary" />
+              {t(key)}
+            </label>
+          ))}
+        </div>
+      </Card>
     </>
   );
 }

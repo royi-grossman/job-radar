@@ -1,9 +1,8 @@
 import { screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
-import { PostingDrawer } from "@/components/posting-drawer";
 import { createFakeApi } from "../support/fake-api";
 import { jobDrawer } from "../support/fixtures";
-import { renderWithServices } from "../support/render";
+import { renderApp } from "../support/render";
 
 test("repeated evidence is listed without a console warning", async () => {
   const error = vi.spyOn(console, "error");
@@ -12,7 +11,8 @@ test("repeated evidence is listed without a console warning", async () => {
     "GET /api/v1/jobs/:id": () => jobDrawer({ evidence: [item, item] }),
   });
 
-  renderWithServices(<PostingDrawer postingId={1} onClose={() => {}} />, { api });
+  // The drawer links to the company page, so it needs the router.
+  renderApp({ path: "/?posting=1", api });
 
   expect(await screen.findAllByTestId("evidence-item")).toHaveLength(2);
   expect(error).not.toHaveBeenCalled();

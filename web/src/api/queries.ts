@@ -8,10 +8,17 @@ import {
 import { useServices } from "../services";
 import type { ApiError } from "./client";
 import {
+  getCompaniesSummary,
+  getCompany,
   getDashboard,
+  getDashboardCharts,
   getJob,
+  getJobInsights,
   getLabelProgress,
   getNextLabel,
+  getPipeline,
+  getReviewBoards,
+  getSources,
   listCompanies,
   listJobs,
 } from "./endpoints";
@@ -19,12 +26,19 @@ import { queryKeys } from "./query-keys";
 import type {
   CompaniesPage,
   CompaniesQuery,
+  CompaniesSummary,
+  CompanyDetail,
   Dashboard,
+  DashboardCharts,
   JobDrawer,
+  JobInsights,
   JobsPage,
   JobsQuery,
   LabelNext,
   LabelProgress,
+  Pipeline,
+  ReviewBoards,
+  Sources,
 } from "./types";
 
 // Query hooks. They take the API client from the services in context.
@@ -99,4 +113,73 @@ export function useLabelProgress(): UseQueryResult<LabelProgress, ApiError> {
     refetchOnReconnect: false,
     refetchOnWindowFocus: false,
   });
+}
+
+function simple<T>(
+  key: readonly unknown[],
+  fetcher: (signal: AbortSignal) => Promise<T>,
+  enabled = true,
+) {
+  return {
+    queryKey: key,
+    queryFn: ({ signal }: { signal: AbortSignal }) => fetcher(signal),
+    enabled,
+  };
+}
+
+export function useCompaniesSummary(): UseQueryResult<CompaniesSummary, ApiError> {
+  const { api } = useServices();
+  return useQuery<CompaniesSummary, ApiError>(
+    simple(queryKeys.companiesSummary(), (signal) => getCompaniesSummary(api, signal)),
+  );
+}
+
+export function useCompany(id: number | undefined): UseQueryResult<CompanyDetail, ApiError> {
+  const { api } = useServices();
+  return useQuery<CompanyDetail, ApiError>(
+    simple(
+      queryKeys.company(id ?? 0),
+      (signal) => getCompany(api, id as number, signal),
+      id !== undefined,
+    ),
+  );
+}
+
+export function useDashboardCharts(): UseQueryResult<DashboardCharts, ApiError> {
+  const { api } = useServices();
+  return useQuery<DashboardCharts, ApiError>(
+    simple(queryKeys.charts(), (signal) => getDashboardCharts(api, signal)),
+  );
+}
+
+export function useJobInsights(id: number | undefined): UseQueryResult<JobInsights, ApiError> {
+  const { api } = useServices();
+  return useQuery<JobInsights, ApiError>(
+    simple(
+      queryKeys.insights(id ?? 0),
+      (signal) => getJobInsights(api, id as number, signal),
+      id !== undefined,
+    ),
+  );
+}
+
+export function useSources(): UseQueryResult<Sources, ApiError> {
+  const { api } = useServices();
+  return useQuery<Sources, ApiError>(
+    simple(queryKeys.sources(), (signal) => getSources(api, signal)),
+  );
+}
+
+export function useReviewBoards(): UseQueryResult<ReviewBoards, ApiError> {
+  const { api } = useServices();
+  return useQuery<ReviewBoards, ApiError>(
+    simple(queryKeys.reviewBoards(), (signal) => getReviewBoards(api, signal)),
+  );
+}
+
+export function usePipeline(): UseQueryResult<Pipeline, ApiError> {
+  const { api } = useServices();
+  return useQuery<Pipeline, ApiError>(
+    simple(queryKeys.pipeline(), (signal) => getPipeline(api, signal)),
+  );
 }

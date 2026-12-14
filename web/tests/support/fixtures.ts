@@ -1,11 +1,18 @@
 import type {
+  CompaniesSummary,
+  CompanyDetail,
   CompanyRow,
   Dashboard,
+  DashboardCharts,
   JobDrawer,
   JobRow,
   JobsPage,
   LabelNext,
   LabelProgress,
+  Pipeline,
+  PipelineCard,
+  ReviewBoard,
+  Sources,
 } from "@/api/types";
 
 export const AS_OF = "2026-12-13T10:00:00Z";
@@ -68,6 +75,9 @@ export function companyRow(overrides: Partial<CompanyRow> = {}): CompanyRow {
     name: "Acme",
     name_he: null,
     domain: "acme.example",
+    size: null,
+    category: null,
+    has_logo: false,
     boards: 1,
     open_israel_postings: 3,
     watched: false,
@@ -96,4 +106,92 @@ export function labelNext(
   progress: Partial<LabelProgress> = {},
 ): LabelNext {
   return { posting: jobDrawer(posting), progress: labelProgress(progress) };
+}
+
+export function companiesSummary(overrides: Partial<CompaniesSummary> = {}): CompaniesSummary {
+  return {
+    total: 0,
+    coverage: { board: 0, careers_only: 0, none: 0 },
+    sizes: [],
+    categories: [],
+    changed_last_7_days: 0,
+    ...overrides,
+  };
+}
+
+export function companyDetail(overrides: Partial<CompanyDetail> = {}): CompanyDetail {
+  return {
+    id: 10,
+    name: "Acme",
+    name_he: null,
+    legal_name_he: null,
+    domain: "acme.example",
+    careers_url: "https://acme.example/careers",
+    size: "51-200",
+    category: "Fintech",
+    company_number: "510000001",
+    watched: false,
+    has_logo: false,
+    first_seen_at: "2026-11-01T08:00:00Z",
+    updated_at: "2026-12-10T08:00:00Z",
+    open_israel_postings: 2,
+    boards: [],
+    changes: [],
+    ...overrides,
+  };
+}
+
+export function dashboardCharts(overrides: Partial<DashboardCharts> = {}): DashboardCharts {
+  return {
+    role_family: [],
+    funnel: { open: 0, software: 0, matches: 0 },
+    top_companies: [],
+    published: [],
+    ...overrides,
+  };
+}
+
+export function sources(overrides: Partial<Sources> = {}): Sources {
+  return { sources: [], recent_runs: [], events: [], ...overrides };
+}
+
+export function reviewBoard(overrides: Partial<ReviewBoard> = {}): ReviewBoard {
+  return {
+    id: 1,
+    company_id: 10,
+    company_name: "Acme",
+    company_domain: "acme.example",
+    has_logo: false,
+    ats: "greenhouse",
+    token: "acme",
+    board_url: "https://boards.example/acme",
+    match_score: 0.91,
+    found_by: "domain",
+    last_error: null,
+    ...overrides,
+  };
+}
+
+export function pipelineCard(overrides: Partial<PipelineCard> = {}): PipelineCard {
+  return {
+    id: "card-1",
+    stage: "saved",
+    posting: {
+      id: 1,
+      title: "Backend Developer",
+      company_id: 10,
+      company_name: "Acme",
+      has_logo: false,
+      url: "https://jobs.example/1",
+    },
+    contact: { role: "Engineering manager", name: "Dana Test" },
+    draft: "Hello, I saw the role.",
+    updated_at: "2026-12-12T08:00:00Z",
+    note: null,
+    ...overrides,
+  };
+}
+
+export function pipeline(overrides: Partial<Pipeline> = {}): Pipeline {
+  return { cards: [], quota: { used: 0, limit: 10 }, ...overrides };
 }

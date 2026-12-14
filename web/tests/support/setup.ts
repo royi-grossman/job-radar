@@ -1,6 +1,9 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
 import { afterEach } from "vitest";
+
+// Screens load on demand, and the first load of a screen in a test file transforms its modules.
+configure({ asyncUtilTimeout: 4000 });
 
 // What jsdom lacks and the app's libraries need.
 

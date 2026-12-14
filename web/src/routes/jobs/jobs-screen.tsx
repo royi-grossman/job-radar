@@ -3,6 +3,7 @@ import { useCallback, useMemo } from "react";
 import { useJobsList } from "../../api/queries";
 import type { JobRow, Tab } from "../../api/types";
 import { ErrorBanner } from "../../components/error-banner";
+import { PageHeader } from "../../components/page-header";
 import { PostingDrawer } from "../../components/posting-drawer";
 import { Skeleton } from "../../components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../components/ui/tabs";
@@ -57,7 +58,7 @@ export function JobsScreen() {
 
   return (
     <>
-      <h1 className="text-2xl font-semibold">{t("jobs.title")}</h1>
+      <PageHeader title={t("jobs.title")} />
       <Tabs
         value={tab}
         onValueChange={(value) => change({ tab: value === "for_me" ? undefined : (value as Tab) })}
@@ -103,6 +104,7 @@ export function JobsScreen() {
         asOf={list.data?.pages[0]?.as_of}
         ready={!list.isPending}
         onClose={drawer.close}
+        onSelect={drawer.replace}
       />
     </>
   );

@@ -1,27 +1,40 @@
 """Jobs: the list with its three tabs, the drawer and watching a posting by hand."""
 
 import logging
+from collections.abc import Sequence
 from datetime import date, datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, HTTPException, Query
+from rapidfuzz import fuzz, utils
 from sqlalchemy import DateTime, Numeric, Text, and_, func, literal, not_, or_, select, tuple_
 from sqlalchemy.engine import Row
 from sqlalchemy.orm import Session
 
 from job_radar.api import cursor as cursors
-from job_radar.api.deps import ClockDep, ProfileDep, SessionDep, UserDep, WeightsDep
+from job_radar.api.deps import (
+    ClockDep,
+    LocalDataDep,
+    LogosDep,
+    ProfileDep,
+    SessionDep,
+    UserDep,
+    WeightsDep,
+)
 from job_radar.api.jobs_sql import ISRAEL_TZ, Rows, label_of, posting_rows
+from job_radar.api.local_data import read_insight
 from job_radar.api.schemas import (
     EvidenceItem,
     FactorOut,
     JobDrawer,
+    JobInsights,
     JobRow,
     JobsPage,
     JobText,
     LabelOut,
     Order,
     ScoreBreakdownOut,
+    SimilarJob,
     Sort,
     Tab,
     WatchBody,
@@ -36,12 +49,15 @@ from job_radar.classify.api import (
     normalise_with_map,
     original_range,
 )
+from job_radar.db.api import Company, Posting, PostingFacts
 from job_radar.feeds.api import Ats
 from job_radar.score.api import ScoreWeights
 from job_radar.watchlist.api import watch_posting
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/v1")
+
+SIMILAR_JOBS = 5
 
 _KEY_TYPES: dict[str, Any] = {"score": Numeric, "date": DateTime(timezone=True), "company": Text}
 _DEFAULT_ORDER = {Sort.SCORE: Order.DESC, Sort.DATE: Order.DESC, Sort.COMPANY: Order.ASC}
@@ -295,6 +311,75 @@ def get_job(
     if drawer is None:
         raise HTTPException(status_code=404, detail="posting not found")
     return drawer
+
+
+@router.get(
+    "/jobs/{id}/insights",
+    response_model=JobInsights,
+    responses={404: {"description": "No such posting"}},
+)
+def get_job_insights(
+    id: int, session: SessionDep, logos: LogosDep, local_dir: LocalDataDep
+) -> JobInsights:
+    """Similar open Israeli postings, and the written model assessment when there is one.
+
+    Similar means the same role family (none when it is not known), best title match first,
+    at most one per company and five in all.
+    """
+    posting = session.execute(
+        select(Posting.title, PostingFacts.role_family)
+        .outerjoin(PostingFacts, PostingFacts.posting_id == Posting.id)
+        .where(Posting.id == id)
+    ).one_or_none()
+    if posting is None:
+        raise HTTPException(status_code=404, detail="posting not found")
+    candidates: Sequence[Any] = []
+    if posting.role_family is not None and posting.role_family != RoleFamily.UNKNOWN.value:
+        candidates = session.execute(
+            select(
+                Posting.id,
+                Posting.title,
+                Company.id.label("company_id"),
+                Company.name.label("company_name"),
+                Company.company_number,
+            )
+            .join(PostingFacts, PostingFacts.posting_id == Posting.id)
+            .join(Company, Company.id == Posting.company_id)
+            .where(
+                Posting.id != id,
+                Posting.closed_at.is_(None),
+                Posting.in_israel.is_(True),
+                PostingFacts.role_family == posting.role_family,
+            )
+        ).all()
+    ranked = sorted(
+        ((_title_score(posting.title, c.title), c) for c in candidates),
+        key=lambda pair: (-pair[0], pair[1].id),
+    )
+    similar: list[SimilarJob] = []
+    companies: set[int] = set()
+    for score, c in ranked:
+        if c.company_id in companies:
+            continue
+        companies.add(c.company_id)
+        similar.append(
+            SimilarJob(
+                id=c.id,
+                title=c.title,
+                company_name=c.company_name,
+                company_id=c.company_id,
+                has_logo=logos.has(c.company_number),
+                score=score,
+            )
+        )
+        if len(similar) == SIMILAR_JOBS:
+            break
+    return JobInsights(similar=similar, model=read_insight(local_dir, id))
+
+
+def _title_score(a: str, b: str) -> int:
+    """How alike two titles are, 0 to 100, ignoring case, punctuation and word order."""
+    return round(fuzz.token_sort_ratio(a, b, processor=utils.default_process))
 
 
 @router.put("/jobs/{id}/watch", response_model=WatchResult)

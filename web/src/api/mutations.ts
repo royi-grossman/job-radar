@@ -9,18 +9,21 @@ import {
 import { createElement } from "react";
 import { toast } from "sonner";
 import { useServices } from "../services";
-import { tNode } from "../strings/t";
+import { t, tNode } from "../strings/t";
 import type { ApiError } from "./client";
-import { putCompanyWatch, putJobWatch, putLabel, skipLabel } from "./endpoints";
+import { putBoardDecision, putCompanyWatch, putJobWatch, putLabel, skipLabel } from "./endpoints";
 import { queryKeys } from "./query-keys";
 import type {
+  BoardDecision,
   CompaniesPage,
+  CompanyDetail,
   CompanyRow,
   JobDrawer,
   JobRow,
   JobsPage,
   LabelBody,
   LabelProgress,
+  ReviewBoards,
   WatchResult,
 } from "./types";
 
@@ -126,11 +129,21 @@ export function useCompanyWatch(): UseMutationResult<WatchResult, ApiError, Watc
         mapRows<CompanyRow, CompaniesPage>(client, queryKeys.companiesAll(), (row) =>
           row.id === id ? { ...row, watched: value } : row,
         );
+      const page = client.getQueryData<CompanyDetail>(queryKeys.company(id));
+      const setPage = (value: boolean) =>
+        client.setQueryData<CompanyDetail>(queryKeys.company(id), (data) =>
+          data === undefined ? data : { ...data, watched: value },
+        );
       apply(watched);
-      return () => apply(before);
+      setPage(watched);
+      return () => {
+        apply(before);
+        setPage(page?.watched ?? before);
+      };
     },
     onError: (_error, { name }, undo) => rollBack(undo, name),
-    onSettled: () => {
+    onSettled: (_data, _error, { id }) => {
+      void client.invalidateQueries({ queryKey: queryKeys.company(id) });
       // A watched company also changes the Watchlist tab and the drawer.
       for (const queryKey of [queryKeys.companiesAll(), queryKeys.jobsAll(), queryKeys.jobAll()]) {
         void client.invalidateQueries({ queryKey });
@@ -160,5 +173,55 @@ export function useSkipLabel(): UseMutationResult<LabelProgress, ApiError, numbe
   return useMutation<LabelProgress, ApiError, number>({
     mutationFn: (postingId) => skipLabel(api, postingId),
     onSuccess: () => afterLabel(client),
+  });
+}
+
+export interface BoardDecisionVariables {
+  id: number;
+  decision: "approve" | "reject";
+}
+
+/** Optimistic: the board leaves the queue at once and comes back, at its place, when the call fails. */
+export function useBoardDecision(): UseMutationResult<
+  BoardDecision,
+  ApiError,
+  BoardDecisionVariables,
+  ReviewBoards | undefined
+> {
+  const { api } = useServices();
+  const client = useQueryClient();
+  return useMutation<BoardDecision, ApiError, BoardDecisionVariables, ReviewBoards | undefined>({
+    mutationFn: ({ id, decision }) => putBoardDecision(api, id, decision),
+    onMutate: async ({ id }) => {
+      await hold(client, [queryKeys.reviewBoards()]);
+      const before = client.getQueryData<ReviewBoards>(queryKeys.reviewBoards());
+      client.setQueryData<ReviewBoards>(queryKeys.reviewBoards(), (data) =>
+        data === undefined
+          ? data
+          : {
+              items: data.items.filter((item) => item.id !== id),
+              total: Math.max(0, data.total - 1),
+            },
+      );
+      return before;
+    },
+    onError: (_error, _variables, before) => {
+      client.setQueryData(queryKeys.reviewBoards(), before);
+      toast.error(t("review.undoFailed"));
+    },
+    onSettled: () => {
+      // An approved board changes what the company pages, the dashboard and the sources show.
+      for (const queryKey of [
+        queryKeys.reviewBoards(),
+        queryKeys.companiesAll(),
+        queryKeys.companyAll(),
+        queryKeys.companiesSummary(),
+        queryKeys.dashboard(),
+        queryKeys.charts(),
+        queryKeys.sources(),
+      ]) {
+        void client.invalidateQueries({ queryKey });
+      }
+    },
   });
 }

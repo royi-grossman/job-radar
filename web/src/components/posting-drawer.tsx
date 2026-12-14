@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { useMemo } from "react";
 import { useJobWatch } from "../api/mutations";
 import { useJob } from "../api/queries";
@@ -7,8 +8,11 @@ import { buildMarks, splitSegments } from "../lib/text";
 import { isWebUrl } from "../lib/url";
 import { t, tValue } from "../strings/t";
 import { AtsBadge } from "./ats-badge";
+import { CompanyLogo } from "./company-logo";
 import { ErrorBanner } from "./error-banner";
+import { ModelInsights, SimilarRoles } from "./insights";
 import { HighlightedText, PostingBody } from "./posting-body";
+import { ScoreBar, ScoreRing } from "./score-ring";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Sheet, SheetContent, SheetTitle } from "./ui/sheet";
@@ -24,9 +28,17 @@ export interface PostingDrawerProps {
   ready?: boolean;
   /** Escape or the close button. */
   onClose: () => void;
+  /** Shows a similar posting in the same drawer. */
+  onSelect?: (postingId: number) => void;
 }
 
-export function PostingDrawer({ postingId, asOf, ready = true, onClose }: PostingDrawerProps) {
+export function PostingDrawer({
+  postingId,
+  asOf,
+  ready = true,
+  onClose,
+  onSelect,
+}: PostingDrawerProps) {
   const job = useJob(postingId, asOf, ready);
   const notFound = job.error?.status === 404;
   return (
@@ -44,7 +56,7 @@ export function PostingDrawer({ postingId, asOf, ready = true, onClose }: Postin
         closeLabel={t("common.close")}
       >
         {job.data !== undefined && !notFound ? (
-          <Posting job={job.data} />
+          <Posting job={job.data} onSelect={onSelect} />
         ) : (
           <>
             <SheetTitle className="text-lg font-semibold">
@@ -59,15 +71,18 @@ export function PostingDrawer({ postingId, asOf, ready = true, onClose }: Postin
   );
 }
 
-const LINK = "rounded-md border px-3 py-1.5 text-sm hover:bg-accent";
+const LINK = "rounded-lg border bg-card/60 px-3 py-1.5 text-sm hover:bg-accent";
 
-function Posting({ job }: { job: JobDrawer }) {
+function Posting({ job, onSelect }: { job: JobDrawer; onSelect?: (postingId: number) => void }) {
   const watch = useJobWatch();
   const { title, body } = job.text;
   const titleSegments = useMemo(
     () => splitSegments(title, buildMarks(title, "title", job.evidence)),
     [title, job.evidence],
   );
+  const scored = job.score_breakdown.factors.filter((factor) => factor.points !== 0);
+  const unscored = job.score_breakdown.factors.filter((factor) => factor.points === 0);
+  const maxPoints = Math.max(1, ...scored.map((factor) => factor.points));
   const bodyMarks = useMemo(() => buildMarks(body, "body", job.evidence), [body, job.evidence]);
 
   return (
@@ -76,12 +91,27 @@ function Posting({ job }: { job: JobDrawer }) {
         <SheetTitle data-testid="drawer-title" dir="auto" className="text-xl font-semibold">
           <HighlightedText segments={titleSegments} />
         </SheetTitle>
-        <p data-testid="drawer-company" dir="auto">
-          {job.company?.name ?? t("common.none")}
-        </p>
-        <p data-testid="drawer-location" dir="auto" className="text-muted-foreground">
-          {job.location}
-        </p>
+        <div className="flex items-center gap-3">
+          <CompanyLogo id={job.company?.id} name={job.company?.name ?? ""} size="lg" />
+          <div className="flex min-w-0 flex-col">
+            <p data-testid="drawer-company" dir="auto" className="truncate font-medium">
+              {job.company ? (
+                <Link
+                  to="/companies/$id"
+                  params={{ id: String(job.company.id) }}
+                  className="hover:text-primary"
+                >
+                  {job.company.name}
+                </Link>
+              ) : (
+                t("common.none")
+              )}
+            </p>
+            <p data-testid="drawer-location" dir="auto" className="text-sm text-muted-foreground">
+              {job.location}
+            </p>
+          </div>
+        </div>
         <div className="flex flex-wrap items-center gap-2">
           {job.department && (
             <span dir="auto" className="text-sm text-muted-foreground">
@@ -109,6 +139,36 @@ function Posting({ job }: { job: JobDrawer }) {
           </Button>
         </div>
       </header>
+
+      <ModelInsights postingId={job.id} />
+
+      <section className="flex flex-col gap-2">
+        <h3 className="font-semibold">{t("drawer.score")}</h3>
+        <div className="surface flex items-center gap-5 rounded-card p-4">
+          <ScoreRing value={job.score_breakdown.total} label={t("drawer.score")} />
+          <ul className="flex min-w-0 flex-1 flex-col gap-2.5 text-sm">
+            {scored.map((factor) => (
+              <li key={factor.factor} data-testid="score-factor" className="flex flex-col gap-1">
+                <span className="flex items-baseline gap-3">
+                  <span className="font-medium">{tValue("factors", factor.factor)}</span>
+                  <span className="tabular-nums">{factor.points}</span>
+                  <span dir="auto" className="truncate text-muted-foreground">
+                    {factor.reason}
+                  </span>
+                </span>
+                <ScoreBar value={factor.points} max={maxPoints} hideValue />
+              </li>
+            ))}
+            {unscored.length > 0 && (
+              <li data-testid="unscored-factors" className="text-xs text-muted-foreground">
+                {t("drawer.notScored", {
+                  factors: unscored.map((factor) => tValue("factors", factor.factor)).join(", "),
+                })}
+              </li>
+            )}
+          </ul>
+        </div>
+      </section>
 
       <section className="flex flex-col gap-2">
         <h3 className="font-semibold">{t("drawer.classification")}</h3>
@@ -139,27 +199,6 @@ function Posting({ job }: { job: JobDrawer }) {
       </section>
 
       <section className="flex flex-col gap-2">
-        <h3 className="font-semibold">{t("drawer.score")}</h3>
-        <p className="text-2xl tabular-nums">{Math.round(job.score_breakdown.total)}</p>
-        <ul className="flex flex-col gap-1 text-sm">
-          {job.score_breakdown.factors.map((factor) => (
-            <li key={factor.factor} data-testid="score-factor" className="flex gap-3">
-              <span className="font-medium">{tValue("factors", factor.factor)}</span>
-              <span className="tabular-nums">{factor.points}</span>
-              <span dir="auto" className="text-muted-foreground">
-                {factor.reason}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section className="flex flex-col gap-2">
-        <h3 className="font-semibold">{t("drawer.text")}</h3>
-        <PostingBody body={body} marks={bodyMarks} />
-      </section>
-
-      <section className="flex flex-col gap-2">
         <h3 className="font-semibold">{t("drawer.evidence")}</h3>
         {job.evidence.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t("drawer.noEvidence")}</p>
@@ -179,6 +218,13 @@ function Posting({ job }: { job: JobDrawer }) {
             ))}
           </ul>
         )}
+      </section>
+
+      <SimilarRoles postingId={job.id} onSelect={onSelect} />
+
+      <section className="flex flex-col gap-2">
+        <h3 className="font-semibold">{t("drawer.text")}</h3>
+        <PostingBody body={body} marks={bodyMarks} />
       </section>
     </>
   );

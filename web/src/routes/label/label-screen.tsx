@@ -5,7 +5,9 @@ import { useSaveLabel, useSkipLabel } from "../../api/mutations";
 import { useLabelProgress, useNextLabel } from "../../api/queries";
 import { queryKeys } from "../../api/query-keys";
 import type { JobDrawer, LabelBody, LabelProgress } from "../../api/types";
+import { CompanyLogo } from "../../components/company-logo";
 import { ErrorBanner } from "../../components/error-banner";
+import { PageHeader } from "../../components/page-header";
 import { PostingBody } from "../../components/posting-body";
 import { Button } from "../../components/ui/button";
 import { Progress } from "../../components/ui/progress";
@@ -89,7 +91,7 @@ export function LabelScreen() {
 
   return (
     <>
-      <h1 className="text-2xl font-semibold">{t("label.title")}</h1>
+      <PageHeader title={t("label.title")} />
       <ErrorBanner
         error={next.error ?? progress.error}
         onRetry={() => {
@@ -98,7 +100,7 @@ export function LabelScreen() {
         }}
       />
       {counts && (
-        <div className="grid max-w-xl grid-cols-2 gap-4 text-sm">
+        <div className="surface grid max-w-xl grid-cols-2 gap-6 rounded-card p-4 text-sm">
           <Bar label={t("label.progressLabelled")} value={counts.labelled} max={counts.target} />
           <Bar
             label={t("label.progressHebrew")}
@@ -107,7 +109,9 @@ export function LabelScreen() {
           />
         </div>
       )}
-      {reached && <p className="rounded-md border border-primary p-3">{t("label.targetMet")}</p>}
+      {reached && (
+        <p className="glow rounded-xl border border-primary p-3">{t("label.targetMet")}</p>
+      )}
       {failure && (
         <div role="alert" className="rounded-md border border-destructive p-3">
           {saveMessages(failure).map((message) => (
@@ -133,12 +137,16 @@ export function LabelScreen() {
         </section>
       )}
       {posting && (
-        <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
-          <article data-testid="label-posting" className="flex min-w-0 flex-col gap-2">
+        <div className="grid items-start gap-6 lg:grid-cols-[1fr_22rem]">
+          <article
+            data-testid="label-posting"
+            className="surface flex min-w-0 flex-col gap-2 rounded-card p-6"
+          >
             <h2 data-testid="label-title" dir="auto" className="text-xl font-semibold">
               {posting.title}
             </h2>
-            <p data-testid="label-company" dir="auto">
+            <p data-testid="label-company" dir="auto" className="flex items-center gap-2">
+              <CompanyLogo id={posting.company?.id} name={posting.company?.name ?? ""} size="sm" />
               {posting.company?.name ?? t("common.none")}
             </p>
             <p data-testid="label-location" dir="auto" className="text-muted-foreground">

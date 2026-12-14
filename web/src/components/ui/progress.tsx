@@ -11,7 +11,7 @@ export function Progress({ value, max, label }: { value: number; max: number; la
       className="h-2 overflow-hidden rounded-full bg-muted"
     >
       <ProgressPrimitive.Indicator
-        className="h-full bg-primary"
+        className="h-full rounded-full bg-brand transition-[width] duration-500"
         style={{ width: `${max > 0 ? (filled / max) * 100 : 0}%` }}
       />
     </ProgressPrimitive.Root>

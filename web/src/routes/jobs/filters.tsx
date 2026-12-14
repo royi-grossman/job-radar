@@ -15,6 +15,7 @@ interface FiltersProps {
 }
 
 const CHECK = "flex items-center gap-1.5";
+const ROW = "flex flex-wrap items-center gap-x-5 gap-y-2";
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const FIRST_DATE = "2000-01-01";
 
@@ -34,8 +35,8 @@ export function CheckGroup<T extends string>({
   hideLegend?: boolean;
 }) {
   return (
-    <fieldset className="flex flex-wrap items-center gap-3">
-      <legend className={hideLegend ? "sr-only" : "float-start me-3 text-muted-foreground"}>
+    <fieldset className="flex flex-wrap items-center gap-2">
+      <legend className={hideLegend ? "sr-only" : "float-start me-1 text-muted-foreground"}>
         {legend}
       </legend>
       {values.map((value) => (
@@ -74,9 +75,10 @@ function DateFilter({
   useEffect(() => setText(value ?? ""), [value]);
   return (
     <label className={CHECK}>
-      {label}
+      <span className="text-muted-foreground">{label}</span>
       <Input
         type="date"
+        className={`h-8 w-28 px-1.5 text-xs tabular-nums ${text === "" ? "text-muted-foreground" : ""}`}
         value={text}
         min={min}
         max={max}
@@ -96,74 +98,80 @@ function DateFilter({
 
 export function Filters({ search, companyName, onChange }: FiltersProps) {
   return (
-    <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
-      <CheckGroup
-        legend={t("jobs.verdict")}
-        values={VERDICTS}
-        selected={search.verdict}
-        label={(value) => t(`verdict.${value}`)}
-        onChange={(verdict) => onChange({ verdict })}
-      />
-      <details>
-        <summary className="cursor-pointer">{t("jobs.roleFamily")}</summary>
+    <div className="surface flex flex-col gap-2 rounded-xl px-3.5 py-2.5 text-sm">
+      <div className={ROW}>
         <CheckGroup
-          hideLegend
-          legend={t("jobs.roleFamily")}
-          values={ROLE_FAMILIES}
-          selected={search.role_family}
-          label={(value) => tValue("roleFamily", value)}
-          onChange={(role_family) => onChange({ role_family })}
+          legend={t("jobs.verdict")}
+          values={VERDICTS}
+          selected={search.verdict}
+          label={(value) => t(`verdict.${value}`)}
+          onChange={(verdict) => onChange({ verdict })}
         />
-      </details>
-      <CheckGroup
-        legend={t("jobs.hiringSystem")}
-        values={ATS_VALUES}
-        selected={search.ats}
-        label={(value) => tValue("ats", value)}
-        onChange={(ats) => onChange({ ats })}
-      />
-      <DateFilter
-        label={t("jobs.seenSince")}
-        value={search.seen_since}
-        max={search.seen_until}
-        onChange={(seen_since) => onChange({ seen_since }, true)}
-      />
-      <DateFilter
-        label={t("jobs.seenUntil")}
-        value={search.seen_until}
-        min={search.seen_since}
-        onChange={(seen_until) => onChange({ seen_until }, true)}
-      />
-      <label className={CHECK}>
-        <Checkbox
-          checked={search.include_closed ?? false}
-          onChange={(event) => onChange({ include_closed: event.target.checked || undefined })}
+        <details>
+          <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
+            {t("jobs.roleFamily")}
+          </summary>
+          <CheckGroup
+            hideLegend
+            legend={t("jobs.roleFamily")}
+            values={ROLE_FAMILIES}
+            selected={search.role_family}
+            label={(value) => tValue("roleFamily", value)}
+            onChange={(role_family) => onChange({ role_family })}
+          />
+        </details>
+        <CheckGroup
+          legend={t("jobs.hiringSystem")}
+          values={ATS_VALUES}
+          selected={search.ats}
+          label={(value) => tValue("ats", value)}
+          onChange={(ats) => onChange({ ats })}
         />
-        {t("jobs.includeClosed")}
-      </label>
-      <label className={CHECK}>
-        <Checkbox
-          checked={search.include_abroad ?? false}
-          onChange={(event) => onChange({ include_abroad: event.target.checked || undefined })}
+      </div>
+      <div className={ROW}>
+        <DateFilter
+          label={t("jobs.seenSince")}
+          value={search.seen_since}
+          max={search.seen_until}
+          onChange={(seen_since) => onChange({ seen_since }, true)}
         />
-        {t("jobs.includeAbroad")}
-      </label>
-      {search.company !== undefined && (
-        <span
-          data-testid="company-filter-chip"
-          className="flex items-center gap-1 rounded-full border px-2"
-        >
-          <span>{tNode("jobs.companyChip", { name: <bdi key="name">{companyName}</bdi> })}</span>
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-label={t("jobs.removeCompany")}
-            onClick={() => onChange({ company: undefined })}
+        <DateFilter
+          label={t("jobs.seenUntil")}
+          value={search.seen_until}
+          min={search.seen_since}
+          onChange={(seen_until) => onChange({ seen_until }, true)}
+        />
+        <label className={CHECK}>
+          <Checkbox
+            checked={search.include_closed ?? false}
+            onChange={(event) => onChange({ include_closed: event.target.checked || undefined })}
+          />
+          {t("jobs.includeClosed")}
+        </label>
+        <label className={CHECK}>
+          <Checkbox
+            checked={search.include_abroad ?? false}
+            onChange={(event) => onChange({ include_abroad: event.target.checked || undefined })}
+          />
+          {t("jobs.includeAbroad")}
+        </label>
+        {search.company !== undefined && (
+          <span
+            data-testid="company-filter-chip"
+            className="flex items-center gap-1 rounded-full border px-2"
           >
-            <X aria-hidden="true" className="size-3" />
-          </Button>
-        </span>
-      )}
+            <span>{tNode("jobs.companyChip", { name: <bdi key="name">{companyName}</bdi> })}</span>
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={t("jobs.removeCompany")}
+              onClick={() => onChange({ company: undefined })}
+            >
+              <X aria-hidden="true" className="size-3" />
+            </Button>
+          </span>
+        )}
+      </div>
     </div>
   );
 }
