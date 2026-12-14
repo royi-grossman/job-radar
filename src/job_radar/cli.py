@@ -14,9 +14,18 @@ from pathlib import Path
 import httpx
 from botocore.exceptions import BotoCoreError, ClientError
 from sqlalchemy import select
+from sqlalchemy.engine import Engine
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, sessionmaker
 
+from job_radar.classify.llm.api import (
+    ChatClient,
+    LlmCounts,
+    LlmUnavailable,
+    export_prompts,
+    import_answers,
+    run_llm,
+)
 from job_radar.companies.api import (
     DEFAULT_TECHMAP_PATH,
     DEFAULT_TECHMAP_URL,
@@ -57,6 +66,7 @@ from job_radar.postings.api import PollSummary
 from job_radar.rawstore.api import RawStore, S3RawStore, make_s3_client
 from job_radar.scheduler.api import RESUME_EVERY, ScheduleSettings, due_summary
 from job_radar.settings import (
+    LlmSettings,
     RawStoreSettings,
     SettingsError,
     core_url_from_env,
@@ -74,6 +84,16 @@ EXIT_FAILURE = 1
 EXIT_USAGE = 2
 
 Handler = Callable[[argparse.Namespace], int]
+
+
+@contextmanager
+def _engine() -> Iterator[Engine]:
+    """An engine for the ``app_core`` role, closed afterwards."""
+    engine = make_engine(core_url_from_env())
+    try:
+        yield engine
+    finally:
+        engine.dispose()
 
 
 @contextmanager
@@ -317,6 +337,68 @@ def _embed(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _classify_llm(args: argparse.Namespace) -> int:
+    if args.export and args.import_path:
+        print("classify-llm: use --export or --import, not both", file=sys.stderr)
+        return EXIT_USAGE
+    if args.import_path and not args.model:
+        print("classify-llm: --import needs --model, the model that answered", file=sys.stderr)
+        return EXIT_USAGE
+    if args.model and not args.import_path:
+        print("classify-llm: --model goes with --import", file=sys.stderr)
+        return EXIT_USAGE
+    counts = LlmCounts()
+    if args.export:
+        with _engine() as engine:
+            written = export_prompts(engine, args.export, args.limit)
+        print(f"classify-llm: exported {written} prompts to {args.export}")
+        return EXIT_OK
+    if args.import_path:
+        try:
+            with _engine() as engine:
+                import_answers(engine, args.import_path, args.model, counts=counts)
+        except OSError as exc:
+            print(
+                f"classify-llm: cannot read {args.import_path} ({type(exc).__name__})",
+                file=sys.stderr,
+            )
+            return EXIT_USAGE
+        _print_llm_counts(counts)
+        return EXIT_OK
+    try:
+        settings = LlmSettings.from_env()
+    except SettingsError as exc:
+        print(
+            f"classify-llm: {exc}. Set RADAR_LLM_BASE_URL and RADAR_LLM_MODEL (and "
+            "RADAR_LLM_API_KEY for a hosted provider); nothing was sent.",
+            file=sys.stderr,
+        )
+        return EXIT_USAGE
+    client = ChatClient(settings)
+    try:
+        with _engine() as engine:
+            run_llm(engine, client.complete, settings.model, args.limit, counts=counts)
+    except LlmUnavailable as exc:
+        _print_llm_counts(counts)
+        print(f"classify-llm: stopped: {exc}", file=sys.stderr)
+        return EXIT_FAILURE
+    except KeyboardInterrupt:
+        _print_llm_counts(counts)
+        print("classify-llm: interrupted; what was finished is saved", file=sys.stderr)
+        return EXIT_FAILURE
+    finally:
+        client.close()
+    _print_llm_counts(counts)
+    return EXIT_OK
+
+
+def _print_llm_counts(counts: LlmCounts) -> None:
+    print(
+        f"classify-llm: decided={counts.decided} undecided={counts.undecided} "
+        f"rejected={counts.rejected} failed={counts.failed} skipped={counts.skipped}"
+    )
+
+
 def _positive_int(text: str) -> int:
     value = int(text)
     if value < 1:
@@ -379,6 +461,17 @@ def build_parser() -> argparse.ArgumentParser:
     embed.add_argument("--cv", type=Path, help="the CV file (default: RADAR_CV_PATH)")
     embed.add_argument("--model-dir", type=Path, default=DEFAULT_MODEL_DIR, help=argparse.SUPPRESS)
     embed.set_defaults(handler=_embed)
+
+    classify_llm = commands.add_parser(
+        "classify-llm", help="let a language model read the postings the rules left undecided"
+    )
+    classify_llm.add_argument("--limit", type=_positive_int, help="read at most this many postings")
+    classify_llm.add_argument("--export", type=Path, help="write the prompts to this file; no call")
+    classify_llm.add_argument(
+        "--import", dest="import_path", type=Path, help="read answers from this file; no call"
+    )
+    classify_llm.add_argument("--model", help="the model that wrote the imported answers")
+    classify_llm.set_defaults(handler=_classify_llm)
 
     boards = commands.add_parser("boards", help="list and review boards")
     board_commands = boards.add_subparsers(dest="boards_command", required=True)
