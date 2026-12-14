@@ -195,7 +195,7 @@ function Company({ company }: { company: CompanyDetail }) {
         </header>
       </Reveal>
 
-      <section className="flex min-h-72 flex-col gap-3">
+      <section className="flex flex-col gap-3">
         <h2 className="text-sm font-medium tracking-wide text-muted-foreground">
           {t("company.openRoles")}
         </h2>
