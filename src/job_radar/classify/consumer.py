@@ -76,7 +76,7 @@ def handle(session: Session, event: Event) -> None:
         started = time.perf_counter()
         facts = run_chain(stored.posting, _STAGES)
         verdict = fit(facts, DEFAULT_PROFILE)
-        obs.classified(time.perf_counter() - started, verdict.value)
+        seconds = time.perf_counter() - started
         span.set("outcome", verdict.value)
         changed = save_facts(session, posting_id, facts)
         if changed:
@@ -87,6 +87,8 @@ def handle(session: Session, event: Event) -> None:
                 {"posting_id": posting_id, "company_id": stored.company_id},
                 replay=event.replay,
             )
+        # Counted last, so an attempt that failed above and runs again is not counted twice.
+        obs.classified(seconds, verdict.value)
     log.debug("posting %s: %s", posting_id, "changed" if changed else "unchanged")
     _progress.add(changed=changed, missing=False)
 

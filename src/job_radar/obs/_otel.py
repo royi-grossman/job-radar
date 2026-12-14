@@ -342,6 +342,7 @@ class Backend:
             self._start_tracing(resource, span_exporter, timeout)
         if metric_reader is not None or settings.metrics_endpoint:
             self._start_metrics(resource, metric_reader, timeout)
+        log.addFilter(_THROTTLE)
         for name in list(logging.root.manager.loggerDict):
             if name.startswith("opentelemetry"):
                 logging.getLogger(name).addFilter(_THROTTLE)

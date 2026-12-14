@@ -2,8 +2,11 @@
 
 import logging
 import time
+from collections.abc import Sequence
 
 import pytest
+from opentelemetry.sdk.trace import ReadableSpan
+from opentelemetry.sdk.trace.export import SpanExporter, SpanExportResult
 
 from job_radar.obs import _otel
 from job_radar.obs import api as obs
@@ -52,6 +55,22 @@ def test_a_failing_export_rests_instead_of_trying_again_at_once() -> None:
     rest.failed()
 
     assert rest.resting()
+
+
+def test_the_span_exporter_swallows_an_error_and_then_rests() -> None:
+    class Broken(SpanExporter):
+        calls = 0
+
+        def export(self, spans: Sequence[ReadableSpan]) -> SpanExportResult:
+            self.calls += 1
+            raise RuntimeError("backend is gone")
+
+    inner = Broken()
+    exporter = _otel._SafeSpanExporter(inner)
+
+    assert exporter.export([]) is SpanExportResult.FAILURE
+    assert exporter.export([]) is SpanExportResult.FAILURE
+    assert inner.calls == 1
 
 
 def test_the_library_log_lines_are_rate_limited() -> None:
