@@ -27,7 +27,14 @@ from job_radar.companies.api import (
     set_board_status,
     sync_techmap,
 )
-from job_radar.db.api import Ats, AtsBoard, BoardStatus, Company, make_engine
+from job_radar.db.api import (
+    Ats,
+    AtsBoard,
+    BoardStatus,
+    Company,
+    SchemaMismatch,
+    make_engine,
+)
 from job_radar.poller.api import (
     HttpSettings,
     PoliteClient,
@@ -242,6 +249,18 @@ def _schedule_show(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _mcp(args: argparse.Namespace) -> int:
+    # stdout belongs to the protocol: the logging set up in main() writes to stderr.
+    from job_radar.mcp.server import serve  # imported here: the SDK is only needed by this command
+
+    try:
+        serve(core_url_from_env())
+    except (SchemaMismatch, RuntimeError) as exc:
+        print(f"mcp: {exc}", file=sys.stderr)
+        return EXIT_FAILURE
+    return EXIT_OK
+
+
 def _positive_int(text: str) -> int:
     value = int(text)
     if value < 1:
@@ -293,6 +312,11 @@ def build_parser() -> argparse.ArgumentParser:
     schedule_commands = schedule.add_subparsers(dest="schedule_command", required=True)
     show = schedule_commands.add_parser("show", help="print the timetable and the boards due now")
     show.set_defaults(handler=_schedule_show)
+
+    mcp = commands.add_parser(
+        "mcp", help="run the read-only MCP server over stdio (for AI clients)"
+    )
+    mcp.set_defaults(handler=_mcp)
 
     boards = commands.add_parser("boards", help="list and review boards")
     board_commands = boards.add_subparsers(dest="boards_command", required=True)
