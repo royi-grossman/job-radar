@@ -30,44 +30,52 @@ export interface CompanyLogoProps {
   className?: string;
 }
 
-/** A company's logo on a light tile; a coloured initial when it has none or it fails to load. */
+/** A company's logo on a light tile; the coloured initial shows until the image has loaded. */
 export function CompanyLogo({ id, name, hasLogo, size = "md", className }: CompanyLogoProps) {
   const [failed, setFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const known = id != null && MISSING.has(id);
-  const base = cn("grid shrink-0 place-items-center overflow-hidden select-none", SIZES[size]);
   // Without a flag (a posting names only the company) the logo is tried and may fall back.
-  if (hasLogo !== false && id != null && !failed && !known) {
-    return (
-      <span
-        aria-hidden="true"
-        className={cn(base, "bg-white shadow-sm ring-1 ring-black/10", className)}
-      >
-        <img
-          src={`/api/v1/companies/${id}/logo`}
-          alt=""
-          loading="lazy"
-          decoding="async"
-          onError={() => {
-            MISSING.add(id);
-            setFailed(true);
-          }}
-          className="size-full object-contain p-[12%]"
-        />
-      </span>
-    );
-  }
+  const tryImage = hasLogo !== false && id != null && !failed && !known;
   const hue = hueOf(name);
   const initial = Array.from(name.trim())[0]?.toUpperCase() ?? "";
   return (
     <span
       aria-hidden="true"
-      className={cn(base, "font-semibold ring-1 ring-white/10", className)}
+      className={cn(
+        "relative grid shrink-0 place-items-center overflow-hidden font-semibold select-none ring-1",
+        SIZES[size],
+        loaded ? "shadow-sm ring-black/10" : "ring-white/10",
+        className,
+      )}
       style={{
         background: `linear-gradient(135deg, oklch(0.5 0.12 ${hue}), oklch(0.36 0.09 ${(hue + 40) % 360}))`,
         color: `oklch(0.96 0.03 ${hue})`,
       }}
     >
       {initial}
+      {tryImage && (
+        <img
+          ref={(node) => {
+            // A cached image can finish before React attaches onLoad.
+            if (node?.complete && node.naturalWidth > 0) {
+              setLoaded(true);
+            }
+          }}
+          src={`/api/v1/companies/${id}/logo`}
+          alt=""
+          decoding="async"
+          onLoad={() => setLoaded(true)}
+          onError={() => {
+            MISSING.add(id);
+            setFailed(true);
+          }}
+          className={cn(
+            "absolute inset-0 size-full bg-white object-contain p-[6%] transition-opacity duration-300",
+            loaded ? "opacity-100" : "opacity-0",
+          )}
+        />
+      )}
     </span>
   );
 }
