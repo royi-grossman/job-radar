@@ -20,7 +20,7 @@ export function BarList({
   const reduced = useReducedMotion();
   const max = Math.max(1, ...rows.map((row) => row.value));
   return (
-    <ul aria-label={label} className="flex flex-col gap-2.5">
+    <ul aria-label={label} className="flex flex-col gap-1.5">
       {rows.map((row, index) => {
         const inner = (
           <>
@@ -30,7 +30,7 @@ export function BarList({
               </span>
               <span className="tabular-nums text-muted-foreground">{row.value}</span>
             </span>
-            <span aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-muted">
+            <span aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-muted">
               <motion.span
                 className="block h-full rounded-full bg-brand"
                 initial={reduced ? false : { width: 0 }}
@@ -46,12 +46,12 @@ export function BarList({
               <button
                 type="button"
                 onClick={() => onSelect(row.key)}
-                className="flex w-full flex-col gap-1.5 rounded-md text-start hover:opacity-80"
+                className="flex w-full flex-col gap-1 rounded-md text-start hover:opacity-80"
               >
                 {inner}
               </button>
             ) : (
-              <div className="flex flex-col gap-1.5">{inner}</div>
+              <div className="flex flex-col gap-1">{inner}</div>
             )}
           </li>
         );

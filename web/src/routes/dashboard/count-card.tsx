@@ -6,12 +6,14 @@ export function CountCard(props: {
   label: string;
   value: number;
   icon: LucideIcon;
+  /** Shown beside a zero, so an empty day still reads as intended. */
+  zeroHint?: string;
 }) {
   const { icon: Icon } = props;
   return (
     <div
       data-testid={`count-card-${props.field}`}
-      className="surface group relative flex flex-col gap-3 overflow-hidden rounded-card p-4"
+      className="surface group relative flex flex-col gap-2 overflow-hidden rounded-card px-4 py-3"
     >
       <span
         aria-hidden="true"
@@ -23,8 +25,20 @@ export function CountCard(props: {
         </span>
         {props.label}
       </div>
-      <div data-testid="count-value" className="text-3xl font-semibold tracking-tight tabular-nums">
-        <CountUp value={props.value} />
+      <div className="flex items-baseline gap-2">
+        <div
+          data-testid="count-value"
+          className={
+            props.value === 0 && props.zeroHint
+              ? "text-3xl font-semibold tracking-tight text-muted-foreground tabular-nums"
+              : "text-3xl font-semibold tracking-tight tabular-nums"
+          }
+        >
+          <CountUp value={props.value} />
+        </div>
+        {props.value === 0 && props.zeroHint && (
+          <span className="truncate text-xs text-muted-foreground">{props.zeroHint}</span>
+        )}
       </div>
     </div>
   );

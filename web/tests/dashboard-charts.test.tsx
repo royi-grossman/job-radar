@@ -24,19 +24,64 @@ test("the charts show their numbers as text", async () => {
       }),
   });
   renderApp({ path: "/", api });
-  const roles = await screen.findByRole("list", { name: "Open roles by family" });
+  const roles = await screen.findByRole("list", { name: "Open tech roles by family" });
   expect(roles).toHaveTextContent("Backend");
   expect(roles).toHaveTextContent("12");
   expect(roles).toHaveTextContent("Data");
-  const legend = screen.getByText("Not a fit").closest("li") as HTMLElement;
-  expect(legend).toHaveTextContent("1");
-  expect(legend).toHaveTextContent("10%");
   expect(
     screen.getByRole("img", { name: "New postings per day over the last 30 days" }),
   ).toBeInTheDocument();
-  expect(screen.getByRole("img", { name: "Open roles by verdict" })).toBeInTheDocument();
   const top = screen.getByRole("list", { name: "Companies with the most open roles" });
   expect(within(top).getByRole("link", { name: /Acme/ })).toHaveAttribute("href", "/companies/10");
+});
+
+test("the funnel counts open roles, software roles and matches", async () => {
+  const api = createFakeApi({
+    "GET /api/v1/dashboard/charts": () =>
+      dashboardCharts({
+        role_family: [
+          { value: "other", count: 50 },
+          { value: "product", count: 10 },
+          { value: "backend", count: 12 },
+          { value: "devops", count: 8 },
+        ],
+        verdict: [
+          { value: "fit", count: 6 },
+          { value: "unknown", count: 3 },
+          { value: "unfit", count: 71 },
+        ],
+      }),
+  });
+  renderApp({ path: "/", api });
+  const funnel = await screen.findByRole("list", { name: "Relevance funnel" });
+  const stages = within(funnel).getAllByTestId("funnel-stage");
+  expect(stages[0]).toHaveTextContent("Open in Israel");
+  expect(stages[0]).toHaveTextContent("80");
+  expect(stages[1]).toHaveTextContent("Software roles");
+  expect(stages[1]).toHaveTextContent("20");
+  expect(stages[1]).toHaveTextContent("25%");
+  expect(stages[2]).toHaveTextContent("Matches");
+  expect(stages[2]).toHaveTextContent("9");
+});
+
+test("the family bars leave out other, generic and unknown", async () => {
+  const api = createFakeApi({
+    "GET /api/v1/dashboard/charts": () =>
+      dashboardCharts({
+        role_family: [
+          { value: "other", count: 90 },
+          { value: "generic", count: 40 },
+          { value: "unknown", count: 30 },
+          { value: "backend", count: 12 },
+        ],
+      }),
+  });
+  renderApp({ path: "/", api });
+  const roles = await screen.findByRole("list", { name: "Open tech roles by family" });
+  expect(roles).toHaveTextContent("Backend");
+  expect(roles).not.toHaveTextContent("Other");
+  expect(roles).not.toHaveTextContent("Generic");
+  expect(roles).not.toHaveTextContent("Unknown");
 });
 
 test("a role family bar opens the jobs of that family", async () => {

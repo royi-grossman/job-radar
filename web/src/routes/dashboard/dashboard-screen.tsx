@@ -49,10 +49,20 @@ export function DashboardScreen() {
         {data !== undefined
           ? CARDS.map(([field, key, icon]) => (
               <Reveal key={field} index={CARDS.findIndex(([name]) => name === field)}>
-                <CountCard field={field} label={t(key)} value={data[field]} icon={icon} />
+                <CountCard
+                  field={field}
+                  label={t(key)}
+                  value={data[field]}
+                  icon={icon}
+                  zeroHint={
+                    field === "new_today" || field === "fit_today"
+                      ? t("dashboard.noneToday")
+                      : undefined
+                  }
+                />
               </Reveal>
             ))
-          : counts.isPending && CARDS.map(([field]) => <Skeleton key={field} className="h-24" />)}
+          : counts.isPending && CARDS.map(([field]) => <Skeleton key={field} className="h-20" />)}
       </div>
       <DashboardCharts />
       <div className="grid grid-cols-12 items-start gap-4">

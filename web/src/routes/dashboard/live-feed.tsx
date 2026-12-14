@@ -20,7 +20,7 @@ export function LiveFeed({
   const entries = useSyncExternalStore(feed.subscribe, feed.entries);
 
   return (
-    <section className="flex flex-col gap-2">
+    <section className="flex flex-col gap-1.5">
       <h2 className="text-sm font-medium tracking-wide text-muted-foreground">
         {t("dashboard.feed")}
       </h2>
@@ -28,7 +28,7 @@ export function LiveFeed({
       {!loading && entries.length === 0 && (
         <p className="text-muted-foreground">{t("dashboard.feedEmpty")}</p>
       )}
-      <ul aria-label={t("dashboard.feed")} className="flex flex-col gap-2">
+      <ul aria-label={t("dashboard.feed")} className="flex flex-col gap-1.5">
         {entries.map(({ posting, fresh }) => (
           <motion.li
             key={posting.id}
@@ -41,7 +41,7 @@ export function LiveFeed({
             <button
               type="button"
               onClick={() => onOpen(posting.id)}
-              className="surface flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-start transition-colors hover:bg-accent"
+              className="surface flex w-full items-center gap-3 rounded-xl px-3 py-2 text-start transition-colors hover:bg-accent"
             >
               <CompanyLogo id={posting.company?.id} name={posting.company?.name ?? ""} />
               <span className="flex min-w-0 flex-1 flex-col">

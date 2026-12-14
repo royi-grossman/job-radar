@@ -85,10 +85,10 @@ export function AppShell() {
         </nav>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
-        <main className="flex min-h-0 flex-1 flex-col gap-5 overflow-auto p-8">
+        <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-auto px-8 py-6">
           <Outlet />
         </main>
-        <footer className="border-t px-8 py-2.5 text-xs text-muted-foreground">
+        <footer className="border-t px-8 py-2 text-xs text-muted-foreground">
           {t("footer.credit")}{" "}
           <a
             className="underline underline-offset-2 hover:text-foreground"
