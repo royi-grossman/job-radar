@@ -17,6 +17,9 @@ TypeScript.
   directly, politely and on a schedule.
 - **Reads the post, not just the title.** Extracts role family, seniority and required years from
   Hebrew and English text.
+- **Asks a language model only when it has to.** Fast rules decide most posts; a model reads the
+  rest with `make classify-llm`, and every quote it gives is checked against the post before it
+  counts. Works with any OpenAI-compatible provider and your own key.
 - **Explains every score.** Each role shows the factors behind its rank and the evidence in the text.
 - **Matches your CV, locally.** A small multilingual model runs on your own machine and scores how
   close each role is to your CV; the CV never leaves it.
@@ -38,6 +41,7 @@ flowchart TB
     pg -- "outbox relay" --> kafka{{"Kafka"}}
     kafka --> classifier["Classifier<br/>Hebrew + English"]
     classifier -- "role, seniority, years" --> pg
+    pg <-- "undecided posts" --> llm["LLM classifier<br/>quotes checked"]
     pg --> api["FastAPI"]
     pg --> mcp["MCP server"]
     kafka -- "live updates" --> api
@@ -99,6 +103,7 @@ The source in `src/` is mounted into the containers, so after a code change run
 | `make web-e2e` | Builds the web app and drives it in a real browser, served by the API over a throwaway PostgreSQL (needs Docker) |
 | `make types` | Rewrites `openapi.json` and the web app's types from it |
 | `make embed` | Embeds your CV (`RADAR_CV_PATH` in `.env`) and the open roles with a local model, so the score shows a CV match; `uv sync --extra embed` and `job-radar embed --download` come first |
+| `make classify-llm` | Asks a language model about the open roles the rules left undecided; set `RADAR_LLM_BASE_URL`, `RADAR_LLM_MODEL` and `RADAR_LLM_API_KEY` in `.env` first |
 | `make mcp` | Runs the MCP server over stdio |
 | `make obs-up` | Starts Prometheus, Jaeger and Grafana (`127.0.0.1:3000`) |
 | `make obs-down` | Stops them |
