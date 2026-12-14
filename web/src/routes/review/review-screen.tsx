@@ -1,6 +1,6 @@
 import { ArrowLeft, ArrowRight, Check, ExternalLink, X } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useBoardDecision } from "../../api/mutations";
 import { useReviewBoards } from "../../api/queries";
 import type { ReviewBoard } from "../../api/types";
@@ -171,10 +171,21 @@ export function ReviewScreen() {
   const at = Math.min(index, Math.max(0, items.length - 1));
   const current = items[at];
 
+  // A ref, because two key presses can arrive before the next render shows the pending state.
+  const deciding = useRef(false);
   const choose = (decision: "approve" | "reject") => {
-    if (current !== undefined) {
-      decide.mutate({ id: current.id, decision });
+    if (current === undefined || deciding.current) {
+      return;
     }
+    deciding.current = true;
+    decide.mutate(
+      { id: current.id, decision },
+      {
+        onSettled: () => {
+          deciding.current = false;
+        },
+      },
+    );
   };
   const move = (step: number) => {
     setIndex(Math.max(0, Math.min(items.length - 1, at + step)));
@@ -182,7 +193,13 @@ export function ReviewScreen() {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.ctrlKey || event.metaKey || event.altKey || isTyping(event.target)) {
+      if (
+        event.repeat ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        isTyping(event.target)
+      ) {
         return;
       }
       const key = event.key.toLowerCase();
@@ -247,11 +264,11 @@ export function ReviewScreen() {
               <ArrowRight aria-hidden="true" className="size-4 rtl:rotate-180" />
             </Button>
             <span className="flex-1" />
-            <Button variant="outline" onClick={() => choose("reject")}>
+            <Button variant="outline" disabled={decide.isPending} onClick={() => choose("reject")}>
               <X aria-hidden="true" className="size-4" />
               {t("review.reject")}
             </Button>
-            <Button onClick={() => choose("approve")}>
+            <Button disabled={decide.isPending} onClick={() => choose("approve")}>
               <Check aria-hidden="true" className="size-4" />
               {t("review.approve")}
             </Button>

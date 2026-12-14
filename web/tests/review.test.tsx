@@ -1,5 +1,5 @@
-import { screen, waitFor } from "@testing-library/react";
-import { expect, test } from "vitest";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { expect, test, vi } from "vitest";
 import { createFakeApi, json } from "./support/fake-api";
 import { reviewBoard } from "./support/fixtures";
 import { renderApp } from "./support/render";
@@ -72,14 +72,81 @@ test("the keys do nothing while typing in a field", async () => {
   expect(api.callsTo(DECIDE)).toHaveLength(0);
 });
 
-test("a failed decision puts the board back in its place", async () => {
+test("holding a key decides once", async () => {
+  const api = apiWith();
+  const { user } = renderApp({ path: "/review", api });
+  await screen.findByTestId("review-company");
+  await user.keyboard("{a>3/}");
+  await waitFor(() => expect(screen.getByTestId("review-company")).toHaveTextContent("Globex"));
+  expect(api.callsTo(DECIDE)).toHaveLength(1);
+});
+
+test("a repeated key event decides nothing", async () => {
+  const api = apiWith();
+  renderApp({ path: "/review", api });
+  await screen.findByTestId("review-company");
+  fireEvent.keyDown(window, { key: "a", code: "KeyA", repeat: true });
+  fireEvent.keyDown(window, { key: "a", code: "KeyA", ctrlKey: true });
+  fireEvent.keyDown(window, { key: "r", code: "KeyR", metaKey: true });
+  expect(api.callsTo(DECIDE)).toHaveLength(0);
+});
+
+test("a fast double press sends one decision", async () => {
+  const api = apiWith();
+  renderApp({ path: "/review", api });
+  await screen.findByTestId("review-company");
+  fireEvent.keyDown(window, { key: "a", code: "KeyA" });
+  fireEvent.keyDown(window, { key: "r", code: "KeyR" });
+  await waitFor(() => expect(screen.getByTestId("review-company")).toHaveTextContent("Globex"));
+  expect(api.callsTo(DECIDE)).toHaveLength(1);
+  expect(api.callsTo(DECIDE)[0]?.body).toEqual({ decision: "approve" });
+});
+
+test("a failed decision puts the board back by itself, before any refetch", async () => {
+  let lists = 0;
   const api = apiWith(() => json({ detail: "gone" }, 409));
+  api.on(LIST, () => {
+    lists += 1;
+    if (lists > 1) {
+      // The refetch after the failure never answers, so only the rollback can restore the board.
+      return new Promise<never>(() => undefined);
+    }
+    return {
+      items: [
+        reviewBoard({ id: 1, company_name: "Acme", token: "acme" }),
+        reviewBoard({ id: 2, company_name: "Globex", token: "globex" }),
+      ],
+      total: 2,
+    };
+  });
   const { user } = renderApp({ path: "/review", api });
   await screen.findByTestId("review-company");
   await user.click(screen.getByRole("button", { name: "Approve" }));
   await waitFor(() => expect(api.callsTo(DECIDE)).toHaveLength(1));
-  await waitFor(() => expect(screen.getByTestId("review-company")).toHaveTextContent("Acme"));
+  await waitFor(() => expect(lists).toBeGreaterThan(1));
+  expect(screen.getByTestId("review-company")).toHaveTextContent("Acme");
   expect(screen.getByTestId("review-count")).toHaveTextContent("2 waiting");
+});
+
+test("a decision refreshes the pages that count boards", async () => {
+  const { user, services, api } = renderApp({ path: "/review", api: apiWith() });
+  await screen.findByTestId("review-company");
+  const spy = vi.spyOn(services.queryClient, "invalidateQueries");
+  await user.click(screen.getByRole("button", { name: "Approve" }));
+  await waitFor(() => expect(api.callsTo(DECIDE)).toHaveLength(1));
+  await waitFor(() => expect(spy.mock.calls.length).toBeGreaterThanOrEqual(7));
+  const keys = spy.mock.calls.map(([filters]) => filters?.queryKey);
+  for (const key of [
+    ["review-boards"],
+    ["companies"],
+    ["company"],
+    ["companies-summary"],
+    ["dashboard"],
+    ["dashboard-charts"],
+    ["sources"],
+  ]) {
+    expect(keys).toContainEqual(key);
+  }
 });
 
 test("a board link is offered only for http and https", async () => {
