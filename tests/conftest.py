@@ -26,6 +26,7 @@ from testcontainers.community.postgres import PostgresContainer
 from testcontainers.core.container import DockerContainer
 
 from job_radar.db.api import make_engine
+from tests.telemetry import Telemetry, installed
 
 ROOT = Path(__file__).resolve().parents[1]
 OWNER_USER = "radar_owner"
@@ -193,3 +194,13 @@ def _wait_for_s3(endpoint: str) -> None:
 def _no_local_env_file(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """The command line must not read the developer's own ``.env`` during tests."""
     monkeypatch.setattr("job_radar.cli.ENV_FILE", tmp_path / "no.env")
+
+
+# ---------------------------------------------------------------- telemetry
+
+
+@pytest.fixture
+def telemetry() -> Iterator[Telemetry]:
+    """Spans and metrics of the code under test, kept in memory."""
+    with installed() as found:
+        yield found
