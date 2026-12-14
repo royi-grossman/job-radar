@@ -1,0 +1,49 @@
+{{- /*
+Ordering. Both Jobs are ordinary resources of the release, not hooks: a pre-install hook
+would run before the database of the same release exists, and a post-install hook would
+never run because `helm install --wait` waits for application pods that wait for it. The
+Job name carries a hash of its pod spec, so a changed image gives a new Job on upgrade
+(a finished Job cannot be edited) and the old one is removed. Every application pod has an
+init step that waits for the migrated schema (and the topics), so it only becomes ready on
+a migrated database, on install and on upgrade, with the database inside or outside the
+release. Both Jobs retry until their services answer, so start order does not matter.
+*/ -}}
+{{- $fn := include "job-radar.fullname" . }}
+{{- $migrate := include "job-radar.podSpec" (dict
+  "ctx" .
+  "grace" 30
+  "containers" (include "job-radar.container" (dict
+    "ctx" .
+    "name" "migrate"
+    "command" (list "python" "/scripts/migrate.py")
+    "uses" (list "owner")
+    "mounts" (list (dict "name" "scripts" "mountPath" "/scripts" "readOnly" true))
+    "resources" .Values.jobs.resources))) }}
+{{- $setup := include "job-radar.podSpec" (dict
+  "ctx" .
+  "grace" 30
+  "containers" (include "job-radar.container" (dict
+    "ctx" .
+    "name" "setup"
+    "command" (list "sh" "-c" "i=0; until python -m job_radar.rawstore.setup && python -m job_radar.events.topics; do i=$((i+1)); [ $i -ge 120 ] && exit 1; echo 'not ready, trying again'; sleep 3; done")
+    "uses" (list "s3")
+    "resources" .Values.jobs.resources))) }}
+{{- range $name, $spec := dict "migrate" $migrate "setup" $setup }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $fn }}-{{ $name }}-{{ $spec | sha256sum | trunc 8 }}
+  labels:
+    {{- include "job-radar.labels" (dict "ctx" $ "component" $name) | nindent 4 }}
+spec:
+  backoffLimit: 4
+  activeDeadlineSeconds: 900
+  template:
+    metadata:
+      labels:
+        {{- include "job-radar.selectorLabels" (dict "ctx" $ "component" $name) | nindent 8 }}
+    spec:
+      restartPolicy: Never
+      {{- $spec | nindent 6 }}
+{{- end }}

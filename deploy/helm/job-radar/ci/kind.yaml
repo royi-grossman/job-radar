@@ -1,0 +1,3 @@
+# Values of the throwaway cluster in CI: the image is loaded into the nodes, not pulled.
+image:
+  pullPolicy: Never

@@ -1,0 +1,48 @@
+{{- /*
+Beat and the workers that poll job boards. Off by default: an install never contacts a real
+job board. One worker per hiring system with a single process (-c 1) is that system's rate
+limit; the control worker does the timetable work. Beat is exactly one pod that is replaced,
+never run next to its successor: a second Beat makes every task run twice.
+*/ -}}
+{{- if .Values.polling.enabled }}
+{{- $queues := dict "greenhouse" "poll.greenhouse" "comeet" "poll.comeet" "lever" "poll.lever" "control" "control" }}
+{{- range $system := keys $queues | sortAlpha }}
+{{- $worker := index $.Values.polling.workers $system }}
+{{- if $worker.enabled }}
+{{- $extraEnv := list }}
+{{- $mounts := list }}
+{{- $volumes := list }}
+{{- if eq $system "control" }}
+{{- $extraEnv = list (dict "name" "RADAR_TECHMAP_PATH" "value" "/var/lib/job-radar/techmap") }}
+{{- $mounts = list (dict "name" "techmap" "mountPath" "/var/lib/job-radar/techmap") }}
+{{- $volumes = list (dict "name" "techmap" "emptyDir" (dict)) }}
+{{- end }}
+{{ include "job-radar.deployment" (dict
+  "ctx" $
+  "name" (printf "worker-%s" $system)
+  "replicas" 1
+  "strategy" "Recreate"
+  "grace" 60
+  "command" (list "celery" "-A" "job_radar.scheduler.app" "worker" "-Q" (index $queues $system) "-c" "1" "-n" (printf "%s@%%h" $system) "-l" "INFO")
+  "uses" (list "core" "s3")
+  "db" "core"
+  "needs" (list "schema")
+  "extraEnv" $extraEnv
+  "mounts" $mounts
+  "volumes" $volumes
+  "resources" $worker.resources
+) }}
+---
+{{- end }}
+{{- end }}
+{{ include "job-radar.deployment" (dict
+  "ctx" .
+  "name" "beat"
+  "replicas" 1
+  "strategy" "Recreate"
+  "grace" 10
+  "command" (list "celery" "-A" "job_radar.scheduler.app" "beat" "--schedule" "/tmp/celerybeat-schedule" "-l" "INFO")
+  "uses" (list)
+  "resources" .Values.polling.beat.resources
+) }}
+{{- end }}

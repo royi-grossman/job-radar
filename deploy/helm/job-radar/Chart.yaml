@@ -1,0 +1,7 @@
+apiVersion: v2
+name: job-radar
+description: The job radar pipeline (API, relay, classifier and the optional polling workers) on Kubernetes.
+type: application
+version: 0.1.0
+appVersion: "0.0.0"
+kubeVersion: ">=1.29.0-0"

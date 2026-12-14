@@ -1,0 +1,21 @@
+Job radar {{ .Release.Name }} is installed in namespace {{ .Release.Namespace }}.
+
+Check it:   helm test {{ .Release.Name }} -n {{ .Release.Namespace }}
+Reach API:  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "job-radar.fullname" . }} 8000:{{ .Values.api.service.port }}
+            (the API answers to Host localhost, so use http://localhost:8000/api/v1/health)
+
+Start order: the database migration and the topic/bucket setup run as Jobs of this release;
+the application pods wait in an init step until they are done. A failed Job shows in
+`kubectl -n {{ .Release.Namespace }} get jobs` and its logs.
+{{- if .Values.infra.enabled }}
+
+infra.enabled is on: the database, Kafka and S3 inside this release keep their data on
+emptyDir volumes. It is for a test cluster only.
+{{- end }}
+{{- if .Values.polling.enabled }}
+
+polling.enabled is on: Beat and the workers will contact real job boards.
+{{- else }}
+
+Polling is off (polling.enabled=false): nothing contacts a job board.
+{{- end }}

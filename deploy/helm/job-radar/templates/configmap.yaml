@@ -1,0 +1,34 @@
+# Settings that are not secret. Credentials are in the Secret and reach the containers as
+# environment variables, with the database passwords filled into the URLs by Kubernetes.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "job-radar.fullname" . }}
+  labels:
+    {{- include "job-radar.labels" (dict "ctx" . "component" "config") | nindent 4 }}
+data:
+  RADAR_S3_ENDPOINT: {{ include "job-radar.s3Endpoint" . | quote }}
+  RADAR_S3_BUCKET: {{ .Values.s3.bucket | quote }}
+  RADAR_RAW_EXPIRE_DAYS: {{ .Values.s3.rawExpireDays | quote }}
+  RADAR_KAFKA_BOOTSTRAP_SERVERS: {{ include "job-radar.kafkaServers" . | quote }}
+  {{- with .Values.kafka.topicPrefix }}
+  RADAR_TOPIC_PREFIX: {{ . | quote }}
+  {{- end }}
+  {{- if .Values.polling.enabled }}
+  RADAR_REDIS_URL: {{ include "job-radar.redisUrl" . | quote }}
+  {{- end }}
+  {{- range $name, $value := .Values.config.extraEnv }}
+  {{ $name }}: {{ $value | quote }}
+  {{- end }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "job-radar.fullname" . }}-scripts
+  labels:
+    {{- include "job-radar.labels" (dict "ctx" . "component" "scripts") | nindent 4 }}
+data:
+  wait_ready.py: |
+    {{- .Files.Get "files/wait_ready.py" | nindent 4 }}
+  migrate.py: |
+    {{- .Files.Get "files/migrate.py" | nindent 4 }}

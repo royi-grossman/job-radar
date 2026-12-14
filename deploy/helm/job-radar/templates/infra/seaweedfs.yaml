@@ -1,0 +1,76 @@
+{{- /*
+Test cluster only: SeaweedFS in single-machine mode (master, volume server, filer and S3
+gateway in one process). The bucket's 30-day expiry rule is stored, but the daily job that
+enforces it (the admin and lifecycle worker of the Compose file) is not deployed here.
+*/ -}}
+{{- if .Values.infra.enabled }}
+{{- $fn := include "job-radar.fullname" . }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $fn }}-s3
+  labels:
+    {{- include "job-radar.labels" (dict "ctx" . "component" "s3") | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "job-radar.selectorLabels" (dict "ctx" . "component" "s3") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "job-radar.selectorLabels" (dict "ctx" . "component" "s3") | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      containers:
+        - name: s3
+          image: {{ .Values.infra.seaweedfs.image | quote }}
+          args:
+            - server
+            - -dir=/data
+            - -ip=$(POD_IP)
+            - -s3
+            - -master.volumeSizeLimitMB=1024
+            - -volume.max=0
+          env:
+            - name: POD_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+            {{- include "job-radar.secretEnv" (dict "ctx" . "var" "AWS_ACCESS_KEY_ID" "key" "s3-access-key") | nindent 12 }}
+            {{- include "job-radar.secretEnv" (dict "ctx" . "var" "AWS_SECRET_ACCESS_KEY" "key" "s3-secret-key") | nindent 12 }}
+          ports:
+            - name: s3
+              containerPort: 8333
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: s3
+            periodSeconds: 5
+            failureThreshold: 30
+          resources:
+            {{- toYaml .Values.infra.seaweedfs.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $fn }}-s3
+  labels:
+    {{- include "job-radar.labels" (dict "ctx" . "component" "s3") | nindent 4 }}
+spec:
+  selector:
+    {{- include "job-radar.selectorLabels" (dict "ctx" . "component" "s3") | nindent 4 }}
+  ports:
+    - name: s3
+      port: 8333
+      targetPort: s3
+{{- end }}
