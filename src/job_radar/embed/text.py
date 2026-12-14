@@ -20,10 +20,10 @@ _COMMENT = re.compile(r"(?<!\\)%.*$", re.MULTILINE)
 _BODY = re.compile(r"\\begin\{document\}(.*)\\end\{document\}", re.DOTALL)
 _CENTER = re.compile(r"\\begin\{center\}.*?\\end\{center\}", re.DOTALL)
 _LANGUAGES_TEX = re.compile(
-    r"\\(?:sub)*section\*?\{\s*languages?\s*\}.*?(?=\\(?:sub)*section|\\end\{document\}|\Z)",
+    r"\\(?:sub)*(?:cv)?section\*?\{\s*(?:spoken\s+)?(?:languages?|שפות)\s*\}.*?(?=\\(?:sub)*section|\\end\{document\}|\Z)",
     re.DOTALL | re.IGNORECASE,
 )
-_HEADING = re.compile(r"^\s*(?:#+\s*)?languages?\s*:?\s*$", re.IGNORECASE)
+_HEADING = re.compile(r"^\s*(?:#+\s*)?(?:spoken\s+)?(?:languages?|שפות)\s*:?\s*$", re.IGNORECASE)
 _MD_HEADING = re.compile(r"^\s*#+\s")
 _COMMAND = re.compile(r"\\[a-zA-Z]+\*?(?:\[[^\]]*\])?")
 _ESCAPED = re.compile(r"\\([&%$#_{}])")
@@ -44,20 +44,40 @@ def _has_contact(line: str) -> bool:
 
 
 def _drop_languages(lines: list[str]) -> list[str]:
-    """Remove a "Languages" heading and what follows it (to the next heading or blank line)."""
+    """Remove a "Languages" heading and its content (up to the next heading or a blank line)."""
     kept: list[str] = []
     skipping = False
+    seen_content = False
     for line in lines:
         if _HEADING.match(line):
-            skipping = True
+            skipping, seen_content = True, False
             continue
-        if skipping and (not line.strip() or _MD_HEADING.match(line)):
-            skipping = False
-            if not line.strip():
+        if skipping:
+            if _MD_HEADING.match(line) or (not line.strip() and seen_content):
+                skipping = False
+            else:
+                seen_content = seen_content or bool(line.strip())
                 continue
-        if not skipping:
-            kept.append(line)
+        kept.append(line)
     return kept
+
+
+_HEADER_MAX_LINES = 3
+
+
+def _drop_plain_header(lines: list[str]) -> list[str]:
+    """Drop a plain-text CV's header: a leading title line, or the first block of a few lines."""
+    start = next((i for i, line in enumerate(lines) if line.strip()), len(lines))
+    if start == len(lines):
+        return lines
+    if _MD_HEADING.match(lines[start]):
+        return lines[start + 1 :]
+    end = start
+    while end < len(lines) and lines[end].strip():
+        end += 1
+    if end - start <= _HEADER_MAX_LINES and end < len(lines):
+        return lines[end:]
+    return lines
 
 
 def cv_text(path: Path) -> str:
@@ -75,7 +95,10 @@ def cv_text(path: Path) -> str:
         raw = body.group(1) if body else raw
         raw = _CENTER.sub("", raw)
         raw = _LANGUAGES_TEX.sub("", raw)
-    lines = [line for line in raw.splitlines() if not _has_contact(line)]
+    lines = raw.splitlines()
+    if not is_tex:
+        lines = _drop_plain_header(lines)
+    lines = [line for line in lines if not _has_contact(line)]
     if not is_tex:
         lines = _drop_languages(lines)
     text = "\n".join(lines)

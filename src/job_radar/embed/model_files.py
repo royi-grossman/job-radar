@@ -80,6 +80,8 @@ def _fetch_one(directory: Path, file: ModelFile, fetch: Callable[[str], Iterable
                 handle.write(chunk)
                 digest.update(chunk)
                 size += len(chunk)
+                if size > file.size:
+                    break
         if size != file.size or digest.hexdigest() != file.sha256:
             raise DownloadError(f"{file.name}: size or checksum does not match, file discarded")
         os.replace(partial, target)

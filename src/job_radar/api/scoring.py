@@ -220,7 +220,5 @@ def breakdown(row: Any, profile: Profile, weights: ScoreWeights, as_of: datetime
         published_at=row.published_at,
         seen_in_first_sync=row.first_sync,
     )
-    inputs = ScoreInput(
-        fit(facts, profile), when, getattr(row, "cv_similarity", None), employer, False, None, False
-    )
+    inputs = ScoreInput(fit(facts, profile), when, row.cv_similarity, employer, False, None, False)
     return score(inputs, as_of, weights)

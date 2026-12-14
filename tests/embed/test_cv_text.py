@@ -107,3 +107,18 @@ def test_a_cv_with_nothing_left_after_stripping_is_a_cv_error(tmp_path: Path) ->
     )
     with pytest.raises(CvError):
         cv_text(write_cv(tmp_path, only_header))
+
+
+def test_plain_text_header_and_languages_with_blank_line_are_dropped(tmp_path: Path) -> None:
+    cv = tmp_path / "cv.md"
+    cv.write_text(
+        "Dana Example\nTel Aviv\n\n## Experience\nBuilt Python services.\n\n"
+        "## Languages\n\nHebrew - native\nEnglish - fluent\n\n## Skills\nPostgres\n",
+        encoding="utf-8",
+    )
+    text = cv_text(cv)
+    assert "Dana" not in text
+    assert "Hebrew" not in text
+    assert "English" not in text
+    assert "Python services" in text
+    assert "Postgres" in text
