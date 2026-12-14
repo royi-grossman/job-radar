@@ -117,6 +117,52 @@ function Pair({ board }: { board: ReviewBoard }) {
   );
 }
 
+/** Every board waiting, with the open one marked; picking one shows it above. */
+function Queue({
+  items,
+  at,
+  onSelect,
+}: {
+  items: readonly ReviewBoard[];
+  at: number;
+  onSelect: (index: number) => void;
+}) {
+  return (
+    <section className="flex min-h-0 flex-1 flex-col gap-2">
+      <h2 className="text-sm font-medium tracking-wide text-muted-foreground">
+        {t("review.upNext")}
+      </h2>
+      <ul
+        aria-label={t("review.upNext")}
+        className="surface grid min-h-32 flex-1 auto-rows-min grid-cols-2 content-start gap-x-2 gap-y-1 overflow-y-auto rounded-card p-2"
+      >
+        {items.map((item, index) => (
+          <li key={item.id}>
+            <button
+              type="button"
+              data-testid="review-queue-item"
+              aria-current={index === at ? "true" : undefined}
+              onClick={() => onSelect(index)}
+              className="flex w-full items-center gap-3 rounded-lg px-2.5 py-1.5 text-start transition-colors hover:bg-accent aria-[current=true]:bg-accent aria-[current=true]:ring-1 aria-[current=true]:ring-primary/50"
+            >
+              <CompanyLogo
+                id={item.company_id}
+                name={item.company_name}
+                hasLogo={item.has_logo}
+                size="sm"
+              />
+              <span dir="auto" className="min-w-0 flex-1 truncate text-sm font-medium">
+                {item.company_name}
+              </span>
+              <span className="text-xs text-muted-foreground">{tValue("ats", item.ats)}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export function ReviewScreen() {
   const boards = useReviewBoards();
   const decide = useBoardDecision();
@@ -211,6 +257,7 @@ export function ReviewScreen() {
             </Button>
           </div>
           <p className="text-xs text-muted-foreground">{t("review.shortcuts")}</p>
+          <Queue items={items} at={at} onSelect={setIndex} />
         </>
       )}
     </>

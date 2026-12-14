@@ -96,3 +96,15 @@ test("an empty queue says so and the navigation has no count", async () => {
   expect(await screen.findByText(/Nothing to review/)).toBeInTheDocument();
   expect(screen.queryByTestId("review-nav-count")).not.toBeInTheDocument();
 });
+
+test("the rest of the queue is listed and a click picks the board", async () => {
+  const { user } = renderApp({ path: "/review", api: apiWith() });
+  await screen.findByTestId("review-company");
+  const items = screen.getAllByTestId("review-queue-item");
+  expect(items).toHaveLength(2);
+  expect(items[0]).toHaveAttribute("aria-current", "true");
+  await user.click(items[1] as HTMLElement);
+  expect(screen.getByTestId("review-company")).toHaveTextContent("Globex");
+  expect(screen.getAllByTestId("review-queue-item")[1]).toHaveAttribute("aria-current", "true");
+  expect(screen.getByText("2 of 2")).toBeInTheDocument();
+});
