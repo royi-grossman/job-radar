@@ -145,13 +145,18 @@ def test_jaeger_ports_include_the_otlp_http_receiver() -> None:
 
 
 @pytest.mark.skipif(shutil.which("docker") is None, reason="the docker command is not installed")
-def test_compose_accepts_the_file_with_every_profile() -> None:
+def test_compose_accepts_the_file_with_every_profile(tmp_path: Path) -> None:
+    # The services name .env relative to the project folder. A copy of the example stands in
+    # for it, so the test needs no local settings and never reads real ones.
+    shutil.copy(ROOT / ".env.example", tmp_path / ".env")
     done = subprocess.run(
         [
             "docker",
             "compose",
             "--env-file",
-            str(ROOT / ".env.example"),
+            str(tmp_path / ".env"),
+            "--project-directory",
+            str(tmp_path),
             "-f",
             str(COMPOSE),
             "--profile",
