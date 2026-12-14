@@ -35,6 +35,7 @@ from job_radar.db.api import (
     SchemaMismatch,
     make_engine,
 )
+from job_radar.obs import api as obs
 from job_radar.poller.api import (
     HttpSettings,
     PoliteClient,
@@ -160,9 +161,13 @@ def _print_board_result(board_id: int, summary: PollSummary | None) -> None:
 
 
 def _poll(args: argparse.Namespace) -> int:
-    with _database() as session_factory:
-        raw_store = _make_raw_store()
-        total = _run_poll(args, session_factory, raw_store)
+    obs.setup("cli")
+    try:
+        with _database() as session_factory:
+            raw_store = _make_raw_store()
+            total = _run_poll(args, session_factory, raw_store)
+    finally:
+        obs.shutdown()  # the process is short-lived: send what is still waiting
     print("poll: " + " ".join(f"{k}={v}" for k, v in asdict(total).items()))
     if total.polled > 0 and total.ok + total.not_modified == 0:
         return EXIT_FAILURE  # every board that was fetched failed or was refused

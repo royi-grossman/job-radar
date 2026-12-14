@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import signal
 import threading
+import time
 from collections.abc import Mapping
 from types import MappingProxyType
 from typing import Final
@@ -13,10 +14,12 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from job_radar.classify.chain import run_chain
+from job_radar.classify.profile import DEFAULT_PROFILE, fit
 from job_radar.classify.rules import RulesStage
 from job_radar.classify.store import load_stored_posting, save_facts
 from job_radar.db.api import SchemaMismatch, make_engine, require_current_schema
 from job_radar.events.api import ConsumerRunner, ConsumerSpec, Event, Topic, enqueue
+from job_radar.obs import api as obs
 from job_radar.settings import EventSettings, core_url_from_env
 
 __all__ = ["CONSUMER_NAME", "RULES_CONSUMER", "SPEC", "handle", "main"]
@@ -63,21 +66,27 @@ def handle(session: Session, event: Event) -> None:
     The facts and the `posting.classified` event are written in the runner's transaction.
     """
     posting_id = int(event.payload["posting_id"])
-    stored = load_stored_posting(session, posting_id)
-    if stored is None:
-        log.warning("posting %s no longer exists; skipped", posting_id)
-        _progress.add(changed=False, missing=True)
-        return
-    facts = run_chain(stored.posting, _STAGES)
-    changed = save_facts(session, posting_id, facts)
-    if changed:
-        enqueue(
-            session,
-            Topic.POSTING_CLASSIFIED,
-            str(posting_id),
-            {"posting_id": posting_id, "company_id": stored.company_id},
-            replay=event.replay,
-        )
+    with obs.span("classify", posting_id=posting_id) as span:
+        stored = load_stored_posting(session, posting_id)
+        if stored is None:
+            log.warning("posting %s no longer exists; skipped", posting_id)
+            _progress.add(changed=False, missing=True)
+            span.set("outcome", "missing")
+            return
+        started = time.perf_counter()
+        facts = run_chain(stored.posting, _STAGES)
+        verdict = fit(facts, DEFAULT_PROFILE)
+        obs.classified(time.perf_counter() - started, verdict.value)
+        span.set("outcome", verdict.value)
+        changed = save_facts(session, posting_id, facts)
+        if changed:
+            enqueue(
+                session,
+                Topic.POSTING_CLASSIFIED,
+                str(posting_id),
+                {"posting_id": posting_id, "company_id": stored.company_id},
+                replay=event.replay,
+            )
     log.debug("posting %s: %s", posting_id, "changed" if changed else "unchanged")
     _progress.add(changed=changed, missing=False)
 
@@ -100,6 +109,7 @@ def main() -> int:
     stop = threading.Event()
     for signum in (signal.SIGINT, signal.SIGTERM):
         signal.signal(signum, lambda *_: stop.set())
+    obs.setup("classifier")
     try:
         runner = ConsumerRunner(SPEC, engine, EventSettings.from_env())
         try:
@@ -107,6 +117,7 @@ def main() -> int:
         finally:
             runner.close()
     finally:
+        obs.shutdown()
         engine.dispose()
     return 0
 

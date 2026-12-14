@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from job_radar.db.api import AtsBoard, RunStatus, SourceRun
 from job_radar.feeds.api import FeedParseError
+from job_radar.obs.api import span as trace_span
 from job_radar.postings.closing import close_missing, load_open_rows, repeat_last_fetch
 from job_radar.postings.events import announce_discovered, announce_run
 from job_radar.postings.golden import (
@@ -77,7 +78,8 @@ def _store_raw(raw_store: RawStore, board: AtsBoard, body: bytes, now: datetime)
 
 def _apply_fetch(session: Session, board: AtsBoard, body: bytes, now: datetime) -> _Applied:
     """Save a 200 body. Parsing comes first, so a bad body writes nothing."""
-    postings = parse_postings(board, body)
+    with trace_span("parse"):
+        postings = parse_postings(board, body)
     fetched_ids = {posting.external_id for posting in postings}
     open_rows = load_open_rows(session, board.id)
     existing = load_existing(session, board.ats, [posting.external_id for posting in postings])
