@@ -1,5 +1,6 @@
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { expect, test } from "vitest";
+import { jerusalemDay } from "@/lib/format";
 import { PIPELINE_STORAGE_KEY } from "@/lib/pipeline-store";
 import { createFakeApi } from "./support/fake-api";
 import { pipeline, pipelineCard } from "./support/fixtures";
@@ -56,6 +57,48 @@ test("a stored move to an unknown stage is ignored", async () => {
   await screen.findByTestId("pipeline-card");
   expect(within(column("saved")).getByText("Backend Developer")).toBeInTheDocument();
   expect(screen.getByTestId("quota-text")).toHaveTextContent("2 of 10");
+});
+
+test.each([
+  ["text that is not JSON", "{broken"],
+  ["a JSON value that is not an object", "42"],
+  ["moves that are not an object", JSON.stringify({ moves: 7, day: "x", sent: "no" })],
+  ["moves to something that is not a stage", JSON.stringify({ moves: { "card-1": 5 } })],
+])("%s in storage falls back to the server state", async (_name, stored) => {
+  window.localStorage.setItem(PIPELINE_STORAGE_KEY, stored);
+  renderApp({ path: "/pipeline", api: apiWith() });
+  await screen.findByTestId("pipeline-card");
+  expect(within(column("saved")).getByText("Backend Developer")).toBeInTheDocument();
+  expect(screen.getByTestId("quota-text")).toHaveTextContent("2 of 10");
+});
+
+test("a sent id whose card is gone is not counted", async () => {
+  window.localStorage.setItem(
+    PIPELINE_STORAGE_KEY,
+    JSON.stringify({ moves: {}, day: jerusalemDay(new Date()), sent: ["card-1", "gone"] }),
+  );
+  renderApp({ path: "/pipeline", api: apiWith() });
+  await screen.findByTestId("pipeline-card");
+  expect(screen.getByTestId("quota-text")).toHaveTextContent("3 of 10");
+});
+
+test("the quota ring is hidden when the limit is zero", async () => {
+  renderApp({ path: "/pipeline", api: apiWith([pipelineCard()], { used: 0, limit: 0 }) });
+  await screen.findByTestId("pipeline-card");
+  expect(screen.getByTestId("quota-text")).toBeInTheDocument();
+  expect(screen.queryByRole("img", { name: /Messages today/ })).not.toBeInTheDocument();
+});
+
+test("dropping an unknown id moves nothing", async () => {
+  renderApp({ path: "/pipeline", api: apiWith() });
+  await screen.findByTestId("pipeline-card");
+  const drop = (id: string, stage: string) =>
+    fireEvent.drop(column(stage), { dataTransfer: { getData: () => id } });
+  drop("not-a-card", "offer");
+  expect(within(column("offer")).queryByTestId("pipeline-card")).not.toBeInTheDocument();
+  expect(window.localStorage.getItem(PIPELINE_STORAGE_KEY) ?? "").not.toContain("not-a-card");
+  drop("card-1", "offer");
+  expect(within(column("offer")).getByTestId("pipeline-card")).toBeInTheDocument();
 });
 
 test("the panel shows contact and draft, Copy copies it and Mark as sent lowers the quota", async () => {

@@ -373,16 +373,23 @@ export function PipelineScreen() {
       }),
     [pipeline.data, local.moves],
   );
-  const move = (id: string, stage: Stage) =>
+  const move = (id: string, stage: Stage) => {
+    if (!cards.some((card) => card.id === id)) {
+      return;
+    }
     setLocal((previous) => ({ ...previous, moves: { ...previous.moves, [id]: stage } }));
+  };
   const send = (card: Placed) =>
     setLocal((previous) => ({
       ...previous,
       sent: previous.sent.includes(card.id) ? previous.sent : [...previous.sent, card.id],
       moves: card.here === "saved" ? { ...previous.moves, [card.id]: "contacted" } : previous.moves,
     }));
+  const known = useMemo(() => new Set(cards.map((card) => card.id)), [cards]);
+  // A card that left the file no longer counts as sent today.
+  const sentToday = local.sent.filter((id) => known.has(id)).length;
   const quota = pipeline.data?.quota;
-  const remaining = quota ? Math.max(0, quota.limit - quota.used - local.sent.length) : 0;
+  const remaining = quota ? Math.max(0, quota.limit - quota.used - sentToday) : 0;
   const open = cards.find((card) => card.id === openId);
 
   return (
@@ -397,17 +404,19 @@ export function PipelineScreen() {
                 <span className="text-muted-foreground">{t("pipeline.quota")}</span>
                 <span data-testid="quota-text" className="tabular-nums">
                   {t("pipeline.quotaLabel", {
-                    used: quota.used + local.sent.length,
+                    used: quota.used + sentToday,
                     limit: quota.limit,
                   })}
                 </span>
               </div>
-              <ScoreRing
-                value={remaining}
-                max={quota.limit}
-                label={t("pipeline.quota")}
-                className="size-16 [&_span]:text-lg"
-              />
+              {quota.limit > 0 && (
+                <ScoreRing
+                  value={remaining}
+                  max={quota.limit}
+                  label={t("pipeline.quota")}
+                  className="size-16 [&_span]:text-lg"
+                />
+              )}
             </div>
           )
         }
