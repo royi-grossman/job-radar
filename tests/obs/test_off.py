@@ -61,7 +61,8 @@ def test_importing_and_setting_up_loads_neither_the_sdk_nor_the_exporters() -> N
         "from job_radar.obs import api\n"
         "api.setup('x')\n"
         "heavy = ('opentelemetry.sdk', 'opentelemetry.exporter', 'opentelemetry.instrumentation')\n"
-        "print(sorted(m for m in sys.modules if m.startswith(heavy) or m == 'job_radar.obs._otel'))\n"
+        "loaded = [m for m in sys.modules if m.startswith(heavy) or m == 'job_radar.obs._otel']\n"
+        "print(sorted(loaded))\n"
     )
     env = {k: v for k, v in os.environ.items() if k not in ENDPOINT_VARIABLES}
     done = subprocess.run(
