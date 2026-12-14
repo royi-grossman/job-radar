@@ -24,6 +24,7 @@ from job_radar.companies.api import (
     TechmapRepo,
     TechmapSyncError,
     rebuild_companies,
+    set_board_status,
     sync_techmap,
 )
 from job_radar.db.api import Ats, AtsBoard, BoardStatus, Company, make_engine
@@ -198,12 +199,11 @@ def _boards_list(args: argparse.Namespace) -> int:
 
 def _set_board_status(board_id: int, status: BoardStatus) -> int:
     with _database() as session_factory, session_factory() as session:
-        board = session.get(AtsBoard, board_id)
-        if board is None:
+        try:
+            before = set_board_status(session, board_id, status)
+        except LookupError:
             print(f"unknown board id {board_id}", file=sys.stderr)
             return EXIT_FAILURE
-        before = board.status
-        board.status = status.value
         session.commit()
     print(f"board {board_id}: {before} -> {status.value}")
     return EXIT_OK

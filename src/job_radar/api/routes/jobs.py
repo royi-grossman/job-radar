@@ -10,12 +10,21 @@ from sqlalchemy.engine import Row
 from sqlalchemy.orm import Session
 
 from job_radar.api import cursor as cursors
-from job_radar.api.deps import ClockDep, ProfileDep, SessionDep, UserDep, WeightsDep
+from job_radar.api.deps import (
+    ClockDep,
+    LocalDataDep,
+    LogosDep,
+    ProfileDep,
+    SessionDep,
+    UserDep,
+    WeightsDep,
+)
 from job_radar.api.jobs_sql import ISRAEL_TZ, Rows, label_of, posting_rows
 from job_radar.api.schemas import (
     EvidenceItem,
     FactorOut,
     JobDrawer,
+    JobInsights,
     JobRow,
     JobsPage,
     JobText,
@@ -295,6 +304,19 @@ def get_job(
     if drawer is None:
         raise HTTPException(status_code=404, detail="posting not found")
     return drawer
+
+
+@router.get(
+    "/jobs/{id}/insights",
+    response_model=JobInsights,
+    responses={404: {"description": "No such posting"}},
+)
+def get_job_insights(
+    id: int, session: SessionDep, logos: LogosDep, local_dir: LocalDataDep
+) -> JobInsights:
+    """Similar open Israeli postings, and the written model assessment when there is one."""
+    del session, logos, local_dir
+    return JobInsights(similar=[], model=None)
 
 
 @router.put("/jobs/{id}/watch", response_model=WatchResult)

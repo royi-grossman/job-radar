@@ -186,6 +186,8 @@ class EventSettings:
 
 DEFAULT_CORS_ORIGINS = "http://localhost:5173,http://127.0.0.1:5173"
 DEFAULT_WEB_DIST = Path("web/dist")
+DEFAULT_TECHMAP_PATH = Path("./var/techmap")
+DEFAULT_LOCAL_DATA_DIR = Path("var/local")
 
 
 @dataclass(slots=True, frozen=True)
@@ -198,6 +200,10 @@ class ApiSettings:
     sse_ping_seconds: float = 15.0
     # The built web app, relative to the working directory; None serves no web app.
     web_dist: Path | None = DEFAULT_WEB_DIST
+    # The techmap clone the company logos are read from (the one the company sync keeps).
+    techmap_path: Path = DEFAULT_TECHMAP_PATH
+    # Local, git-ignored files the screens read: model insights and the outreach pipeline.
+    local_data_dir: Path = DEFAULT_LOCAL_DATA_DIR
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> Self:
@@ -213,4 +219,6 @@ class ApiSettings:
                 source, "RADAR_API_SSE_PING_SECONDS", 15.0, positive=True
             ),
             web_dist=Path(source.get("RADAR_WEB_DIST") or DEFAULT_WEB_DIST),
+            techmap_path=Path(source.get("RADAR_TECHMAP_PATH") or DEFAULT_TECHMAP_PATH),
+            local_data_dir=Path(source.get("RADAR_LOCAL_DATA_DIR") or DEFAULT_LOCAL_DATA_DIR),
         )

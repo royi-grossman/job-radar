@@ -15,9 +15,19 @@ from starlette.datastructures import Headers
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from job_radar.api.cursor import CursorError
-from job_radar.api.routes import companies, dashboard, events, jobs, labels
+from job_radar.api.routes import (
+    companies,
+    dashboard,
+    events,
+    jobs,
+    labels,
+    pipeline,
+    review,
+    sources,
+)
 from job_radar.api.stream import EventHub
 from job_radar.api.web import mount_web
+from job_radar.companies.api import LogoIndex
 from job_radar.db.api import AppUser, make_engine, require_current_schema
 from job_radar.settings import ApiSettings
 
@@ -79,6 +89,8 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
     app = FastAPI(title="Job radar API", version="1", lifespan=lifespan)
     app.state.hub = hub
     app.state.ping_seconds = settings.sse_ping_seconds
+    app.state.logos = LogoIndex(settings.techmap_path)
+    app.state.local_data_dir = settings.local_data_dir
 
     app.add_middleware(JsonOnlyWrites)
     app.add_middleware(
@@ -93,7 +105,17 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
     async def bad_cursor(_: Request, exc: CursorError) -> JSONResponse:
         return JSONResponse({"detail": str(exc)}, status_code=400)
 
-    for router in (jobs.router, companies.router, dashboard.router, labels.router, events.router):
+    routers = (
+        jobs.router,
+        companies.router,
+        dashboard.router,
+        labels.router,
+        sources.router,
+        review.router,
+        pipeline.router,
+        events.router,
+    )
+    for router in routers:
         app.include_router(router)
     # Last, so that it only answers what no API route did.
     mount_web(app, settings.web_dist)
