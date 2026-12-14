@@ -78,11 +78,11 @@ test("a failed star change rolls back and says so", async () => {
   );
 });
 
-test("clicking a name opens all of that company's jobs", async () => {
+test("clicking the postings count opens all of that company's jobs", async () => {
   const api = apiWith({ "GET /api/v1/jobs": () => jobsPage([jobRow()]) });
   const { router, user } = renderApp({ path: "/companies", api });
   const row = await screen.findByTestId("company-row");
-  await user.click(within(row).getByRole("link", { name: "Acme" }));
+  await user.click(within(row).getByRole("link", { name: "Open postings of Acme" }));
   await screen.findByTestId("job-row");
   expect(router.state.location.pathname).toBe("/jobs");
   expect(router.state.location.search).toMatchObject({ tab: "all", company: 10 });

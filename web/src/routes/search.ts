@@ -39,6 +39,12 @@ export interface CompaniesSearch {
   watched?: boolean;
   has_boards?: boolean;
   ats?: Ats[];
+  size?: string[];
+  category?: string[];
+}
+
+export interface CompanySearch {
+  posting?: number;
 }
 
 export const TABS = ["for_me", "watchlist", "all"] as const satisfies readonly Tab[];
@@ -78,10 +84,23 @@ function day(value: unknown): string | undefined {
   return typeof value === "string" && DAY.test(value) ? value : undefined;
 }
 
+/** Accepts a list or a single text; empty and over-long entries are dropped. */
+function texts(value: unknown): string[] | undefined {
+  const values: unknown[] = Array.isArray(value) ? value : [value];
+  const found = values
+    .map((item) => (typeof item === "number" ? String(item) : item))
+    .filter(
+      (item): item is string => typeof item === "string" && item !== "" && item.length <= 100,
+    );
+  return found.length > 0 ? [...new Set(found)] : undefined;
+}
+
 /** Drops the keys without a value, so defaults stay out of the URL. */
 function compact<T extends object>(values: { [K in keyof T]: T[K] | undefined }): T {
   return Object.fromEntries(Object.entries(values).filter(([, v]) => v !== undefined)) as T;
 }
+
+export { id as parseId };
 
 export function parseDashboardSearch(raw: Raw): DashboardSearch {
   return compact<DashboardSearch>({ posting: id(raw.posting) });
@@ -111,7 +130,13 @@ export function parseCompaniesSearch(raw: Raw): CompaniesSearch {
     watched: flag(raw.watched),
     has_boards: flag(raw.has_boards),
     ats: manyOf(raw.ats, ATS_VALUES),
+    size: texts(raw.size),
+    category: texts(raw.category),
   });
+}
+
+export function parseCompanySearch(raw: Raw): CompanySearch {
+  return compact<CompanySearch>({ posting: id(raw.posting) });
 }
 
 /** The API query for a jobs view; the open drawer is not part of it. */

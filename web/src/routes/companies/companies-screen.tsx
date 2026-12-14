@@ -2,11 +2,12 @@ import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { Star } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useCompanyWatch } from "../../api/mutations";
-import { useCompaniesList } from "../../api/queries";
+import { useCompaniesList, useCompaniesSummary } from "../../api/queries";
 import type { CompanyRow } from "../../api/types";
 import { CompanyLogo } from "../../components/company-logo";
 import { ErrorBanner } from "../../components/error-banner";
 import { PageHeader } from "../../components/page-header";
+import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Checkbox } from "../../components/ui/checkbox";
 import { Input } from "../../components/ui/input";
@@ -20,6 +21,7 @@ import {
   parseCompaniesSearch,
   toCompaniesQuery,
 } from "../search";
+import { CoverageBar } from "./coverage-bar";
 
 const SEARCH_DELAY_MS = 250;
 const rowId = (row: CompanyRow) => row.id;
@@ -31,6 +33,7 @@ export function CompaniesScreen() {
   const list = useCompaniesList(query);
   const rows = useMemo(() => list.data?.pages.flatMap((page) => page.items) ?? [], [list.data]);
   const watch = useCompanyWatch();
+  const summary = useCompaniesSummary();
 
   const change = (changes: Partial<CompaniesSearch>) => {
     const next: Record<string, unknown> = { ...search, ...changes };
@@ -79,11 +82,11 @@ export function CompaniesScreen() {
       header: t("companies.columnName"),
       cell: (row) => (
         <Link
-          to="/jobs"
-          search={{ tab: "all", company: row.id }}
-          className="flex items-center gap-2.5 hover:text-primary"
+          to="/companies/$id"
+          params={{ id: String(row.id) }}
+          className="flex items-center gap-2.5 font-medium hover:text-primary"
         >
-          <CompanyLogo id={row.id} name={row.name} />
+          <CompanyLogo id={row.id} name={row.name} hasLogo={row.has_logo} />
           <span data-testid="company-name" dir="auto" className="truncate">
             {row.name}
           </span>
@@ -99,7 +102,28 @@ export function CompaniesScreen() {
         </span>
       ),
     },
-    { id: "domain", header: t("companies.columnDomain"), cell: (row) => row.domain },
+    {
+      id: "category",
+      header: t("companies.columnCategory"),
+      cell: (row) =>
+        row.category ? (
+          <Badge dir="auto" className="bg-muted/60">
+            {row.category}
+          </Badge>
+        ) : (
+          t("common.none")
+        ),
+    },
+    {
+      id: "size",
+      header: t("companies.columnSize"),
+      cell: (row) => <span className="tabular-nums">{row.size ?? t("common.none")}</span>,
+    },
+    {
+      id: "domain",
+      header: t("companies.columnDomain"),
+      cell: (row) => <span className="text-muted-foreground">{row.domain}</span>,
+    },
     {
       id: "boards",
       header: t("companies.columnBoards"),
@@ -108,7 +132,19 @@ export function CompaniesScreen() {
     {
       id: "postings",
       header: t("companies.columnPostings"),
-      cell: (row) => <span className="tabular-nums">{row.open_israel_postings}</span>,
+      cell: (row) =>
+        row.open_israel_postings > 0 ? (
+          <Link
+            to="/jobs"
+            search={{ tab: "all", company: row.id }}
+            aria-label={t("companies.openJobs", { name: row.name })}
+            className="inline-flex min-w-8 justify-center rounded-md bg-accent px-2 py-0.5 tabular-nums hover:text-primary"
+          >
+            {row.open_israel_postings}
+          </Link>
+        ) : (
+          <span className="tabular-nums text-muted-foreground">0</span>
+        ),
     },
   ];
 
@@ -117,8 +153,24 @@ export function CompaniesScreen() {
 
   return (
     <>
-      <PageHeader title={t("companies.title")} />
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
+      <PageHeader
+        title={t("companies.title")}
+        subtitle={
+          summary.data &&
+          t("companies.coverageSummary", {
+            count: summary.data.total.toLocaleString("en-US"),
+            changed: summary.data.changed_last_7_days,
+          })
+        }
+      />
+      {summary.data && (
+        <CoverageBar
+          summary={summary.data}
+          boardSelected={search.has_boards ?? false}
+          onToggleBoard={() => change({ has_boards: search.has_boards ? undefined : true })}
+        />
+      )}
+      <div className="surface flex flex-wrap items-center gap-x-6 gap-y-2.5 rounded-xl px-4 py-3 text-sm">
         <Input
           type="search"
           aria-label={t("companies.search")}
@@ -141,6 +193,30 @@ export function CompaniesScreen() {
           />
           {t("companies.hasBoards")}
         </label>
+        {summary.data && summary.data.sizes.length > 0 && (
+          <CheckGroup
+            legend={t("companies.size")}
+            values={summary.data.sizes.map((item) => item.value)}
+            selected={search.size}
+            label={(value) => value}
+            onChange={(size) => change({ size })}
+          />
+        )}
+        {summary.data && summary.data.categories.length > 0 && (
+          <details>
+            <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
+              {t("companies.category")}
+            </summary>
+            <CheckGroup
+              hideLegend
+              legend={t("companies.category")}
+              values={summary.data.categories.map((item) => item.value)}
+              selected={search.category}
+              label={(value) => value}
+              onChange={(category) => change({ category })}
+            />
+          </details>
+        )}
         <CheckGroup
           legend={t("companies.hiringSystem")}
           values={ATS_VALUES}
