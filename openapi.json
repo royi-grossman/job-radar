@@ -2479,7 +2479,7 @@
     },
     "/api/v1/dashboard/charts": {
       "get": {
-        "description": "Open Israeli postings by role family and verdict, the top companies, new per day.",
+        "description": "Open Israeli postings by role family and verdict, the top companies, new per day.\n\n``first_seen`` has one entry for each of the last 30 Israel days, today last.",
         "operationId": "get_dashboard_charts_api_v1_dashboard_charts_get",
         "responses": {
           "200": {
@@ -2797,7 +2797,7 @@
     },
     "/api/v1/jobs/{id}/insights": {
       "get": {
-        "description": "Similar open Israeli postings, and the written model assessment when there is one.",
+        "description": "Similar open Israeli postings, and the written model assessment when there is one.\n\nSimilar means the same role family (none when it is not known), best title match first,\nat most one per company and five in all.",
         "operationId": "get_job_insights_api_v1_jobs__id__insights_get",
         "parameters": [
           {
@@ -3029,7 +3029,7 @@
     },
     "/api/v1/pipeline": {
       "get": {
-        "description": "The cards of ``pipeline.json`` with their posting details; empty without the file.",
+        "description": "The cards of ``pipeline.json`` with their posting details; empty without the file.\n\nA card whose posting is not in the database is left out. Contacts show a role and a name only.",
         "operationId": "get_pipeline_api_v1_pipeline_get",
         "responses": {
           "200": {
@@ -3048,7 +3048,7 @@
     },
     "/api/v1/review/boards": {
       "get": {
-        "description": "Boards in ``pending_review``, those with a name-match score first.",
+        "description": "Boards in ``pending_review``, those with a name-match score first, lowest id first.",
         "operationId": "list_review_boards_api_v1_review_boards_get",
         "parameters": [
           {
@@ -3147,7 +3147,7 @@
     },
     "/api/v1/sources": {
       "get": {
-        "description": "One entry per hiring system and the company dataset, the latest runs and event counts.",
+        "description": "One entry per hiring system and the company dataset, the latest runs and event counts.\n\nThe run counts, ``items_new`` and ``last_error`` look at the last 7 days; the times of the\nlast run and the last good run look at all of them.",
         "operationId": "get_sources_api_v1_sources_get",
         "responses": {
           "200": {

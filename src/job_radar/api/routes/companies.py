@@ -44,6 +44,14 @@ APPROVED_STATUSES = (
 )
 _SORT_NAME = func.lower(Company.name)
 _CHANGES_SHOWN: Final = 50
+_LOGO_TYPES: Final = {
+    ".webp": "image/webp",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".gif": "image/gif",
+    ".svg": "image/svg+xml",
+}
 _LOGO_HEADERS: Final = {
     "Cache-Control": "public, max-age=86400",
     "X-Content-Type-Options": "nosniff",
@@ -298,7 +306,9 @@ def get_company_logo(id: int, session: SessionDep, logos: LogosDep) -> FileRespo
     file = logos.path(number)
     if file is None:
         raise HTTPException(status_code=404, detail="no logo")
-    return FileResponse(file, headers=_LOGO_HEADERS)
+    return FileResponse(
+        file, media_type=_LOGO_TYPES.get(file.suffix.lower()), headers=_LOGO_HEADERS
+    )
 
 
 @router.put("/companies/{id}/watch", response_model=WatchResult)

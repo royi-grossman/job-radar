@@ -5,6 +5,7 @@ from collections.abc import Iterable
 from typing import Final
 
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session
 
 from job_radar.db.api import SourceRun
@@ -30,7 +31,7 @@ def latest_errors(session: Session, board_ids: Iterable[int]) -> dict[int, str]:
     latest = (
         select(SourceRun.board_id, SourceRun.error)
         .where(SourceRun.board_id.in_(ids))
-        .distinct(SourceRun.board_id)
+        .ext(distinct_on(SourceRun.board_id))
         .order_by(SourceRun.board_id, SourceRun.started_at.desc(), SourceRun.id.desc())
     )
     found: dict[int, str] = {}

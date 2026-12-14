@@ -4,6 +4,7 @@ import json
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any, cast
 
 from fastapi import FastAPI
@@ -25,6 +26,8 @@ def make_app_settings(
     *,
     events: EventSettings | None = None,
     sse_ping_seconds: float = 15.0,
+    techmap_path: Path | None = None,
+    local_data_dir: Path | None = None,
 ) -> ApiSettings:
     """The settings handed to ``create_app``: the API role URL of the test database."""
     return ApiSettings(
@@ -32,6 +35,9 @@ def make_app_settings(
         cors_origins=("http://localhost:5173", "http://127.0.0.1:5173"),
         events=events or EventSettings(),
         sse_ping_seconds=sse_ping_seconds,
+        # Without a folder given, nothing is found (the default points at the working directory).
+        techmap_path=techmap_path or Path("no-such-techmap"),
+        local_data_dir=local_data_dir or Path("no-such-local-data"),
     )
 
 
@@ -67,36 +73,112 @@ class Seed:
         name_he: str | None = None,
         domain: str | None = None,
         employer_type: str | None = None,
+        size: str | None = None,
+        category: str | None = None,
+        number: str | None = None,
+        careers_url: str | None = None,
+        legal_name_he: str | None = None,
     ) -> int:
         return self._one(
-            "INSERT INTO core.company (name, name_he, domain, employer_type) "
-            "VALUES (:n, :h, :d, :e) RETURNING id",
+            "INSERT INTO core.company (name, name_he, domain, employer_type, size, category, "
+            "company_number, careers_url, legal_name_he) "
+            "VALUES (:n, :h, :d, :e, :s, :c, :num, :u, :l) RETURNING id",
             n=name,
             h=name_he,
             d=domain,
             e=employer_type,
+            s=size,
+            c=category,
+            num=number,
+            u=careers_url,
+            l=legal_name_he,
+        )
+
+    def company_change(
+        self,
+        company_id: int,
+        field: str = "size",
+        old: str | None = "s",
+        new: str | None = "m",
+        at: datetime | None = None,
+    ) -> None:
+        self.run(
+            "INSERT INTO core.company_change (company_id, source_key, field, old_value, "
+            "new_value, at) VALUES (:c, 'techmap', :f, :o, :n, :t)",
+            c=company_id,
+            f=field,
+            o=old,
+            n=new,
+            t=at or now(),
         )
 
     def board(
-        self, company_id: int, ats: str = "greenhouse", status: str = "ok", token: str | None = None
+        self,
+        company_id: int,
+        ats: str = "greenhouse",
+        status: str = "ok",
+        token: str | None = None,
+        *,
+        extra: dict[str, Any] | None = None,
+        match_score: float | None = None,
+        found_by: str = "test",
     ) -> int:
         self._tokens += 1
         return self._one(
-            "INSERT INTO core.ats_board (company_id, ats, token, found_by, status) "
-            "VALUES (:c, :a, :t, 'test', :s) RETURNING id",
+            "INSERT INTO core.ats_board (company_id, ats, token, found_by, status, extra, "
+            "match_score) VALUES (:c, :a, :t, :f, :s, CAST(:x AS jsonb), :m) RETURNING id",
             c=company_id,
             a=ats,
             t=token or f"tok{self._tokens}",
+            f=found_by,
             s=status,
+            x=json.dumps(extra or {}),
+            m=match_score,
         )
 
-    def source_run(self, board_id: int, started_at: datetime, status: str = "ok") -> int:
+    def source_run(
+        self,
+        board_id: int,
+        started_at: datetime,
+        status: str = "ok",
+        *,
+        error: str | None = None,
+        http_status: int | None = None,
+        items_new: int = 0,
+        duration_ms: int | None = 0,
+    ) -> int:
+        finished = None if duration_ms is None else started_at + timedelta(milliseconds=duration_ms)
         return self._one(
-            "INSERT INTO ops.source_run (source_key, board_id, started_at, finished_at, status) "
-            "SELECT ats, id, :t, :t, :s FROM core.ats_board WHERE id = :b RETURNING id",
+            "INSERT INTO ops.source_run (source_key, board_id, started_at, finished_at, status, "
+            "error, http_status, items_new) "
+            "SELECT ats, id, :t, :f, :s, :e, :h, :n FROM core.ats_board WHERE id = :b "
+            "RETURNING id",
             b=board_id,
             t=started_at,
+            f=finished,
             s=status,
+            e=error,
+            h=http_status,
+            n=items_new,
+        )
+
+    def dataset_run(
+        self, started_at: datetime, status: str = "ok", *, error: str | None = None
+    ) -> int:
+        return self._one(
+            "INSERT INTO ops.source_run (source_key, started_at, finished_at, status, error) "
+            "VALUES ('techmap', :t, :t, :s, :e) RETURNING id",
+            t=started_at,
+            s=status,
+            e=error,
+        )
+
+    def outbox(self, topic: str, *, sent: bool = False) -> None:
+        self.run(
+            "INSERT INTO ops.outbox (topic, key, published_at) "
+            "VALUES (:t, 'k', CASE WHEN :p THEN now() END)",
+            t=topic,
+            p=sent,
         )
 
     def posting(
@@ -212,6 +294,8 @@ class Api:
     client: TestClient
     seed: Seed
     user_id: int
+    techmap: Path
+    local: Path
 
     def pin(self, moment: datetime) -> None:
         """Make every "now" the app uses this moment."""
@@ -253,13 +337,39 @@ def walk(api: Api, path: str, **params: Any) -> list[dict[str, Any]]:
     raise AssertionError("paging never ended")
 
 
-def started(db: MigratedDb) -> Iterator[Api]:
-    """Create the app on the API role, start it, and hand out a client (see conftest)."""
-    app = create_app(make_app_settings(db))
+def started(db: MigratedDb, folder: Path) -> Iterator[Api]:
+    """Create the app on the API role, start it, and hand out a client (see conftest).
+
+    ``folder`` holds the techmap clone and the local data of this test; fill them before the
+    first request (the logo index is read once).
+    """
+    techmap, local = folder / "techmap", folder / "local"
+    techmap.mkdir()
+    local.mkdir()
+    app = create_app(make_app_settings(db, techmap_path=techmap, local_data_dir=local))
     with TestClient(app, base_url=BASE_URL) as client:
         seed = Seed(db.owner)
-        yield Api(db, client, seed, seed.owner_user())
+        yield Api(db, client, seed, seed.owner_user(), techmap, local)
 
 
 def days_ago(days: float, base: datetime | None = None) -> datetime:
     return (base or now()) - timedelta(days=days)
+
+
+def add_logo(
+    techmap: Path,
+    number: str,
+    *,
+    name: str | None = None,
+    data: bytes = b"logo-bytes",
+    logo_file: str | None = None,
+) -> None:
+    """Write a company file (and its logo file) into the test's techmap folder."""
+    file_name = name or f"logo-{number}.webp"
+    (techmap / "logos").mkdir(exist_ok=True)
+    (techmap / "companies").mkdir(exist_ok=True)
+    (techmap / "logos" / file_name).write_bytes(data)
+    pointer = logo_file if logo_file is not None else f"logos/{file_name}"
+    (techmap / "companies" / f"{number}.json").write_text(
+        json.dumps({"name": "x", "logoFile": pointer}), encoding="utf-8"
+    )
