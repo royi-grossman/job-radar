@@ -1,17 +1,22 @@
 """Checking a model's answer against the posting."""
 
+# ruff: noqa: RUF001
+
 import json
 
 import pytest
 
-from job_radar.classify.api import Field, Method, RoleFamily, Seniority
+from job_radar.classify.api import Field, Method, NormalisedPosting, RoleFamily, Seniority
 from job_radar.classify.llm.api import InvalidAnswer, model_version, parse_answer
+from job_radar.classify.models import Facts
 from tests.classify.unit.llm.support import UNDECIDED_BODY, answer, posting, rules_for
 
 MODEL = "test-model"
 
 
-def parse(raw: str, title: str = "Engineer", body: str | None = None):  # noqa: ANN201
+def parse(
+    raw: str, title: str = "Engineer", body: str | None = None
+) -> tuple[NormalisedPosting, Facts]:
     p = posting(
         title,
         body
