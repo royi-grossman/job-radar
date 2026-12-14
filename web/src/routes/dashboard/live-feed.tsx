@@ -1,6 +1,7 @@
 import { motion, useReducedMotion } from "motion/react";
 import { useSyncExternalStore } from "react";
 import { AtsBadge } from "../../components/ats-badge";
+import { CompanyLogo } from "../../components/company-logo";
 import { Skeleton } from "../../components/ui/skeleton";
 import { VerdictChip } from "../../components/verdict-chip";
 import { useServices } from "../../services";
@@ -20,7 +21,9 @@ export function LiveFeed({
 
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="text-lg font-semibold">{t("dashboard.feed")}</h2>
+      <h2 className="text-sm font-medium tracking-wide text-muted-foreground">
+        {t("dashboard.feed")}
+      </h2>
       {loading && <Skeleton className="h-24" />}
       {!loading && entries.length === 0 && (
         <p className="text-muted-foreground">{t("dashboard.feedEmpty")}</p>
@@ -38,13 +41,16 @@ export function LiveFeed({
             <button
               type="button"
               onClick={() => onOpen(posting.id)}
-              className="flex w-full items-center gap-3 rounded-lg border bg-card p-3 text-start hover:bg-accent"
+              className="surface flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-start transition-colors hover:bg-accent"
             >
-              <span dir="auto" className="flex-1 truncate font-medium">
-                {posting.title}
-              </span>
-              <span dir="auto" className="text-muted-foreground">
-                {posting.company?.name ?? t("common.none")}
+              <CompanyLogo id={posting.company?.id} name={posting.company?.name ?? ""} />
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span dir="auto" className="truncate font-medium">
+                  {posting.title}
+                </span>
+                <span dir="auto" className="truncate text-sm text-muted-foreground">
+                  {posting.company?.name ?? t("common.none")}
+                </span>
               </span>
               <AtsBadge ats={posting.ats} />
               <VerdictChip

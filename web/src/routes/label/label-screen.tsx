@@ -6,6 +6,7 @@ import { useLabelProgress, useNextLabel } from "../../api/queries";
 import { queryKeys } from "../../api/query-keys";
 import type { JobDrawer, LabelBody, LabelProgress } from "../../api/types";
 import { ErrorBanner } from "../../components/error-banner";
+import { PageHeader } from "../../components/page-header";
 import { PostingBody } from "../../components/posting-body";
 import { Button } from "../../components/ui/button";
 import { Progress } from "../../components/ui/progress";
@@ -89,7 +90,7 @@ export function LabelScreen() {
 
   return (
     <>
-      <h1 className="text-2xl font-semibold">{t("label.title")}</h1>
+      <PageHeader title={t("label.title")} />
       <ErrorBanner
         error={next.error ?? progress.error}
         onRetry={() => {

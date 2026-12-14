@@ -4,7 +4,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useCompanyWatch } from "../../api/mutations";
 import { useCompaniesList } from "../../api/queries";
 import type { CompanyRow } from "../../api/types";
+import { CompanyLogo } from "../../components/company-logo";
 import { ErrorBanner } from "../../components/error-banner";
+import { PageHeader } from "../../components/page-header";
 import { Button } from "../../components/ui/button";
 import { Checkbox } from "../../components/ui/checkbox";
 import { Input } from "../../components/ui/input";
@@ -65,7 +67,10 @@ export function CompaniesScreen() {
           aria-label={t(row.watched ? "companies.unwatch" : "companies.watch", { name: row.name })}
           onClick={() => watch.mutate({ id: row.id, watched: !row.watched, name: row.name })}
         >
-          <Star aria-hidden="true" className={row.watched ? "size-4 fill-primary" : "size-4"} />
+          <Star
+            aria-hidden="true"
+            className={row.watched ? "size-4 fill-primary text-primary" : "size-4"}
+          />
         </Button>
       ),
     },
@@ -73,8 +78,13 @@ export function CompaniesScreen() {
       id: "name",
       header: t("companies.columnName"),
       cell: (row) => (
-        <Link to="/jobs" search={{ tab: "all", company: row.id }} className="hover:underline">
-          <span data-testid="company-name" dir="auto">
+        <Link
+          to="/jobs"
+          search={{ tab: "all", company: row.id }}
+          className="flex items-center gap-2.5 hover:text-primary"
+        >
+          <CompanyLogo id={row.id} name={row.name} />
+          <span data-testid="company-name" dir="auto" className="truncate">
             {row.name}
           </span>
         </Link>
@@ -107,7 +117,7 @@ export function CompaniesScreen() {
 
   return (
     <>
-      <h1 className="text-2xl font-semibold">{t("companies.title")}</h1>
+      <PageHeader title={t("companies.title")} />
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
         <Input
           type="search"

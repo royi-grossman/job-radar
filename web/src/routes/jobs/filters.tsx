@@ -96,7 +96,7 @@ function DateFilter({
 
 export function Filters({ search, companyName, onChange }: FiltersProps) {
   return (
-    <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
+    <div className="surface flex flex-wrap items-center gap-x-6 gap-y-2.5 rounded-xl px-4 py-3 text-sm">
       <CheckGroup
         legend={t("jobs.verdict")}
         values={VERDICTS}
@@ -105,7 +105,9 @@ export function Filters({ search, companyName, onChange }: FiltersProps) {
         onChange={(verdict) => onChange({ verdict })}
       />
       <details>
-        <summary className="cursor-pointer">{t("jobs.roleFamily")}</summary>
+        <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
+          {t("jobs.roleFamily")}
+        </summary>
         <CheckGroup
           hideLegend
           legend={t("jobs.roleFamily")}

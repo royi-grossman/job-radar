@@ -1,8 +1,11 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
+import { Briefcase, Building2, CircleCheck, Plug, Sparkles } from "lucide-react";
 import { useCallback } from "react";
 import { useDashboard } from "../../api/queries";
 import { ErrorBanner } from "../../components/error-banner";
+import { PageHeader } from "../../components/page-header";
 import { PostingDrawer } from "../../components/posting-drawer";
+import { Reveal } from "../../components/reveal";
 import { Skeleton } from "../../components/ui/skeleton";
 import { useDrawer } from "../../components/use-drawer";
 import { t } from "../../strings/t";
@@ -12,11 +15,11 @@ import { LiveFeed } from "./live-feed";
 import { useFeedSeed } from "./use-feed-seed";
 
 const CARDS = [
-  ["new_today", "dashboard.newToday"],
-  ["fit_today", "dashboard.fitToday"],
-  ["open_israel_postings", "dashboard.openPostings"],
-  ["approved_boards", "dashboard.approvedBoards"],
-  ["companies", "dashboard.companies"],
+  ["new_today", "dashboard.newToday", Sparkles],
+  ["fit_today", "dashboard.fitToday", CircleCheck],
+  ["open_israel_postings", "dashboard.openPostings", Briefcase],
+  ["approved_boards", "dashboard.approvedBoards", Plug],
+  ["companies", "dashboard.companies", Building2],
 ] as const;
 
 export function DashboardScreen() {
@@ -39,14 +42,16 @@ export function DashboardScreen() {
 
   return (
     <>
-      <h1 className="text-2xl font-semibold">{t("dashboard.title")}</h1>
+      <PageHeader title={t("dashboard.title")} />
       <ErrorBanner error={counts.error ?? seed.error} onRetry={retry} />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         {data !== undefined
-          ? CARDS.map(([field, key]) => (
-              <CountCard key={field} field={field} label={t(key)} value={data[field]} />
+          ? CARDS.map(([field, key, icon]) => (
+              <Reveal key={field} index={CARDS.findIndex(([name]) => name === field)}>
+                <CountCard field={field} label={t(key)} value={data[field]} icon={icon} />
+              </Reveal>
             ))
-          : counts.isPending && CARDS.map(([field]) => <Skeleton key={field} className="h-20" />)}
+          : counts.isPending && CARDS.map(([field]) => <Skeleton key={field} className="h-24" />)}
       </div>
       <LiveFeed loading={seed.isPending} onOpen={drawer.open} />
       <PostingDrawer postingId={posting} onClose={drawer.close} />
