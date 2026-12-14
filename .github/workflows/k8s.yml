@@ -1,0 +1,131 @@
+name: Kubernetes
+
+on:
+  pull_request:
+    paths:
+      - deploy/helm/**
+      - Dockerfile
+      - src/**
+      - pyproject.toml
+      - uv.lock
+      - .github/workflows/k8s.yml
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  HELM_VERSION: v3.22.2
+  KUBECONFORM_IMAGE: ghcr.io/yannh/kubeconform:v0.7.0
+  KUBERNETES_SCHEMA_VERSION: 1.36.0
+  CHART: deploy/helm/job-radar
+
+jobs:
+  chart:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: azure/setup-helm@v5.1.0
+        with:
+          version: ${{ env.HELM_VERSION }}
+      - run: helm lint --strict "$CHART"
+      - run: helm lint --strict "$CHART" --values "$CHART/ci/external.yaml"
+      - run: helm lint --strict "$CHART" --values "$CHART/ci/polling.yaml"
+      # Render with the default, external-infrastructure and polling values and check every
+      # manifest against the Kubernetes schemas.
+      - name: Validate the rendered manifests
+        run: |
+          set -euo pipefail
+          for values in "" external polling; do
+            args=()
+            if [ -n "$values" ]; then args=(--values "$CHART/ci/$values.yaml"); fi
+            echo "== ${values:-default}"
+            helm template radar "$CHART" --namespace radar "${args[@]}" \
+              | docker run --rm -i "$KUBECONFORM_IMAGE" -strict -summary \
+                  -kubernetes-version "$KUBERNETES_SCHEMA_VERSION" -
+          done
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - run: uv sync --locked
+      # The chart tests must run here: without helm they skip, with RADAR_REQUIRE_HELM they fail.
+      - run: uv run pytest -q tests/test_helm_chart.py
+        env:
+          RADAR_REQUIRE_HELM: "1"
+
+  cluster:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      RELEASE: radar
+      NAMESPACE: radar
+      IMAGE_TAG: ci
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          push: false
+          tags: job-radar:${{ env.IMAGE_TAG }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - uses: azure/setup-helm@v5.1.0
+        with:
+          version: ${{ env.HELM_VERSION }}
+      - uses: helm/kind-action@v1.15.2
+        with:
+          version: v0.33.0
+          cluster_name: radar
+          node_image: kindest/node:v1.36.4@sha256:099e049362a1526b2db71494e1947aae99bd16290d7c895f2b7ea312e3cbfaed
+      - name: Load the image into the cluster
+        run: kind load docker-image "job-radar:$IMAGE_TAG" --name radar
+      # The Jobs of the release (migrations, topics and bucket) and the init step of every
+      # application pod give the order; --wait-for-jobs waits for the Jobs as well.
+      - name: Install
+        run: |
+          helm install "$RELEASE" "$CHART" --namespace "$NAMESPACE" --create-namespace \
+            --values "$CHART/ci/kind.yaml" --set image.tag="$IMAGE_TAG" \
+            --wait --wait-for-jobs --timeout 10m
+      - name: Helm test
+        run: helm test "$RELEASE" --namespace "$NAMESPACE" --timeout 3m
+      - name: Relay, Kafka and classifier end to end
+        run: deploy/helm/smoke.sh run "$RELEASE" "$NAMESPACE"
+      # Nothing changed: no pod may be replaced, and the credentials must stay the same.
+      - name: Upgrade without a change
+        run: |
+          set -euo pipefail
+          pods() { kubectl --namespace "$NAMESPACE" get pods -o jsonpath='{range .items[*]}{.metadata.uid}{"\n"}{end}' | sort; }
+          # A hash, so that no credential is ever printed.
+          credentials() { kubectl --namespace "$NAMESPACE" get secret "$RELEASE-job-radar" -o jsonpath='{.data}' | sha256sum; }
+          before=$(pods)
+          credentials_before=$(credentials)
+          helm upgrade "$RELEASE" "$CHART" --namespace "$NAMESPACE" \
+            --values "$CHART/ci/kind.yaml" --set image.tag="$IMAGE_TAG" \
+            --wait --wait-for-jobs --timeout 5m
+          after=$(pods)
+          diff <(echo "$before") <(echo "$after")
+          test "$credentials_before" = "$(credentials)"
+          helm test "$RELEASE" --namespace "$NAMESPACE" --timeout 3m
+          deploy/helm/smoke.sh run "$RELEASE" "$NAMESPACE"
+      # A changed setting gives new Jobs (finished Jobs cannot be edited); the old ones go away.
+      # The pipeline works on the new topics only if the setup Job ran again and created them.
+      - name: Upgrade with new Jobs
+        run: |
+          helm upgrade "$RELEASE" "$CHART" --namespace "$NAMESPACE" \
+            --values "$CHART/ci/kind.yaml" --set image.tag="$IMAGE_TAG" \
+            --set kafka.topicPrefix=next. \
+            --wait --wait-for-jobs --timeout 5m
+          helm test "$RELEASE" --namespace "$NAMESPACE" --timeout 3m
+          deploy/helm/smoke.sh run "$RELEASE" "$NAMESPACE"
+      - name: Show what happened
+        if: failure()
+        run: deploy/helm/smoke.sh diagnose "$RELEASE" "$NAMESPACE"

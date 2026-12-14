@@ -1,0 +1,22 @@
+# `helm test`: asks the API's health endpoint through its Service, with the Service name as
+# the Host header, which is how a client in the cluster reaches it.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ include "job-radar.fullname" . }}-test-api
+  labels:
+    {{- include "job-radar.labels" (dict "ctx" . "component" "test") | nindent 4 }}
+  annotations:
+    helm.sh/hook: test
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  restartPolicy: Never
+  {{- include "job-radar.podSpec" (dict
+    "ctx" .
+    "grace" 5
+    "containers" (include "job-radar.container" (dict
+      "ctx" .
+      "name" "health"
+      "command" (list "python" "-c" (printf "import sys, urllib.request; r = urllib.request.urlopen('http://%s:%v/api/v1/health', timeout=10); print(r.read().decode()); sys.exit(0 if r.status == 200 else 1)" (include "job-radar.fullname" .) .Values.api.service.port))
+      "uses" (list)
+      "resources" .Values.jobs.resources))) | nindent 2 }}

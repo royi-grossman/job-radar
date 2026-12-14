@@ -1,14 +1,18 @@
 """Host check, CORS, JSON-only writes, route kinds and the health endpoint."""
 
+import dataclasses
 import inspect
 from typing import cast
 
 import pytest
 from fastapi import FastAPI
 from fastapi.routing import APIRoute
+from fastapi.testclient import TestClient
 from sqlalchemy import text
 
-from tests.api.support import JSON, Api
+from job_radar.api.app import create_app
+from tests.api.support import JSON, Api, make_app_settings
+from tests.conftest import MigratedDb
 
 pytestmark = pytest.mark.integration
 
@@ -23,6 +27,18 @@ def test_a_foreign_host_header_gets_400(api: Api) -> None:
 @pytest.mark.parametrize("host", ["localhost", "localhost:8000", "127.0.0.1", "127.0.0.1:8000"])
 def test_local_hosts_are_accepted(api: Api, host: str) -> None:
     assert api.client.get("/api/v1/health", headers={"Host": host}).status_code == 200
+
+
+def test_configured_hosts_are_accepted_and_others_still_refused(migrated_db: MigratedDb) -> None:
+    settings = dataclasses.replace(
+        make_app_settings(migrated_db), allowed_hosts=("localhost", "radar-api.radar.svc")
+    )
+    with TestClient(create_app(settings, warm_logos=False), base_url="http://localhost") as client:
+        for host in ("radar-api.radar.svc:8000", "localhost"):
+            assert client.get("/api/v1/health", headers={"Host": host}).status_code == 200
+        assert client.get("/api/v1/health", headers={"Host": "10.1.2.3:8000"}).status_code == 400
+        # 127.0.0.1 is only allowed by the default list, which the setting replaces.
+        assert client.get("/api/v1/health", headers={"Host": "127.0.0.1"}).status_code == 400
 
 
 def test_preflight_from_another_origin_is_refused(api: Api) -> None:

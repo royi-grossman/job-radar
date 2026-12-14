@@ -36,7 +36,6 @@ __all__ = ["create_app"]
 
 log = logging.getLogger(__name__)
 
-ALLOWED_HOSTS: Final = ["localhost", "127.0.0.1"]
 _WRITE_METHODS: Final = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 _FIRST_USER = select(AppUser.id).order_by(AppUser.id).limit(1)
 
@@ -107,7 +106,7 @@ def create_app(settings: ApiSettings | None = None, *, warm_logos: bool = True) 
         allow_methods=["GET", "PUT", "POST"],
         allow_headers=["content-type"],
     )
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=ALLOWED_HOSTS)
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(settings.allowed_hosts))
 
     @app.exception_handler(CursorError)
     async def bad_cursor(_: Request, exc: CursorError) -> JSONResponse:

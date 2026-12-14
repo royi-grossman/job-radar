@@ -1,0 +1,20 @@
+# Values for checking the chart against services outside the release (dummy test values).
+infra:
+  enabled: false
+secrets:
+  values:
+    postgresPassword: dummy-owner-password
+    corePassword: dummy-core-password
+    apiPassword: dummy-api-password
+    s3AccessKey: dummy-access-key
+    s3SecretKey: dummy-secret-key
+database:
+  host: db.example.internal
+s3:
+  endpoint: http://s3.example.internal:8333
+kafka:
+  bootstrapServers: kafka.example.internal:9092
+redis:
+  host: redis.example.internal
+polling:
+  enabled: true

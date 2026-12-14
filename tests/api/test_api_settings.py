@@ -18,6 +18,15 @@ def test_defaults() -> None:
     assert settings.events == EventSettings.from_env({})
 
 
+def test_allowed_hosts_default_to_the_local_names_and_can_be_set() -> None:
+    assert ApiSettings.from_env({"RADAR_DB_API_URL": URL}).allowed_hosts == (
+        "localhost",
+        "127.0.0.1",
+    )
+    env = {"RADAR_DB_API_URL": URL, "RADAR_API_ALLOWED_HOSTS": " localhost, radar-api ,,"}
+    assert ApiSettings.from_env(env).allowed_hosts == ("localhost", "radar-api")
+
+
 def test_the_clone_and_local_data_folders_have_defaults_and_can_be_set() -> None:
     settings = ApiSettings.from_env({"RADAR_DB_API_URL": URL})
     assert settings.techmap_path == Path("./var/techmap")

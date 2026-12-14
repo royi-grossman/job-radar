@@ -1,0 +1,141 @@
+# Job radar. One image runs every process; each workload sets its own command.
+
+image:
+  repository: job-radar
+  tag: dev
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+# Credentials. With existingSecret the chart creates no Secret; that Secret must hold the keys
+# postgres-password, core-password, api-password, s3-access-key and s3-secret-key. Without it
+# the chart creates one. A value left empty here is generated once and kept across upgrades
+# (only with infra.enabled; with your own services every value is required).
+# Tools that only render the chart (`helm template`, Argo CD) cannot see the earlier Secret and
+# would generate new passwords on every sync: use existingSecret, or give the values, there.
+# Pods do not restart by themselves when a Secret changes.
+# Passwords end up inside database URLs, so use letters and digits only.
+secrets:
+  existingSecret: ""
+  values:
+    postgresPassword: ""
+    corePassword: ""
+    apiPassword: ""
+    s3AccessKey: ""
+    s3SecretKey: ""
+
+# Where the services are when infra.enabled is false. With infra.enabled the host and port
+# of the services inside the release are used and only the names below apply.
+# The role setup of the database is deploy/postgres/roles.sql: both roles must exist.
+database:
+  host: ""
+  port: 5432
+  name: radar
+  ownerUser: radar_owner
+  coreUser: radar_core
+  apiUser: radar_api
+s3:
+  endpoint: ""
+  bucket: radar
+  rawExpireDays: 30
+kafka:
+  bootstrapServers: ""
+  topicPrefix: ""
+# Only used when polling.enabled; no password or database other than the number.
+redis:
+  host: ""
+  port: 6379
+  db: 0
+
+# More plain RADAR_* settings for every container (never put a secret here).
+config:
+  extraEnv: {}
+
+# A small Postgres (pgvector), Kafka, SeaweedFS and (with polling) Redis inside the release,
+# for a test cluster only: one replica each, data on emptyDir, gone with the pod. The image
+# versions are the ones of the Compose file.
+infra:
+  enabled: true
+  postgres:
+    image: pgvector/pgvector:0.8.7-pg18
+    resources:
+      requests: {cpu: 100m, memory: 256Mi}
+      limits: {memory: 512Mi}
+  kafka:
+    image: apache/kafka:4.0.0
+    resources:
+      requests: {cpu: 200m, memory: 512Mi}
+      limits: {memory: 1Gi}
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.56
+    resources:
+      requests: {cpu: 100m, memory: 256Mi}
+      limits: {memory: 1Gi}
+  redis:
+    image: redis:7.4.2-alpine
+    resources:
+      requests: {cpu: 50m, memory: 64Mi}
+      limits: {memory: 128Mi}
+
+# Beat and the workers that poll real job boards. Off, so that an install never contacts one.
+# Each of them is exactly one pod (a second Beat doubles every task; a second worker
+# doubles the rate limit of its hiring system).
+polling:
+  enabled: false
+  beat:
+    resources:
+      requests: {cpu: 50m, memory: 128Mi}
+      limits: {memory: 256Mi}
+  workers:
+    greenhouse: &worker
+      enabled: true
+      resources:
+        requests: {cpu: 100m, memory: 256Mi}
+        limits: {memory: 512Mi}
+    comeet: *worker
+    lever: *worker
+    control: *worker
+
+api:
+  replicas: 1
+  # Compose has no API service; the API stops serving in a few seconds.
+  terminationGracePeriodSeconds: 30
+  # Host names other than the Service's own and localhost that the API answers to.
+  extraAllowedHosts: []
+  service:
+    type: ClusterIP
+    port: 8000
+  autoscaling:
+    enabled: false
+    minReplicas: 1
+    maxReplicas: 3
+    targetCPUUtilizationPercentage: 70
+  resources:
+    requests: {cpu: 100m, memory: 192Mi}
+    limits: {memory: 512Mi}
+
+# The relay is exactly one pod (it takes a single-relay lock).
+relay:
+  terminationGracePeriodSeconds: 10
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {memory: 256Mi}
+
+classifier:
+  replicas: 1
+  terminationGracePeriodSeconds: 10
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {memory: 256Mi}
+
+# The migration and setup Jobs, and the helm test pod.
+jobs:
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {memory: 256Mi}
+
+# The init step of every application pod.
+waitResources:
+  requests: {cpu: 10m, memory: 64Mi}
+  limits: {memory: 192Mi}

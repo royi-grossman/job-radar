@@ -1,0 +1,96 @@
+{{- /*
+For a test cluster only: one Postgres with the same image and role setup as the Compose
+file, on a volume that is gone with the pod.
+*/ -}}
+{{- if .Values.infra.enabled }}
+{{- $fn := include "job-radar.fullname" . }}
+{{- $s := include "job-radar.secretName" . }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $fn }}-postgres-init
+  labels:
+    {{- include "job-radar.labels" (dict "ctx" . "component" "postgres") | nindent 4 }}
+data:
+  10-roles.sh: |
+    {{- .Files.Get "files/10-roles.sh" | nindent 4 }}
+  roles.sql: |
+    {{- .Files.Get "files/roles.sql" | nindent 4 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $fn }}-postgres
+  labels:
+    {{- include "job-radar.labels" (dict "ctx" . "component" "postgres") | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "job-radar.selectorLabels" (dict "ctx" . "component" "postgres") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "job-radar.selectorLabels" (dict "ctx" . "component" "postgres") | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: postgres
+          image: {{ .Values.infra.postgres.image | quote }}
+          env:
+            - name: POSTGRES_USER
+              value: {{ .Values.database.ownerUser | quote }}
+            - name: POSTGRES_DB
+              value: {{ .Values.database.name | quote }}
+            {{- include "job-radar.secretEnv" (dict "ctx" . "var" "POSTGRES_PASSWORD" "key" "postgres-password") | nindent 12 }}
+            {{- include "job-radar.secretEnv" (dict "ctx" . "var" "APP_CORE_PASSWORD" "key" "core-password") | nindent 12 }}
+            {{- include "job-radar.secretEnv" (dict "ctx" . "var" "APP_API_PASSWORD" "key" "api-password") | nindent 12 }}
+          ports:
+            - name: postgres
+              containerPort: 5432
+          # Over TCP, so it only answers once the real server runs, after the role setup.
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "pg_isready -h 127.0.0.1 -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\""]
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 20
+          resources:
+            {{- toYaml .Values.infra.postgres.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql
+            - name: init
+              mountPath: /docker-entrypoint-initdb.d/10-roles.sh
+              subPath: 10-roles.sh
+            - name: init
+              mountPath: /etc/radar/roles.sql
+              subPath: roles.sql
+      volumes:
+        - name: data
+          emptyDir: {}
+        - name: init
+          configMap:
+            name: {{ $fn }}-postgres-init
+            defaultMode: 0555
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $fn }}-postgres
+  labels:
+    {{- include "job-radar.labels" (dict "ctx" . "component" "postgres") | nindent 4 }}
+spec:
+  selector:
+    {{- include "job-radar.selectorLabels" (dict "ctx" . "component" "postgres") | nindent 4 }}
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres
+{{- end }}

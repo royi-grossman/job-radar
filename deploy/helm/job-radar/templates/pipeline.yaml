@@ -1,0 +1,26 @@
+{{- /* The relay and the classifier. */ -}}
+{{ include "job-radar.deployment" (dict
+  "ctx" .
+  "name" "relay"
+  "replicas" 1
+  "strategy" "Recreate"
+  "grace" .Values.relay.terminationGracePeriodSeconds
+  "command" (list "python" "-m" "job_radar.events.relay")
+  "uses" (list "core")
+  "db" "core"
+  "needs" (list "schema" "topics")
+  "resources" .Values.relay.resources
+) }}
+---
+{{ include "job-radar.deployment" (dict
+  "ctx" .
+  "name" "classifier"
+  "replicas" .Values.classifier.replicas
+  "strategy" "RollingUpdate"
+  "grace" .Values.classifier.terminationGracePeriodSeconds
+  "command" (list "python" "-m" "job_radar.classify.consumer")
+  "uses" (list "core")
+  "db" "core"
+  "needs" (list "schema" "topics")
+  "resources" .Values.classifier.resources
+) }}

@@ -1,0 +1,6 @@
+# The whole pipeline including polling, with the services inside the release.
+polling:
+  enabled: true
+api:
+  autoscaling:
+    enabled: true

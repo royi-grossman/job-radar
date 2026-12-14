@@ -1,0 +1,63 @@
+{{- $fn := include "job-radar.fullname" . }}
+{{- $hosts := list "localhost" $fn (printf "%s.%s" $fn .Release.Namespace) (printf "%s.%s.svc" $fn .Release.Namespace) (printf "%s.%s.svc.cluster.local" $fn .Release.Namespace) }}
+{{- /* The Service name is the Host header of in-cluster callers; nothing else is let in. */ -}}
+{{- $api := .Values.api }}
+{{- $health := dict "path" "/api/v1/health" "port" "http" "httpHeaders" (list (dict "name" "Host" "value" "localhost")) }}
+{{- $args := dict
+  "ctx" .
+  "name" "api"
+  "strategy" "RollingUpdate"
+  "grace" $api.terminationGracePeriodSeconds
+  "command" (list "uvicorn" "--factory" "job_radar.api.app:create_app" "--host" "0.0.0.0" "--port" "8000" "--timeout-graceful-shutdown" "10")
+  "uses" (list "api")
+  "db" "api"
+  "needs" (list "schema")
+  "extraEnv" (list (dict "name" "RADAR_API_ALLOWED_HOSTS" "value" (join "," (concat $hosts $api.extraAllowedHosts))))
+  "ports" (list (dict "name" "http" "containerPort" 8000))
+  "probes" (dict
+    "startupProbe" (dict "tcpSocket" (dict "port" "http") "periodSeconds" 3 "failureThreshold" 60)
+    "readinessProbe" (dict "httpGet" $health "periodSeconds" 10 "timeoutSeconds" 3 "failureThreshold" 3)
+    "livenessProbe" (dict "tcpSocket" (dict "port" "http") "periodSeconds" 20 "timeoutSeconds" 3 "failureThreshold" 3))
+  "resources" $api.resources
+}}
+{{- /* With autoscaling the HPA owns the replica count. */ -}}
+{{- if not $api.autoscaling.enabled }}{{- $_ := set $args "replicas" $api.replicas }}{{- end }}
+{{ include "job-radar.deployment" $args }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $fn }}
+  labels:
+    {{- include "job-radar.labels" (dict "ctx" . "component" "api") | nindent 4 }}
+spec:
+  type: {{ $api.service.type }}
+  selector:
+    {{- include "job-radar.selectorLabels" (dict "ctx" . "component" "api") | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ $api.service.port }}
+      targetPort: http
+{{- if $api.autoscaling.enabled }}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ $fn }}-api
+  labels:
+    {{- include "job-radar.labels" (dict "ctx" . "component" "api") | nindent 4 }}
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ $fn }}-api
+  minReplicas: {{ $api.autoscaling.minReplicas }}
+  maxReplicas: {{ $api.autoscaling.maxReplicas }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: {{ $api.autoscaling.targetCPUUtilizationPercentage }}
+{{- end }}
