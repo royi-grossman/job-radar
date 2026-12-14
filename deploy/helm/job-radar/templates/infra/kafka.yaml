@@ -23,6 +23,8 @@ spec:
       # Service links would add a KAFKA_PORT variable, which the image reads as a setting.
       enableServiceLinks: false
       securityContext:
+        seccompProfile:
+          type: RuntimeDefault
         fsGroup: 1000
       containers:
         - name: kafka

@@ -12,6 +12,9 @@ fullnameOverride: ""
 # postgres-password, core-password, api-password, s3-access-key and s3-secret-key. Without it
 # the chart creates one. A value left empty here is generated once and kept across upgrades
 # (only with infra.enabled; with your own services every value is required).
+# Tools that only render the chart (`helm template`, Argo CD) cannot see the earlier Secret and
+# would generate new passwords on every sync: use existingSecret, or give the values, there.
+# Pods do not restart by themselves when a Secret changes.
 # Passwords end up inside database URLs, so use letters and digits only.
 secrets:
   existingSecret: ""
