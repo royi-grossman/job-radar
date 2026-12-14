@@ -15,6 +15,7 @@ from job_radar.classify.models import (
     RoleFamily,
     Seniority,
 )
+from job_radar.classify.normalise import normalise
 from job_radar.classify.years import number_value
 
 __all__ = ["InvalidAnswer", "model_version", "parse_answer"]
@@ -109,6 +110,7 @@ def _quotes(data: dict[str, Any]) -> dict[str, str | None]:
 
 def _locate(fact: str, quote: str | None, posting: NormalisedPosting) -> Evidence | None:
     """Evidence for an exact, non-empty quote found in the title or else the body."""
+    quote = normalise(quote) if quote else quote
     if not quote or not quote.strip():
         return None
     for field, text in ((Field.TITLE, posting.title), (Field.BODY, posting.body_text)):
@@ -150,7 +152,8 @@ def parse_answer(raw: str, posting: NormalisedPosting, rules: Facts, model: str)
     that is not usable at all.
     """
     data = _load(raw)
-    family = _enum(RoleFamily, data.get("role_family"), "role_family")
+    given = data.get("role_family")
+    family = RoleFamily.UNKNOWN if given is None else _enum(RoleFamily, given, "role_family")
     seniority = _enum(Seniority, data.get("seniority"), "seniority")
     years = _years(data.get("min_years"))
     quotes = _quotes(data)

@@ -124,6 +124,48 @@ def test_a_hebrew_posting_keeps_its_quotes_exact() -> None:
     assert all((p.title + p.body_text).find(e.text) >= 0 for e in facts.evidence)
 
 
+def test_a_null_or_missing_family_keeps_the_rules_family() -> None:
+    p = posting("Backend Developer", UNDECIDED_BODY)
+    rules = rules_for(p)
+    for family in (None, "missing"):
+        data = json.loads(answer(role_family=family, quotes=quotes(role_family=None)))
+        if family == "missing":
+            del data["role_family"]
+        facts = parse_answer(json.dumps(data), p, rules, MODEL)
+        assert facts.role_family is RoleFamily.BACKEND
+        assert facts.method is Method.LLM
+
+
+def test_quotes_are_normalised_like_the_posting() -> None:
+    body = "We\u2019re hiring \u2014 you own services end to end."
+    p, facts = parse(
+        answer(
+            role_family="devops",
+            min_years=None,
+            quotes=quotes(seniority="We\u2019re hiring \u2014 you own services", min_years=None),
+        ),
+        body=body,
+    )
+    seniority = [e for e in facts.evidence if e.fact == "seniority"]
+    assert len(seniority) == 1
+    assert p.body_text[seniority[0].start : seniority[0].end] == seniority[0].text
+
+
+def test_a_valid_family_quote_replaces_the_rules_family() -> None:
+    p = posting("Backend Developer", UNDECIDED_BODY + "\nA frontend focused role.")
+    facts = parse_answer(
+        answer(
+            role_family="frontend",
+            min_years=None,
+            quotes=quotes(role_family="frontend focused", min_years=None),
+        ),
+        p,
+        rules_for(p),
+        MODEL,
+    )
+    assert facts.role_family is RoleFamily.FRONTEND
+
+
 def test_a_missing_family_quote_keeps_the_rules_family() -> None:
     p = posting("Backend Developer", UNDECIDED_BODY)
     rules = rules_for(p)
@@ -198,7 +240,6 @@ def test_malformed_answers_are_rejected(raw: str) -> None:
     "overrides",
     [
         {"role_family": "wizard"},
-        {"role_family": None},
         {"seniority": "principal"},
         {"min_years": 31},
         {"min_years": -1},

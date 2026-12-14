@@ -294,6 +294,47 @@ def test_the_consumer_drops_llm_facts_when_a_quote_moved(migrated_db: MigratedDb
     assert classified_events(migrated_db) == events + 1
 
 
+def test_a_second_identical_event_after_an_undecided_answer_changes_nothing(
+    migrated_db: MigratedDb,
+) -> None:
+    posting_id = add(migrated_db)
+    nothing = answer(
+        role_family="unknown",
+        seniority="unknown",
+        min_years=None,
+        quotes={"role_family": None, "seniority": None, "min_years": None},
+    )
+    run_llm(migrated_db.core, lambda _m: nothing, MODEL)
+    with Session(migrated_db.core) as session, session.begin():
+        handle(session, _event(posting_id))
+    events = classified_events(migrated_db)
+    facts = stored(migrated_db, posting_id)
+    assert facts is not None
+    assert facts.version == "rules-1"
+    with Session(migrated_db.core) as session, session.begin():
+        handle(session, _event(posting_id))
+    assert classified_events(migrated_db) == events
+    assert stored(migrated_db, posting_id) == facts
+
+
+def test_a_posting_that_changed_during_the_call_is_skipped(migrated_db: MigratedDb) -> None:
+    posting_id = add(migrated_db)
+
+    def complete(_m: list[dict[str, str]]) -> str:
+        with migrated_db.owner.begin() as conn:
+            conn.execute(
+                text("UPDATE core.posting SET body_text = body_text || ' Extra.' WHERE id = :i"),
+                {"i": posting_id},
+            )
+        return good()
+
+    counts = run_llm(migrated_db.core, complete, MODEL)
+    assert (counts.skipped, counts.decided) == (1, 0)
+    facts = stored(migrated_db, posting_id)
+    assert facts is not None
+    assert facts.method is Method.NONE
+
+
 def test_rules_that_now_decide_win_over_llm_facts(migrated_db: MigratedDb) -> None:
     posting_id = add(migrated_db)
     run_llm(migrated_db.core, lambda _m: good(), MODEL)
