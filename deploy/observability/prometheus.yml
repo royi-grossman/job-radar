@@ -1,0 +1,14 @@
+# Prometheus for local development. Nothing is scraped: the application pushes its metrics
+# over OTLP (the receiver is switched on with a command line flag in compose.yaml).
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+otlp:
+  # Dots become underscores; counters get _total and a unit gets a suffix (seconds).
+  translation_strategy: UnderscoreEscapingWithSuffixes
+
+storage:
+  tsdb:
+    # Several processes push their own samples; tolerate a little reordering.
+    out_of_order_time_window: 5m

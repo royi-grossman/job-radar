@@ -5,6 +5,13 @@
 # (several volume servers, filers and S3 gateways), or RADAR_S3_ENDPOINT points
 # at AWS S3. The application code only uses the S3 API and does not change.
 
+# Where the application sends its traces and metrics (OTLP over HTTP) when the `obs`
+# profile runs. Without the profile the names do not resolve; the exporters then rest
+# between attempts and the services run as usual.
+x-obs-env: &obs-env
+  RADAR_OTLP_TRACES_ENDPOINT: http://jaeger:4318/v1/traces
+  RADAR_OTLP_METRICS_ENDPOINT: http://prometheus:9090/api/v1/otlp/v1/metrics
+
 # Common parts of the scheduler services (profile `scheduler`, started by
 # `make scheduler-up`; `make up` starts only the infrastructure). The container
 # addresses differ from the ones in .env (127.0.0.1), so each service overrides the
@@ -26,6 +33,7 @@ x-celery-worker: &celery-worker
   # Time for a running poll to finish its warm shutdown before Docker kills it.
   stop_grace_period: 60s
   environment: &worker-env
+    <<: *obs-env
     RADAR_DB_CORE_URL: postgresql+psycopg://radar_core:${APP_CORE_PASSWORD:?set APP_CORE_PASSWORD in .env}@db:5432/${POSTGRES_DB:?set POSTGRES_DB in .env}
     RADAR_S3_ENDPOINT: http://s3:8333
     RADAR_REDIS_URL: redis://redis:6379/0
@@ -201,6 +209,7 @@ services:
     <<: *app
     command: [python, -m, job_radar.events.relay]
     environment:
+      <<: *obs-env
       RADAR_DB_CORE_URL: postgresql+psycopg://radar_core:${APP_CORE_PASSWORD:?set APP_CORE_PASSWORD in .env}@db:5432/${POSTGRES_DB:?set POSTGRES_DB in .env}
       RADAR_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
     depends_on:
@@ -214,6 +223,7 @@ services:
     <<: *app
     command: [python, -m, job_radar.classify.consumer]
     environment:
+      <<: *obs-env
       RADAR_DB_CORE_URL: postgresql+psycopg://radar_core:${APP_CORE_PASSWORD:?set APP_CORE_PASSWORD in .env}@db:5432/${POSTGRES_DB:?set POSTGRES_DB in .env}
       RADAR_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
     depends_on:
@@ -222,10 +232,96 @@ services:
       kafka:
         condition: service_healthy
 
+  # Profile `obs` (started by `make obs-up`): metrics, traces and one dashboard. The
+  # application pushes OTLP straight to Prometheus and Jaeger, so there is no collector.
+  # Open Grafana at http://127.0.0.1:3000 (it shows the dashboard, no login).
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    profiles: [obs]
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+      - --web.enable-otlp-receiver
+    environment:
+      GOMEMLIMIT: 300MiB
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./deploy/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - promdata:/prometheus
+    mem_limit: 384m
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:9090/-/ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Jaeger v2 keeps the last traces in memory; a restart starts empty.
+  jaeger:
+    image: jaegertracing/jaeger:2.23.0
+    profiles: [obs]
+    restart: unless-stopped
+    command: [--config=file:/etc/jaeger/config.yaml]
+    environment:
+      GOMEMLIMIT: 200MiB
+    ports:
+      - "127.0.0.1:16686:16686"
+      - "127.0.0.1:4318:4318"
+    volumes:
+      - ./deploy/observability/jaeger.yaml:/etc/jaeger/config.yaml:ro
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:13133/status"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Anonymous visitors are read-only viewers. Data sources and the dashboard come from
+  # files; update checks, analytics and plugin downloads are off.
+  grafana:
+    image: grafana/grafana:13.4.0
+    profiles: [obs]
+    restart: unless-stopped
+    environment:
+      GOMEMLIMIT: 300MiB
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-change-me}
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_USERS_DEFAULT_THEME: dark
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/job-radar-pipeline.json
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_LOG_LEVEL: warn
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ./deploy/observability/grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./deploy/observability/grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./deploy/observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      prometheus:
+        condition: service_healthy
+      jaeger:
+        condition: service_healthy
+    mem_limit: 384m
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3000/api/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      # The first start migrates Grafana's own database, which takes a while.
+      start_period: 120s
+
 volumes:
   pgdata:
   s3data:
   s3admin:
   kafkadata:
   techmap:
+  promdata:
 
