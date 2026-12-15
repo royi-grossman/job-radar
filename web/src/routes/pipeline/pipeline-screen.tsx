@@ -61,7 +61,7 @@ function CardTile({
           event.dataTransfer.setData("text/plain", card.id);
           event.dataTransfer.effectAllowed = "move";
         }}
-        className="surface flex cursor-grab items-start gap-3 rounded-xl p-3 active:cursor-grabbing"
+        className="surface relative cursor-grab rounded-xl p-3 active:cursor-grabbing"
       >
         <button
           type="button"
@@ -81,30 +81,34 @@ function CardTile({
               step(event.key === "ArrowRight" ? 1 : -1);
             }
           }}
-          className="flex min-w-0 flex-1 items-start gap-3 text-start"
+          className="flex w-full min-w-0 flex-col text-start"
         >
-          <CompanyLogo
-            id={card.posting.company_id}
-            name={card.posting.company_name ?? ""}
-            hasLogo={card.posting.has_logo}
-          />
-          <span className="flex min-w-0 flex-col">
-            <span dir="auto" className="line-clamp-2 text-sm font-medium">
-              {card.posting.title}
+          <span className="flex min-w-0 items-start gap-3 pe-7">
+            <CompanyLogo
+              id={card.posting.company_id}
+              name={card.posting.company_name ?? ""}
+              hasLogo={card.posting.has_logo}
+            />
+            <span className="flex min-w-0 flex-col">
+              <span dir="auto" className="line-clamp-2 text-sm font-medium">
+                {card.posting.title}
+              </span>
+              <span dir="auto" className="line-clamp-2 text-xs text-muted-foreground">
+                {company}
+              </span>
             </span>
-            <span dir="auto" className="line-clamp-2 text-xs text-muted-foreground">
-              {company}
-            </span>
-            {hasContact(card.contact) && (
-              <ContactBlock contact={card.contact} stage={card.here} variant="card" />
-            )}
           </span>
+          {hasContact(card.contact) && (
+            <ContactBlock contact={card.contact} stage={card.here} variant="card" />
+          )}
         </button>
-        <MoveMenu
-          label={t("pipeline.moveMenu", { title: card.posting.title })}
-          current={card.here}
-          onMove={onMove}
-        />
+        <div className="absolute end-2 top-2">
+          <MoveMenu
+            label={t("pipeline.moveMenu", { title: card.posting.title })}
+            current={card.here}
+            onMove={onMove}
+          />
+        </div>
       </div>
     </motion.li>
   );
