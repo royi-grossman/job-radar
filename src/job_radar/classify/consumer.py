@@ -98,6 +98,7 @@ def handle(session: Session, event: Event) -> None:
                 normalised = normalise_posting(stored.posting)
                 if _still_holds(kept, facts, normalised):
                     facts = kept
+        # Only labels the trace span; each user's verdict is computed on read.
         verdict = fit(facts, DEFAULT_PROFILE)
         seconds = time.perf_counter() - started
         span.set("outcome", verdict.value)

@@ -55,15 +55,23 @@ def test_fit_default_profile(facts: Facts, expected: Verdict) -> None:
 
 def test_fit_follows_the_profile_without_reclassifying() -> None:
     facts = make_facts(RoleFamily.QA, seniority=Seniority.ENTRY)
-    qa_profile = Profile(frozenset({RoleFamily.QA}), 2)
+    qa_profile = Profile(frozenset({RoleFamily.QA}), DEFAULT_PROFILE.seniority, 0, 2)
     assert fit(facts, DEFAULT_PROFILE) == Verdict.UNFIT
     assert fit(facts, qa_profile) == Verdict.FIT
-    assert fit(make_facts(years=4), Profile(DEFAULT_PROFILE.target_families, 5)) == Verdict.FIT
+    assert (
+        fit(
+            make_facts(years=4),
+            Profile(DEFAULT_PROFILE.target_families, DEFAULT_PROFILE.seniority, 0, 5),
+        )
+        == Verdict.FIT
+    )
 
 
 def test_from_mapping_reads_names_case_insensitively() -> None:
     profile = Profile.from_mapping({"target_families": ["Full_Stack", "QA"], "max_years": 1})
-    assert profile == Profile(frozenset({RoleFamily.FULL_STACK, RoleFamily.QA}), 1)
+    assert profile == Profile(
+        frozenset({RoleFamily.FULL_STACK, RoleFamily.QA}), DEFAULT_PROFILE.seniority, 0, 1
+    )
 
 
 def test_from_mapping_missing_keys_use_defaults() -> None:

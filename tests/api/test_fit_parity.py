@@ -20,12 +20,12 @@ from tests.conftest import MigratedDb
 
 pytestmark = pytest.mark.integration
 
-MAX_YEARS = DEFAULT_PROFILE.max_years
+MAX_YEARS = 2
 YEARS = [None, *range(MAX_YEARS + 3)]
 PROFILES = {
     "default": DEFAULT_PROFILE,
-    "one family": Profile(target_families=frozenset({RoleFamily.BACKEND}), max_years=MAX_YEARS),
-    "zero years": Profile(target_families=DEFAULT_PROFILE.target_families, max_years=0),
+    "one family": Profile(frozenset({RoleFamily.BACKEND}), DEFAULT_PROFILE.seniority, 0, MAX_YEARS),
+    "zero years": Profile(DEFAULT_PROFILE.target_families, DEFAULT_PROFILE.seniority, 0, 0),
 }
 
 
