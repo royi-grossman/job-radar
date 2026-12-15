@@ -31,7 +31,7 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from job_radar.classify.api import RoleFamily
@@ -429,3 +429,24 @@ Index(
 )
 Index("ix_company_lower_name_id", func.lower(Company.name), Company.id)
 Index("ix_source_run_board_id_started_at", SourceRun.board_id, SourceRun.started_at.desc())
+
+
+class UserProfile(Base):
+    """What one user is looking for; no row means the default profile."""
+
+    __tablename__ = "user_profile"
+    __table_args__ = (
+        CheckConstraint("min_years >= 0", name="min_years"),
+        CheckConstraint("max_years >= 0", name="max_years"),
+        CheckConstraint("max_years IS NULL OR min_years <= max_years", name="years_order"),
+        {"schema": "core"},
+    )
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("core.app_user.id", ondelete="CASCADE"), primary_key=True
+    )
+    target_families: Mapped[list[str]] = mapped_column(ARRAY(Text))
+    seniority: Mapped[list[str]] = mapped_column(ARRAY(Text))
+    min_years: Mapped[int] = mapped_column(Integer, server_default=text("0"))
+    max_years: Mapped[int | None] = mapped_column(Integer)
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now())
