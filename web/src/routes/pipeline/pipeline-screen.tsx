@@ -70,7 +70,7 @@ function CardTile({
               ? t("pipeline.cardLabelContact", {
                   title: card.posting.title,
                   company,
-                  role: card.contact.role || t("common.none"),
+                  role: card.contact.role || t("pipeline.noRole"),
                 })
               : t("pipeline.cardLabel", { title: card.posting.title, company })
           }

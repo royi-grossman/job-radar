@@ -46,6 +46,7 @@ export function ContactBlock({
           className="flex items-center gap-1 break-words text-muted-foreground"
         >
           <EyeOff aria-hidden="true" className="size-3 shrink-0" />
+          <span className="sr-only">{t("pipeline.nameHidden")}: </span>
           {contact.name}
         </span>
       )}

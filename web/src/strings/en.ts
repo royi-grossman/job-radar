@@ -338,6 +338,7 @@ export const en = {
     moveMenu: "Move {title}",
     cardLabel: "{title}, {company}",
     cardLabelContact: "{title}, {company}, contact: {role}, name hidden",
+    noRole: "role not listed",
     nameHidden: "Name hidden for privacy",
     movedAnnouncement: "{title} moved to {stage}",
     count: "{count} cards",
