@@ -1,0 +1,46 @@
+"""The user's profile: what they are looking for, which decides fit and score."""
+
+from typing import Any
+
+from fastapi import APIRouter, HTTPException
+
+from job_radar.api.deps import SessionDep, UserDep
+from job_radar.api.schemas import ProfileOut
+from job_radar.classify.api import DEFAULT_PROFILE, Profile
+from job_radar.profiles.api import load_profile, reset_profile, save_profile
+
+router = APIRouter(prefix="/api/v1")
+
+
+def _out(profile: Profile, *, is_default: bool) -> ProfileOut:
+    return ProfileOut(
+        target_families=sorted(f.value for f in profile.target_families),
+        seniority=sorted(s.value for s in profile.seniority),
+        min_years=profile.min_years,
+        max_years=profile.max_years,
+        is_default=is_default,
+    )
+
+
+@router.get("/profile", response_model=ProfileOut)
+def get_profile(session: SessionDep, user_id: UserDep) -> ProfileOut:
+    stored = load_profile(session, user_id)
+    return _out(stored or DEFAULT_PROFILE, is_default=stored is None)
+
+
+@router.put("/profile", response_model=ProfileOut)
+def put_profile(body: dict[str, Any], session: SessionDep, user_id: UserDep) -> ProfileOut:
+    """Save the profile; keys left out take the default values."""
+    try:
+        profile = Profile.from_mapping(body)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from None
+    save_profile(session, user_id, profile)
+    return _out(profile, is_default=False)
+
+
+@router.delete("/profile", response_model=ProfileOut)
+def delete_profile(session: SessionDep, user_id: UserDep) -> ProfileOut:
+    """Forget the saved profile; the default applies again."""
+    reset_profile(session, user_id)
+    return _out(DEFAULT_PROFILE, is_default=True)

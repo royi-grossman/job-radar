@@ -22,6 +22,7 @@ from job_radar.api.routes import (
     jobs,
     labels,
     pipeline,
+    profile,
     review,
     sources,
 )
@@ -103,7 +104,7 @@ def create_app(settings: ApiSettings | None = None, *, warm_logos: bool = True) 
     app.add_middleware(
         CORSMiddleware,
         allow_origins=list(settings.cors_origins),
-        allow_methods=["GET", "PUT", "POST"],
+        allow_methods=["GET", "PUT", "POST", "DELETE"],
         allow_headers=["content-type"],
     )
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(settings.allowed_hosts))
@@ -120,6 +121,7 @@ def create_app(settings: ApiSettings | None = None, *, warm_logos: bool = True) 
         sources.router,
         review.router,
         pipeline.router,
+        profile.router,
         events.router,
     )
     for router in routers:
