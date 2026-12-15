@@ -17,6 +17,7 @@ import {
   getLabelProgress,
   getNextLabel,
   getPipeline,
+  getProfile,
   getReviewBoards,
   getSources,
   listCompanies,
@@ -37,6 +38,7 @@ import type {
   LabelNext,
   LabelProgress,
   Pipeline,
+  Profile,
   ReviewBoards,
   Sources,
 } from "./types";
@@ -89,6 +91,14 @@ export function useCompaniesList(
     initialPageParam: null as string | null,
     getNextPageParam: (last: CompaniesPage) => last.next_cursor,
   }) as UseInfiniteQueryResult<InfiniteData<CompaniesPage, string | null>, ApiError>;
+}
+
+export function useProfile(): UseQueryResult<Profile, ApiError> {
+  const { api } = useServices();
+  return useQuery<Profile, ApiError>({
+    queryKey: queryKeys.profile(),
+    queryFn: ({ signal }) => getProfile(api, signal),
+  });
 }
 
 export function useNextLabel(): UseQueryResult<LabelNext | null, ApiError> {

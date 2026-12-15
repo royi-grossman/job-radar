@@ -8,8 +8,9 @@ from typing import Annotated
 from fastapi import Depends, Request
 from sqlalchemy.orm import Session
 
-from job_radar.classify.api import DEFAULT_PROFILE, Profile
+from job_radar.classify.api import Profile
 from job_radar.companies.api import LogoIndex
+from job_radar.profiles.api import effective_profile
 from job_radar.score.api import DEFAULT_WEIGHTS, ScoreWeights
 
 __all__ = [
@@ -57,12 +58,12 @@ def current_user(request: Request) -> int:
 
 
 UserDep = Annotated[int, Depends(current_user)]
+SessionDep = Annotated[Session, Depends(get_session, scope="function")]
 
 
-def current_profile(user_id: UserDep) -> Profile:
-    """What this user is looking for (one place to change when profiles are stored)."""
-    del user_id
-    return DEFAULT_PROFILE
+def current_profile(session: SessionDep, user_id: UserDep) -> Profile:
+    """What this user is looking for: their stored profile, else the default (one query)."""
+    return effective_profile(session, user_id)
 
 
 def current_weights(user_id: UserDep) -> ScoreWeights:
@@ -86,6 +87,5 @@ def local_data_dir(request: Request) -> Path:
 LogosDep = Annotated[LogoIndex, Depends(logo_index)]
 LocalDataDep = Annotated[Path, Depends(local_data_dir)]
 ClockDep = Annotated[datetime, Depends(clock)]
-SessionDep = Annotated[Session, Depends(get_session, scope="function")]
 ProfileDep = Annotated[Profile, Depends(current_profile)]
 WeightsDep = Annotated[ScoreWeights, Depends(current_weights)]

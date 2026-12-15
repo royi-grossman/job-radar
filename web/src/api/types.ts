@@ -13,6 +13,9 @@ export type DashboardCharts = Schemas["DashboardCharts"];
 export type JobInsights = Schemas["JobInsights"];
 export type ModelInsight = Schemas["ModelInsight"];
 export type Pipeline = Schemas["Pipeline"];
+export type Profile = Schemas["ProfileOut"];
+/** What the profile form sends; the same four fields, without `is_default`. */
+export type ProfileBody = Omit<Profile, "is_default">;
 export type PipelineCard = Schemas["PipelineCard"];
 export type ReviewBoard = Schemas["ReviewBoard"];
 export type ReviewBoards = Schemas["ReviewBoards"];

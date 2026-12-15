@@ -1582,6 +1582,53 @@
         "title": "PipelineQuota",
         "type": "object"
       },
+      "ProfileOut": {
+        "description": "What the user is looking for, and whether that is the built-in default.",
+        "properties": {
+          "is_default": {
+            "title": "Is Default",
+            "type": "boolean"
+          },
+          "max_years": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Years"
+          },
+          "min_years": {
+            "title": "Min Years",
+            "type": "integer"
+          },
+          "seniority": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Seniority",
+            "type": "array"
+          },
+          "target_families": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Target Families",
+            "type": "array"
+          }
+        },
+        "required": [
+          "target_families",
+          "seniority",
+          "min_years",
+          "max_years",
+          "is_default"
+        ],
+        "title": "ProfileOut",
+        "type": "object"
+      },
       "ReviewBoard": {
         "properties": {
           "ats": {
@@ -3064,6 +3111,80 @@
           }
         },
         "summary": "Get Pipeline"
+      }
+    },
+    "/api/v1/profile": {
+      "delete": {
+        "description": "Forget the saved profile; the default applies again.",
+        "operationId": "delete_profile_api_v1_profile_delete",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Delete Profile"
+      },
+      "get": {
+        "operationId": "get_profile_api_v1_profile_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Profile"
+      },
+      "put": {
+        "description": "Save the profile; keys left out take the default values.",
+        "operationId": "put_profile_api_v1_profile_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Profile"
       }
     },
     "/api/v1/review/boards": {

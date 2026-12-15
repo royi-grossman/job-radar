@@ -90,7 +90,10 @@ def test_hebrew_full_stack_example_end_to_end() -> None:
 def test_junior_data_engineer_fit_depends_on_profile() -> None:
     facts = run_chain(PostingForClassify("Junior Data Engineer", ""), [RulesStage()])
     assert fit(facts, DEFAULT_PROFILE) == Verdict.UNFIT
-    assert fit(facts, Profile(frozenset({RoleFamily.DATA}), 2)) == Verdict.FIT
+    assert (
+        fit(facts, Profile(frozenset({RoleFamily.DATA}), DEFAULT_PROFILE.seniority, 0, 2))
+        == Verdict.FIT
+    )
 
 
 def test_evidence_text_equals_the_normalised_field_slice() -> None:

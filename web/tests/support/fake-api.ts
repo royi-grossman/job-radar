@@ -81,6 +81,13 @@ export function createFakeApi(routes: Record<string, Handler> = {}): FakeApi {
       "GET /api/v1/sources": () => sources(),
       "GET /api/v1/review/boards": () => ({ items: [], total: 0 }),
       "GET /api/v1/pipeline": () => pipeline(),
+      "GET /api/v1/profile": () => ({
+        target_families: ["backend", "frontend", "full_stack", "generic", "software_engineer"],
+        seniority: ["entry"],
+        min_years: 0,
+        max_years: 2,
+        is_default: true,
+      }),
       "GET /api/v1/labels/next": () => noContent(),
       "GET /api/v1/labels/progress": () => labelProgress(),
       ...routes,

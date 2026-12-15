@@ -11,7 +11,7 @@ from sqlalchemy.engine import Row
 from sqlalchemy.orm import Session
 
 from job_radar.api.jobs_sql import ISRAEL_TZ, posting_rows
-from job_radar.classify.api import DEFAULT_PROFILE, RoleFamily, Verdict
+from job_radar.classify.api import RoleFamily, Verdict
 from job_radar.db.api import AppUser, Ats, AtsBoard, BoardStatus, Company, RunStatus, SourceRun
 from job_radar.mcp.models import (
     BoardOut,
@@ -25,6 +25,7 @@ from job_radar.mcp.models import (
     SourceHealth,
     SystemHealth,
 )
+from job_radar.profiles.api import effective_profile
 from job_radar.score.api import DEFAULT_WEIGHTS
 
 MAX_LIMIT: Final = 50
@@ -90,7 +91,8 @@ def _posting(row: Row[Any]) -> PostingOut:
 
 def search_postings(session: Session, user_id: int, now: datetime, query: Search) -> SearchResult:
     """Open Israel postings matching ``query``: one count and one page, two statements."""
-    rows_of = posting_rows(user_id, DEFAULT_PROFILE, DEFAULT_WEIGHTS, now).subquery
+    profile = effective_profile(session, user_id)
+    rows_of = posting_rows(user_id, profile, DEFAULT_WEIGHTS, now).subquery
     jobs = rows_of.c
     opened_at = func.coalesce(jobs.published_at, jobs.first_seen_at)
     opened_on = cast(func.timezone(literal(ISRAEL_TZ, type_=Text), opened_at), Date)

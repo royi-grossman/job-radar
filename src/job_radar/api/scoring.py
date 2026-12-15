@@ -19,6 +19,7 @@ from sqlalchemy import (
     and_,
     case,
     cast,
+    false,
     func,
     literal,
     null,
@@ -60,7 +61,6 @@ __all__ = [
 Sql = Any
 
 _SECONDS_PER_DAY: Final = 86400.0
-_SENIOR_LEVELS: Final = (Seniority.SENIOR.value, Seniority.MID.value)
 
 
 @dataclass(slots=True, frozen=True)
@@ -119,13 +119,24 @@ def fit_sql(columns: FactsColumns, profile: Profile) -> ColumnElement[str]:
     seniority = func.coalesce(columns.seniority, _text(Seniority.UNKNOWN.value))
     years = cast(columns.min_years, Integer)
     targets = sorted(f.value for f in profile.target_families)
+    accepted = sorted(level.value for level in profile.seniority)
+    unfit = _text(Verdict.UNFIT.value)
+    too_many_years = (
+        false()
+        if profile.max_years is None
+        else and_(years.is_not(None), years > profile.max_years)
+    )
     return case(
-        (seniority.in_(_SENIOR_LEVELS), _text(Verdict.UNFIT.value)),
-        (and_(years.is_not(None), years > profile.max_years), _text(Verdict.UNFIT.value)),
-        (family == RoleFamily.UNKNOWN.value, _text(Verdict.UNKNOWN.value)),
-        (family.not_in(targets), _text(Verdict.UNFIT.value)),
         (
-            or_(years.is_not(None), seniority == Seniority.ENTRY.value),
+            and_(seniority != Seniority.UNKNOWN.value, seniority.not_in(accepted)),
+            unfit,
+        ),
+        (too_many_years, unfit),
+        (and_(years.is_not(None), years < profile.min_years), unfit),
+        (family == RoleFamily.UNKNOWN.value, _text(Verdict.UNKNOWN.value)),
+        (family.not_in(targets), unfit),
+        (
+            or_(years.is_not(None), seniority != Seniority.UNKNOWN.value),
             _text(Verdict.FIT.value),
         ),
         else_=_text(Verdict.UNKNOWN.value),

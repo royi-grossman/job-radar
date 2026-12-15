@@ -416,3 +416,13 @@ class PipelineQuota(BaseModel):
 class Pipeline(BaseModel):
     cards: list[PipelineCard]
     quota: PipelineQuota
+
+
+class ProfileOut(BaseModel):
+    """What the user is looking for, and whether that is the built-in default."""
+
+    target_families: list[str]
+    seniority: list[str]
+    min_years: int
+    max_years: int | None
+    is_default: bool

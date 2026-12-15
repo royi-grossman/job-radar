@@ -15,6 +15,8 @@ import type {
   LabelNext,
   LabelProgress,
   Pipeline,
+  Profile,
+  ProfileBody,
   ReviewBoards,
   Sources,
   WatchResult,
@@ -103,6 +105,20 @@ export async function getNextLabel(
   const request = api.GET("/api/v1/labels/next", { signal });
   const data = await call<LabelNext | undefined>(request, signal);
   return data ?? null;
+}
+
+export function getProfile(api: ApiClient, signal?: AbortSignal): Promise<Profile> {
+  return call(api.GET("/api/v1/profile", { signal }), signal);
+}
+
+export function putProfile(api: ApiClient, body: ProfileBody): Promise<Profile> {
+  return call(api.PUT("/api/v1/profile", { body }));
+}
+
+export function deleteProfile(api: ApiClient): Promise<Profile> {
+  // The API refuses a write that is not sent as JSON, even one without a body.
+  const headers = { "Content-Type": "application/json" };
+  return call(api.DELETE("/api/v1/profile", { headers }));
 }
 
 export function getLabelProgress(api: ApiClient, signal?: AbortSignal): Promise<LabelProgress> {

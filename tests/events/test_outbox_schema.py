@@ -38,6 +38,7 @@ EXPECTED_TABLES: dict[str, set[str]] = {
         "golden_label",
         "posting_embedding",
         "profile_embedding",
+        "user_profile",
     },
     "ops": {"source_cursor", "source_run", "outbox", "processed_event"},
     "pii": set(),

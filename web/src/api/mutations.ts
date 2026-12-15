@@ -11,7 +11,15 @@ import { toast } from "sonner";
 import { useServices } from "../services";
 import { t, tNode } from "../strings/t";
 import type { ApiError } from "./client";
-import { putBoardDecision, putCompanyWatch, putJobWatch, putLabel, skipLabel } from "./endpoints";
+import {
+  deleteProfile,
+  putBoardDecision,
+  putCompanyWatch,
+  putJobWatch,
+  putLabel,
+  putProfile,
+  skipLabel,
+} from "./endpoints";
 import { queryKeys } from "./query-keys";
 import type {
   BoardDecision,
@@ -23,6 +31,8 @@ import type {
   JobsPage,
   LabelBody,
   LabelProgress,
+  Profile,
+  ProfileBody,
   ReviewBoards,
   WatchResult,
 } from "./types";
@@ -173,6 +183,38 @@ export function useSkipLabel(): UseMutationResult<LabelProgress, ApiError, numbe
   return useMutation<LabelProgress, ApiError, number>({
     mutationFn: (postingId) => skipLabel(api, postingId),
     onSuccess: () => afterLabel(client),
+  });
+}
+
+/** Fit and score depend on the profile, so everything that shows them is fetched again. */
+function afterProfile(client: QueryClient, profile: Profile): Promise<unknown> {
+  client.setQueryData<Profile>(queryKeys.profile(), profile);
+  return Promise.all(
+    [
+      queryKeys.jobsAll(),
+      queryKeys.jobAll(),
+      queryKeys.dashboard(),
+      queryKeys.charts(),
+      queryKeys.label(),
+    ].map((queryKey) => client.invalidateQueries({ queryKey })),
+  );
+}
+
+export function useSaveProfile(): UseMutationResult<Profile, ApiError, ProfileBody> {
+  const { api } = useServices();
+  const client = useQueryClient();
+  return useMutation<Profile, ApiError, ProfileBody>({
+    mutationFn: (body) => putProfile(api, body),
+    onSuccess: (profile) => afterProfile(client, profile),
+  });
+}
+
+export function useResetProfile(): UseMutationResult<Profile, ApiError, void> {
+  const { api } = useServices();
+  const client = useQueryClient();
+  return useMutation<Profile, ApiError, void>({
+    mutationFn: () => deleteProfile(api),
+    onSuccess: (profile) => afterProfile(client, profile),
   });
 }
 

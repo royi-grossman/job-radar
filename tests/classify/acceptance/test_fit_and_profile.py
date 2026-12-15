@@ -67,19 +67,19 @@ def test_changing_the_profile_changes_the_verdict_without_reclassifying() -> Non
 
 
 def test_max_years_is_inclusive_and_configurable() -> None:
-    profile = Profile(target_families=frozenset({F.BACKEND}), max_years=5)
+    profile = Profile(frozenset({F.BACKEND}), DEFAULT_PROFILE.seniority, 0, 5)
     assert fit(facts(F.BACKEND, 5, S.UNKNOWN), profile) is V.FIT
     assert fit(facts(F.BACKEND, 6, S.UNKNOWN), profile) is V.UNFIT
     assert fit(facts(F.BACKEND, 3, S.UNKNOWN), DEFAULT_PROFILE) is V.UNFIT
 
 
 def test_other_can_be_a_target() -> None:
-    profile = Profile(target_families=frozenset({F.OTHER}), max_years=2)
+    profile = Profile(frozenset({F.OTHER}), DEFAULT_PROFILE.seniority, 0, 2)
     assert fit(facts(F.OTHER, None, S.ENTRY), profile) is V.FIT
 
 
 def test_senior_stays_unfit_under_any_profile() -> None:
-    profile = Profile(target_families=frozenset(F) - {F.UNKNOWN}, max_years=15)
+    profile = Profile(frozenset(F) - {F.UNKNOWN}, DEFAULT_PROFILE.seniority, 0, 15)
     assert fit(facts(F.BACKEND, 0, S.SENIOR), profile) is V.UNFIT
 
 
@@ -185,7 +185,6 @@ def test_profile_from_mapping_takes_defaults_for_missing_keys() -> None:
         {"max_years": "2"},
         {"max_years": 2.5},
         {"max_years": 2.0},
-        {"max_years": None},
         {"max_years": True},
         {"max_years": False},
     ],
