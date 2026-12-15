@@ -337,10 +337,20 @@ export const en = {
     moveTo: "Move to",
     moveMenu: "Move {title}",
     cardLabel: "{title}, {company}",
+    cardLabelContact: "{title}, {company}, contact: {role}, name hidden",
+    noRole: "role not listed",
+    nameHidden: "Name hidden for privacy",
     movedAnnouncement: "{title} moved to {stage}",
     count: "{count} cards",
     updated: "Updated",
     quotaDone: "Today's quota is used.",
+  },
+  contactLabel: {
+    saved: "Reach out to",
+    contacted: "Reached out to",
+    applied: "Your contact",
+    interview: "Your contact",
+    offer: "Your contact",
   },
   stage: {
     saved: "Saved",
@@ -405,5 +415,7 @@ export const en = {
     pickFamily: "Pick at least one role family.",
     pickSeniority: "Pick at least one seniority.",
     yearsOrder: "Maximum years must not be below minimum years.",
+    yearsWhole: "Enter a whole number from 0 to 100.",
+    minYearsPlaceholder: "0",
   },
 } as const;

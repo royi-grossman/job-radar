@@ -29,12 +29,13 @@ export interface LiveController {
   dispose(): void;
 }
 
-type Target = "jobs" | "dashboard" | "companies";
+type Target = "jobs" | "dashboard" | "companies" | "profile";
 
 const TARGET_KEYS = {
   jobs: queryKeys.jobsAll,
   dashboard: queryKeys.dashboard,
   companies: queryKeys.companiesAll,
+  profile: queryKeys.profile,
 } as const;
 
 export function createLiveController({ queryClient, feed }: LiveControllerOptions): LiveController {

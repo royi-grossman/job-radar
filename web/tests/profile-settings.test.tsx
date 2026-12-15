@@ -27,7 +27,7 @@ test("the profile form shows the stored profile and saves what was changed", asy
   expect(await screen.findByRole("checkbox", { name: "Senior" })).toBeChecked();
   expect(screen.getByRole("checkbox", { name: "Backend" })).toBeChecked();
   expect(screen.getByRole("checkbox", { name: "Frontend" })).not.toBeChecked();
-  expect(screen.getByRole("spinbutton", { name: "Maximum years" })).toHaveValue(null);
+  expect(screen.getByRole("textbox", { name: "Maximum years" })).toHaveValue("");
 
   await user.click(screen.getByRole("checkbox", { name: "Mid" }));
   await user.click(screen.getByRole("button", { name: "Save" }));
@@ -47,7 +47,7 @@ test("saving needs a role family and a sensible year range", async () => {
   await user.click(await screen.findByRole("checkbox", { name: "Backend" }));
   expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
   await user.click(screen.getByRole("checkbox", { name: "Backend" }));
-  await user.type(screen.getByRole("spinbutton", { name: "Maximum years" }), "1");
+  await user.type(screen.getByRole("textbox", { name: "Maximum years" }), "1");
   expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
   expect(api.callsTo(PUT)).toHaveLength(0);
 });

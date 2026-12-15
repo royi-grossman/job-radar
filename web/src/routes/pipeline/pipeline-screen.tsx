@@ -16,6 +16,7 @@ import { jerusalemDay } from "../../lib/format";
 import { loadPipelineLocal, type PipelineLocal, savePipelineLocal } from "../../lib/pipeline-store";
 import { isWebUrl } from "../../lib/url";
 import { t, tValue } from "../../strings/t";
+import { ContactBlock, hasContact } from "./contact-block";
 
 type Stage = PipelineCard["stage"];
 
@@ -60,11 +61,19 @@ function CardTile({
           event.dataTransfer.setData("text/plain", card.id);
           event.dataTransfer.effectAllowed = "move";
         }}
-        className="surface flex cursor-grab items-start gap-3 rounded-xl p-3 active:cursor-grabbing"
+        className="surface relative cursor-grab rounded-xl p-3 active:cursor-grabbing"
       >
         <button
           type="button"
-          aria-label={t("pipeline.cardLabel", { title: card.posting.title, company })}
+          aria-label={
+            hasContact(card.contact)
+              ? t("pipeline.cardLabelContact", {
+                  title: card.posting.title,
+                  company,
+                  role: card.contact.role || t("pipeline.noRole"),
+                })
+              : t("pipeline.cardLabel", { title: card.posting.title, company })
+          }
           onClick={onOpen}
           onKeyDown={(event) => {
             if (event.altKey && (event.key === "ArrowRight" || event.key === "ArrowLeft")) {
@@ -72,39 +81,34 @@ function CardTile({
               step(event.key === "ArrowRight" ? 1 : -1);
             }
           }}
-          className="flex min-w-0 flex-1 items-start gap-3 text-start"
+          className="flex w-full min-w-0 flex-col text-start"
         >
-          <CompanyLogo
-            id={card.posting.company_id}
-            name={card.posting.company_name ?? ""}
-            hasLogo={card.posting.has_logo}
-          />
-          <span className="flex min-w-0 flex-col">
-            <span dir="auto" className="line-clamp-2 text-sm font-medium">
-              {card.posting.title}
-            </span>
-            <span dir="auto" className="line-clamp-2 text-xs text-muted-foreground">
-              {company}
-            </span>
-            {card.contact?.name && (
-              <span className="mt-1.5 flex flex-col text-xs">
-                <span dir="auto" className="font-medium break-words">
-                  {card.contact.name}
-                </span>
-                {card.contact.role && (
-                  <span dir="auto" className="line-clamp-2 break-words text-muted-foreground">
-                    {card.contact.role}
-                  </span>
-                )}
+          <span className="flex min-w-0 items-start gap-3 pe-7">
+            <CompanyLogo
+              id={card.posting.company_id}
+              name={card.posting.company_name ?? ""}
+              hasLogo={card.posting.has_logo}
+            />
+            <span className="flex min-w-0 flex-col">
+              <span dir="auto" className="line-clamp-2 text-sm font-medium">
+                {card.posting.title}
               </span>
-            )}
+              <span dir="auto" className="line-clamp-2 text-xs text-muted-foreground">
+                {company}
+              </span>
+            </span>
           </span>
+          {hasContact(card.contact) && (
+            <ContactBlock contact={card.contact} stage={card.here} variant="card" />
+          )}
         </button>
-        <MoveMenu
-          label={t("pipeline.moveMenu", { title: card.posting.title })}
-          current={card.here}
-          onMove={onMove}
-        />
+        <div className="absolute end-2 top-2">
+          <MoveMenu
+            label={t("pipeline.moveMenu", { title: card.posting.title })}
+            current={card.here}
+            onMove={onMove}
+          />
+        </div>
       </div>
     </motion.li>
   );
@@ -298,21 +302,21 @@ function CardPanel({
               ))}
             </ol>
             <section className="flex flex-col gap-2">
-              <h3 className="font-semibold">{t("pipeline.contact")}</h3>
-              {card.contact?.name || card.contact?.role ? (
-                <div className="surface flex items-center gap-3 rounded-xl p-3">
-                  <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent text-primary">
-                    <UserRound aria-hidden="true" className="size-5" />
-                  </span>
-                  <p dir="auto" className="flex flex-col">
-                    <span className="font-medium">{card.contact.name}</span>
-                    {card.contact.role && (
-                      <span className="text-sm text-muted-foreground">{card.contact.role}</span>
-                    )}
-                  </p>
-                </div>
+              {hasContact(card.contact) ? (
+                <>
+                  <h3 className="font-semibold">{tValue("contactLabel", card.here)}</h3>
+                  <div className="surface flex items-center gap-3 rounded-xl p-3">
+                    <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent text-primary">
+                      <UserRound aria-hidden="true" className="size-5" />
+                    </span>
+                    <ContactBlock contact={card.contact} stage={card.here} variant="panel" />
+                  </div>
+                </>
               ) : (
-                <p className="text-sm text-muted-foreground">{t("pipeline.noContact")}</p>
+                <>
+                  <h3 className="font-semibold">{t("pipeline.contact")}</h3>
+                  <p className="text-sm text-muted-foreground">{t("pipeline.noContact")}</p>
+                </>
               )}
             </section>
             <section className="flex flex-col gap-2">

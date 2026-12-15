@@ -107,6 +107,13 @@ class EventHub:
             except RuntimeError:  # that loop is already closed
                 self.unsubscribe(queue)
 
+    def publish_local(self, topic: str, data: dict[str, Any]) -> None:
+        """Send an event to this process's open streams only; it does not go through Kafka.
+
+        Safe to call from any thread.
+        """
+        self._dispatch(StreamEvent(topic, data))
+
     def _handle(self, msg: Message, names: dict[str, str]) -> None:
         try:
             payload = json.loads(msg.value() or b"")

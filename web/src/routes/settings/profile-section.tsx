@@ -15,6 +15,9 @@ const FAMILIES = (Object.keys(en.roleFamily) as RoleFamily[]).filter(
   (family) => family !== "unknown",
 );
 const LEVELS = ["entry", "mid", "senior"] as const;
+const NOT_DIGIT = /\D/g;
+const WHOLE = /^\d{1,3}$/;
+const MAX_YEARS = 100;
 const CHECK = "flex cursor-pointer items-center gap-2 text-sm";
 
 function toggle(values: readonly string[], value: string, on: boolean): string[] {
@@ -33,18 +36,25 @@ function ProfileForm({ profile }: { profile: Profile }) {
     profile.max_years === null ? "" : String(profile.max_years),
   );
 
+  const minOk = WHOLE.test(minYears) || minYears === "";
+  const maxOk = WHOLE.test(maxYears) || maxYears === "";
   const min = minYears === "" ? 0 : Number(minYears);
   const max = maxYears === "" ? null : Number(maxYears);
-  const validYears =
-    Number.isInteger(min) && min >= 0 && (max === null || (Number.isInteger(max) && max >= min));
+  const minProblem = minOk && min <= MAX_YEARS ? null : t("settings.yearsWhole");
+  const maxProblem = maxOk && (max ?? 0) <= MAX_YEARS ? null : t("settings.yearsWhole");
+  const orderProblem =
+    minProblem === null && maxProblem === null && max !== null && max < min
+      ? t("settings.yearsOrder")
+      : null;
   let problem: string | null = null;
   if (families.length === 0) {
     problem = t("settings.pickFamily");
   } else if (levels.length === 0) {
     problem = t("settings.pickSeniority");
-  } else if (!validYears) {
-    problem = t("settings.yearsOrder");
+  } else if (minProblem !== null || maxProblem !== null || orderProblem !== null) {
+    problem = minProblem ?? maxProblem ?? orderProblem;
   }
+  const isYearsProblem = problem !== null && problem === (minProblem ?? maxProblem ?? orderProblem);
   const busy = save.isPending || reset.isPending;
 
   const submit = (event: FormEvent) => {
@@ -102,26 +112,44 @@ function ProfileForm({ profile }: { profile: Profile }) {
         <label className="flex flex-col gap-1 text-sm font-medium">
           {t("settings.minYears")}
           <Input
-            type="number"
-            min={0}
+            type="text"
+            inputMode="numeric"
             value={minYears}
-            onChange={(event) => setMinYears(event.target.value)}
+            placeholder={t("settings.minYearsPlaceholder")}
+            aria-invalid={minProblem !== null}
+            aria-describedby={minProblem !== null ? "min-years-problem" : undefined}
+            onChange={(event) => setMinYears(event.target.value.replace(NOT_DIGIT, ""))}
             className="w-28"
           />
         </label>
         <label className="flex flex-col gap-1 text-sm font-medium">
           {t("settings.maxYears")}
           <Input
-            type="number"
-            min={0}
+            type="text"
+            inputMode="numeric"
             value={maxYears}
             placeholder={t("settings.noMaxYears")}
-            onChange={(event) => setMaxYears(event.target.value)}
+            aria-invalid={maxProblem !== null}
+            aria-describedby={maxProblem !== null ? "max-years-problem" : undefined}
+            onChange={(event) => setMaxYears(event.target.value.replace(NOT_DIGIT, ""))}
             className="w-28"
           />
         </label>
       </div>
-      {problem !== null && <p className="text-sm text-destructive">{problem}</p>}
+      <div aria-live="polite" className="flex flex-col gap-1">
+        {minProblem !== null && (
+          <p id="min-years-problem" className="text-sm text-destructive">
+            {minProblem}
+          </p>
+        )}
+        {maxProblem !== null && (
+          <p id="max-years-problem" className="text-sm text-destructive">
+            {maxProblem}
+          </p>
+        )}
+        {orderProblem !== null && <p className="text-sm text-destructive">{orderProblem}</p>}
+      </div>
+      {problem !== null && !isYearsProblem && <p className="text-sm text-destructive">{problem}</p>}
       <div className="flex items-center gap-3">
         <Button type="submit" disabled={busy || problem !== null}>
           {t("settings.save")}
