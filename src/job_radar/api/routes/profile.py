@@ -7,7 +7,7 @@ from fastapi import APIRouter, HTTPException
 from job_radar.api.deps import SessionDep, UserDep
 from job_radar.api.schemas import ProfileOut
 from job_radar.classify.api import DEFAULT_PROFILE, Profile
-from job_radar.profiles.api import load_profile, reset_profile, save_profile
+from job_radar.profiles.api import effective_profile, reset_profile, save_profile
 
 router = APIRouter(prefix="/api/v1")
 
@@ -24,8 +24,8 @@ def _out(profile: Profile, *, is_default: bool) -> ProfileOut:
 
 @router.get("/profile", response_model=ProfileOut)
 def get_profile(session: SessionDep, user_id: UserDep) -> ProfileOut:
-    stored = load_profile(session, user_id)
-    return _out(stored or DEFAULT_PROFILE, is_default=stored is None)
+    profile = effective_profile(session, user_id)
+    return _out(profile, is_default=profile is DEFAULT_PROFILE)
 
 
 @router.put("/profile", response_model=ProfileOut)

@@ -181,6 +181,16 @@ def test_each_user_has_their_own_row(api: Api) -> None:
     )
 
 
+def test_a_stored_row_that_is_not_valid_falls_back_to_the_default(api: Api) -> None:
+    api.seed.run(
+        "INSERT INTO core.user_profile (user_id, target_families, seniority) "
+        "VALUES (:u, ARRAY['no_such_family'], ARRAY['mid'])",
+        u=api.user_id,
+    )
+    assert api.get("/profile") == DEFAULT_BODY
+    assert api.client.get("/api/v1/jobs").status_code == 200
+
+
 def test_the_verdict_and_score_in_the_jobs_list_follow_the_profile(api: Api) -> None:
     posting = _senior_posting(api)
     (before,) = api.jobs(tab="all")["items"]

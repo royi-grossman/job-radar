@@ -1,5 +1,7 @@
 """Reading and storing a user's profile. The functions never commit; the caller's session does."""
 
+import logging
+
 from sqlalchemy import bindparam, delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
@@ -8,6 +10,8 @@ from job_radar.classify.api import DEFAULT_PROFILE, Profile, RoleFamily, Seniori
 from job_radar.db.api import UserProfile
 
 __all__ = ["effective_profile", "load_profile", "reset_profile", "save_profile"]
+
+log = logging.getLogger(__name__)
 
 _LOAD = select(
     UserProfile.target_families,
@@ -32,8 +36,16 @@ def load_profile(session: Session, user_id: int) -> Profile | None:
 
 
 def effective_profile(session: Session, user_id: int) -> Profile:
-    """The stored profile, or the default one."""
-    return load_profile(session, user_id) or DEFAULT_PROFILE
+    """The stored profile, or the default one.
+
+    A stored row that no longer makes a valid profile (an unknown family or level, say) is
+    logged and replaced by the default, so one bad row cannot break every screen.
+    """
+    try:
+        return load_profile(session, user_id) or DEFAULT_PROFILE
+    except ValueError:
+        log.warning("stored profile of user %d is not valid; using the default", user_id)
+        return DEFAULT_PROFILE
 
 
 def save_profile(session: Session, user_id: int, profile: Profile) -> None:
