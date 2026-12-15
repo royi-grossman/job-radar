@@ -4,6 +4,7 @@ import { Card } from "../../components/card";
 import { PageHeader } from "../../components/page-header";
 import { applyTheme, loadTheme, saveTheme, type Theme } from "../../lib/theme";
 import { t } from "../../strings/t";
+import { ProfileSection } from "./profile-section";
 
 const THEMES = [
   ["dark", "settings.dark", Moon],
@@ -45,6 +46,9 @@ export function SettingsScreen() {
           ))}
         </div>
       </Card>
+      <div className="mt-4">
+        <ProfileSection />
+      </div>
     </>
   );
 }

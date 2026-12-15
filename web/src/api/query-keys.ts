@@ -18,6 +18,7 @@ export const queryKeys = {
   reviewBoards: () => ["review-boards"] as const,
   pipeline: () => ["pipeline"] as const,
   feedSeed: () => ["feed-seed"] as const,
+  profile: () => ["profile"] as const,
   label: () => ["label"] as const,
   labelNext: () => ["label", "next"] as const,
   labelProgress: () => ["label", "progress"] as const,
