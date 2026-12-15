@@ -254,3 +254,20 @@ test("a discovered posting enters the feed and changes chip once classified", as
   );
   expect(screen.getAllByTestId("feed-item")).toHaveLength(1);
 });
+
+test("a profile change marks jobs, dashboard, companies and the profile stale", () => {
+  expect(handleLiveEvent("profile.changed", "{}")).toEqual([
+    { type: "stale", target: "jobs" },
+    { type: "stale", target: "dashboard" },
+    { type: "stale", target: "companies" },
+    { type: "stale", target: "profile" },
+  ]);
+  expect(handleLiveEvent("profile.changed", "{oops")).toEqual([{ type: "malformed" }]);
+});
+
+test("a profile change refreshes the profile query along with the other screens", () => {
+  const { controller, invalidated } = controllerWithSpies();
+  controller.onEvent("profile.changed", "{}");
+  vi.advanceTimersByTime(20_000);
+  expect(invalidated()).toEqual(["companies", "dashboard", "jobs", "profile"]);
+});
