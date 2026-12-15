@@ -48,7 +48,8 @@ export function tValue(
     | "sourceName"
     | "runStatus"
     | "companySize"
-    | "stage",
+    | "stage"
+    | "contactLabel",
   value: string,
 ): string {
   const table: Readonly<Record<string, string>> = en[group];
