@@ -106,3 +106,9 @@ def test_profile_rejects_unknown_keys() -> None:
     assert Profile.from_mapping({"max_years": 1}).target_families == (
         DEFAULT_PROFILE.target_families
     )
+
+
+@pytest.mark.parametrize("key", ["min_years", "max_years"])
+def test_years_beyond_a_sane_limit_are_rejected(key: str) -> None:
+    with pytest.raises(ValueError, match="at most 100"):
+        Profile.from_mapping({key: 10**10})

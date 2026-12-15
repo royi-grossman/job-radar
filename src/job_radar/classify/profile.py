@@ -86,17 +86,22 @@ def _parse_seniority(value: object) -> frozenset[Seniority]:
     return frozenset(levels)
 
 
+MAX_YEARS = 100
+
+
 def _parse_years(name: str, value: object) -> int:
-    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
-        raise ValueError(f"{name} must be a non-negative integer, got {value!r}")
+    if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= MAX_YEARS:
+        raise ValueError(f"{name} must be a non-negative integer (at most 100), got {value!r}")
     return value
 
 
 def _parse_max_years(value: object) -> int | None:
     if value is None:
         return None
-    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
-        raise ValueError(f"max_years must be a non-negative integer or null, got {value!r}")
+    if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= MAX_YEARS:
+        raise ValueError(
+            f"max_years must be a non-negative integer or null (at most 100), got {value!r}"
+        )
     return value
 
 
