@@ -155,7 +155,7 @@ function Posting({ job, onSelect }: { job: JobDrawer; onSelect?: (postingId: num
               <li key={factor.factor} data-testid="score-factor" className="flex flex-col gap-1">
                 <span className="flex items-baseline gap-3">
                   <span className="font-medium">{tValue("factors", factor.factor)}</span>
-                  <span className="tabular-nums">{factor.points}</span>
+                  <span className="tabular-nums">{Math.round(factor.points)}</span>
                   <span dir="auto" className="truncate text-muted-foreground">
                     {factor.reason}
                   </span>

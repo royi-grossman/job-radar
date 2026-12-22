@@ -146,7 +146,7 @@ test("the drawer shows links and each score factor", async () => {
       score_breakdown: {
         total: 47,
         factors: [
-          { factor: "freshness", points: 7, reason: "seen today" },
+          { factor: "freshness", points: 7.47, reason: "seen today" },
           { factor: "moon_phase", points: 40, reason: "waxing" },
         ],
       },
@@ -164,6 +164,7 @@ test("the drawer shows links and each score factor", async () => {
   const factors = within(dialog).getAllByTestId("score-factor");
   expect(factors[0]).toHaveTextContent("Freshness");
   expect(factors[0]).toHaveTextContent("seen today");
+  expect(factors[0]).not.toHaveTextContent("7.47");
   expect(factors[1]).toHaveTextContent("moon_phase");
   expect(factors[1]).toHaveTextContent("40");
 });
