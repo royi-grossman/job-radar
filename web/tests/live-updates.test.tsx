@@ -249,7 +249,7 @@ test("a discovered posting enters the feed and changes chip once classified", as
   expect(item).toHaveTextContent("Fresh posting");
   expect(item).toHaveTextContent("Acme");
   expect(within(item).getByTestId("ats-badge")).toHaveTextContent("Greenhouse");
-  expect(within(item).getByTestId("verdict-chip")).toHaveTextContent("Unclassified");
+  expect(within(item).getByTestId("verdict-chip")).toHaveTextContent("Checking…");
 
   classified = true;
   act(() => events.current().emit("posting.classified", { posting_id: 7 }));

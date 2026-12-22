@@ -50,7 +50,7 @@ export const en = {
     fit: "Fit",
     unknown: "Unclear",
     unfit: "Not a fit",
-    unclassified: "Unclassified",
+    checking: "Checking…",
     needsLook: "Needs a look",
   },
   roleFamily: {
