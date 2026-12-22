@@ -736,6 +736,8 @@ export interface components {
          * @description Everything about one posting, scored at ``as_of``.
          */
         JobDrawer: {
+            /** Abroad */
+            abroad: boolean;
             /** Apply Url */
             apply_url: string | null;
             /**
@@ -806,6 +808,8 @@ export interface components {
          * @description One posting in a list (and the top of the drawer).
          */
         JobRow: {
+            /** Abroad */
+            abroad: boolean;
             /** Ats */
             ats: string | null;
             /** Closed */

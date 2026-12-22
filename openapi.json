@@ -747,6 +747,10 @@
       "JobDrawer": {
         "description": "Everything about one posting, scored at ``as_of``.",
         "properties": {
+          "abroad": {
+            "title": "Abroad",
+            "type": "boolean"
+          },
           "apply_url": {
             "anyOf": [
               {
@@ -959,6 +963,7 @@
           "title",
           "company",
           "location",
+          "abroad",
           "ats",
           "url",
           "first_seen_at",
@@ -1017,6 +1022,10 @@
       "JobRow": {
         "description": "One posting in a list (and the top of the drawer).",
         "properties": {
+          "abroad": {
+            "title": "Abroad",
+            "type": "boolean"
+          },
           "ats": {
             "anyOf": [
               {
@@ -1152,6 +1161,7 @@
           "title",
           "company",
           "location",
+          "abroad",
           "ats",
           "url",
           "first_seen_at",

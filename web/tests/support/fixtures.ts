@@ -23,6 +23,7 @@ export function jobRow(overrides: Partial<JobRow> = {}): JobRow {
     title: "Backend Developer",
     company: { id: 10, name: "Acme" },
     location: "Tel Aviv",
+    abroad: false,
     ats: "greenhouse",
     url: "https://jobs.example/1",
     first_seen_at: "2026-12-13T08:00:00Z",

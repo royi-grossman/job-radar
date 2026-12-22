@@ -52,6 +52,7 @@ class JobRow(BaseModel):
     title: str
     company: CompanyRef | None
     location: str
+    abroad: bool
     ats: str | None
     url: str
     first_seen_at: Moment
