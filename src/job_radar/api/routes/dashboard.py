@@ -28,6 +28,7 @@ router = APIRouter(prefix="/api/v1")
 
 ISRAEL: Final = ZoneInfo(ISRAEL_TZ)
 DAYS: Final = 30
+WEEK: Final = 7
 TOP_COMPANIES: Final = 8
 SOFTWARE_FAMILIES: Final = frozenset(
     {
@@ -67,21 +68,33 @@ def get_dashboard(
     weights: WeightsDep,
     now: ClockDep,
 ) -> Dashboard:
-    """Totals for the top of the dashboard; "today" is the Israel calendar day."""
+    """Totals for the top of the dashboard.
+
+    "Today" is the Israel calendar day and "this week" is it and the six before it. Both leave out
+    the postings a board already had when it was first read.
+    """
     as_of = now
     jobs = posting_rows(user_id, profile, weights, as_of).subquery.c
-    today = session.execute(
+    open_row = (~jobs.closed) & jobs.in_israel.is_(True)
+    first_day = as_of.astimezone(ISRAEL).date() - timedelta(days=WEEK - 1)
+    week_start = datetime.combine(first_day, time.min, tzinfo=ISRAEL)
+    is_fit = jobs.verdict == Verdict.FIT.value
+    counts = session.execute(
         select(
             func.count().filter(jobs.new_today),
-            func.count().filter(jobs.new_today & (jobs.verdict == Verdict.FIT.value)),
+            func.count().filter(jobs.new_today & is_fit),
+            func.count().filter(open_row & ~jobs.first_sync & (jobs.first_seen_at >= week_start)),
+            func.count().filter(open_row & is_fit),
         )
     ).one()
     return Dashboard(
         companies=session.scalar(_COMPANIES) or 0,
         approved_boards=session.scalar(_APPROVED_BOARDS) or 0,
         open_israel_postings=session.scalar(_OPEN_ISRAEL) or 0,
-        new_today=today[0],
-        fit_today=today[1],
+        new_today=counts[0],
+        fit_today=counts[1],
+        new_this_week=counts[2],
+        fit_open=counts[3],
         as_of=as_of,
     )
 

@@ -532,8 +532,16 @@
             "title": "Companies",
             "type": "integer"
           },
+          "fit_open": {
+            "title": "Fit Open",
+            "type": "integer"
+          },
           "fit_today": {
             "title": "Fit Today",
+            "type": "integer"
+          },
+          "new_this_week": {
+            "title": "New This Week",
             "type": "integer"
           },
           "new_today": {
@@ -551,6 +559,8 @@
           "open_israel_postings",
           "new_today",
           "fit_today",
+          "new_this_week",
+          "fit_open",
           "as_of"
         ],
         "title": "Dashboard",
@@ -2544,7 +2554,7 @@
     },
     "/api/v1/dashboard": {
       "get": {
-        "description": "Totals for the top of the dashboard; \"today\" is the Israel calendar day.",
+        "description": "Totals for the top of the dashboard.\n\n\"Today\" is the Israel calendar day and \"this week\" is it and the six before it. Both leave out\nthe postings a board already had when it was first read.",
         "operationId": "get_dashboard_api_v1_dashboard_get",
         "responses": {
           "200": {

@@ -92,6 +92,8 @@ export function dashboard(overrides: Partial<Dashboard> = {}): Dashboard {
     open_israel_postings: 0,
     new_today: 0,
     fit_today: 0,
+    new_this_week: 0,
+    fit_open: 0,
     as_of: AS_OF,
     ...overrides,
   };

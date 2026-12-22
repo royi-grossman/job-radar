@@ -136,7 +136,10 @@ export interface paths {
         };
         /**
          * Get Dashboard
-         * @description Totals for the top of the dashboard; "today" is the Israel calendar day.
+         * @description Totals for the top of the dashboard.
+         *
+         *     "Today" is the Israel calendar day and "this week" is it and the six before it. Both leave out
+         *     the postings a board already had when it was first read.
          */
         get: operations["get_dashboard_api_v1_dashboard_get"];
         put?: never;
@@ -642,8 +645,12 @@ export interface components {
             as_of: string;
             /** Companies */
             companies: number;
+            /** Fit Open */
+            fit_open: number;
             /** Fit Today */
             fit_today: number;
+            /** New This Week */
+            new_this_week: number;
             /** New Today */
             new_today: number;
             /** Open Israel Postings */
