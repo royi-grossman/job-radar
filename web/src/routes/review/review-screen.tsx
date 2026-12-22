@@ -77,7 +77,11 @@ function Pair({ board }: { board: ReviewBoard }) {
             size="xl"
           />
           <div className="flex min-w-0 flex-col gap-1">
-            <p data-testid="review-company" dir="auto" className="truncate text-xl font-semibold">
+            <p
+              data-testid="review-company"
+              dir="auto"
+              className="max-w-full self-start truncate text-xl font-semibold"
+            >
               {board.company_name}
             </p>
             {website && isWebUrl(website) && (
@@ -147,8 +151,10 @@ function Queue({
                 hasLogo={item.has_logo}
                 size="sm"
               />
-              <span dir="auto" className="min-w-0 flex-1 truncate text-sm font-medium">
-                {item.company_name}
+              <span className="flex min-w-0 flex-1">
+                <span dir="auto" className="truncate text-sm font-medium">
+                  {item.company_name}
+                </span>
               </span>
               <span className="text-xs text-muted-foreground">{tValue("ats", item.ats)}</span>
             </button>

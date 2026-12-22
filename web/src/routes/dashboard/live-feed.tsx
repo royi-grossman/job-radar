@@ -46,10 +46,13 @@ export function LiveFeed({
             >
               <CompanyLogo id={posting.company?.id} name={posting.company?.name ?? ""} />
               <span className="flex min-w-0 flex-1 flex-col">
-                <span dir="auto" className="truncate font-medium">
+                <span dir="auto" className="max-w-full self-start truncate font-medium">
                   {posting.title}
                 </span>
-                <span dir="auto" className="truncate text-sm text-muted-foreground">
+                <span
+                  dir="auto"
+                  className="max-w-full self-start truncate text-sm text-muted-foreground"
+                >
                   {posting.company?.name ?? t("common.none")}
                 </span>
               </span>

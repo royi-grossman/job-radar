@@ -111,10 +111,13 @@ export function SimilarRoles({
                   hasLogo={item.has_logo}
                 />
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span dir="auto" className="truncate text-sm font-medium">
+                  <span dir="auto" className="max-w-full self-start truncate text-sm font-medium">
                     {item.title}
                   </span>
-                  <span dir="auto" className="truncate text-xs text-muted-foreground">
+                  <span
+                    dir="auto"
+                    className="max-w-full self-start truncate text-xs text-muted-foreground"
+                  >
                     {item.company_name}
                   </span>
                 </span>

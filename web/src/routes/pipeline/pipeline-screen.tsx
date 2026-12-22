@@ -90,10 +90,10 @@ function CardTile({
               hasLogo={card.posting.has_logo}
             />
             <span className="flex min-w-0 flex-col">
-              <span dir="auto" className="line-clamp-2 text-sm font-medium">
+              <span dir="auto" className="line-clamp-2 self-start text-sm font-medium">
                 {card.posting.title}
               </span>
-              <span dir="auto" className="line-clamp-2 text-xs text-muted-foreground">
+              <span dir="auto" className="line-clamp-2 self-start text-xs text-muted-foreground">
                 {company}
               </span>
             </span>
