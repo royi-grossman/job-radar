@@ -83,6 +83,9 @@ scheduler-down:
 classify-up:
 	$(COMPOSE) --profile scheduler up -d --build relay classifier
 
+classify-missing:
+	uv run job-radar classify-missing
+
 classify-down:
 	$(COMPOSE) --profile scheduler stop relay classifier
 	$(COMPOSE) --profile scheduler rm -f relay classifier
@@ -137,4 +140,4 @@ web-e2e:
 types: openapi
 	cd web && npm run gen
 
-.PHONY: install lint format type test check up down migrate init-storage init-events redrive mcp embed classify-llm scheduler-up scheduler-down classify-up classify-down obs-up obs-down scheduler-restart scheduler-logs api openapi web-install web web-build web-check web-e2e types
+.PHONY: install lint format type test check up down migrate init-storage init-events redrive mcp embed classify-llm scheduler-up scheduler-down classify-up classify-down classify-missing obs-up obs-down scheduler-restart scheduler-logs api openapi web-install web web-build web-check web-e2e types

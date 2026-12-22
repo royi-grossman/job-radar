@@ -3,11 +3,11 @@
 from datetime import timedelta
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from job_radar.db.api import Outbox, Posting, PostingSourceRow, SourceRun
-from job_radar.postings.api import PollResponse, record_poll
+from job_radar.db.api import Outbox, Posting, PostingFacts, PostingSourceRow, SourceRun
+from job_radar.postings.api import PollResponse, announce_unclassified, record_poll
 from job_radar.rawstore.api import LocalRawStore
 from tests.postings.unit.helpers import T0, golden_rows, job, make_board, ok
 
@@ -93,6 +93,38 @@ def test_no_event_for_a_stored_row_that_only_now_gets_its_golden_posting(
     assert (summary.new, summary.discovered) == (1, (golden["2"].id,))
     assert golden["1"].first_seen_at == T0  # the golden row exists and is linked
     assert [e.key for e in _events(session, "posting.discovered")] == [str(golden["2"].id)]
+
+
+def test_unclassified_open_postings_are_announced_as_replays(
+    session: Session, raw_store: LocalRawStore
+) -> None:
+    board = make_board(session)
+    jobs = [job(n, location=ABROAD) for n in (1, 2, 3)]
+    record_poll(session, raw_store, board.id, ok(*jobs), T0)
+    golden = golden_rows(session)
+    session.execute(delete(Outbox))
+    golden["2"].closed_at = T1
+    session.add(
+        PostingFacts(
+            posting_id=golden["3"].id,
+            role_family="backend",
+            seniority="mid",
+            method="rules",
+            rules_version="rules-1",
+            evidence=[],
+        )
+    )
+    session.flush()
+    assert announce_unclassified(session) == 1
+    [event] = _events(session, "posting.discovered")
+    assert event.payload == {
+        "v": 1,
+        "replay": True,
+        "posting_id": golden["1"].id,
+        "company_id": board.company_id,
+        "board_id": board.id,
+        "source_key": "greenhouse",
+    }
 
 
 def test_every_run_writes_one_source_run_event(session: Session, raw_store: LocalRawStore) -> None:
