@@ -1,4 +1,4 @@
-import type { QueryClient } from "@tanstack/react-query";
+import type { QueryClient, QueryKey } from "@tanstack/react-query";
 import { queryKeys } from "../api/query-keys";
 import { handleLiveEvent } from "./events";
 import type { FeedStore } from "./feed";
@@ -31,12 +31,13 @@ export interface LiveController {
 
 type Target = "jobs" | "dashboard" | "companies" | "profile";
 
-const TARGET_KEYS = {
-  jobs: queryKeys.jobsAll,
-  dashboard: queryKeys.dashboard,
-  companies: queryKeys.companiesAll,
-  profile: queryKeys.profile,
-} as const;
+/** The queries each target covers; the cards and charts share numbers, so they refetch together. */
+const TARGET_KEYS: Record<Target, readonly QueryKey[]> = {
+  jobs: [queryKeys.jobsAll()],
+  dashboard: [queryKeys.dashboard(), queryKeys.charts()],
+  companies: [queryKeys.companiesAll()],
+  profile: [queryKeys.profile()],
+};
 
 export function createLiveController({ queryClient, feed }: LiveControllerOptions): LiveController {
   const pending = new Map<Target, { timer: ReturnType<typeof setTimeout>; since: number }>();
@@ -68,7 +69,9 @@ export function createLiveController({ queryClient, feed }: LiveControllerOption
     clearTimeout(current?.timer);
     const refetch = () => {
       pending.delete(target);
-      void queryClient.invalidateQueries({ queryKey: TARGET_KEYS[target]() });
+      for (const queryKey of TARGET_KEYS[target]) {
+        void queryClient.invalidateQueries({ queryKey });
+      }
     };
     const timer = setTimeout(refetch, Math.min(DEBOUNCE_MS, since + MAX_WAIT_MS - now));
     pending.set(target, { timer, since });
@@ -101,6 +104,7 @@ export function createLiveController({ queryClient, feed }: LiveControllerOption
         queryKeys.jobsAll(),
         queryKeys.companiesAll(),
         queryKeys.dashboard(),
+        queryKeys.charts(),
         queryKeys.feedSeed(),
       ]) {
         void queryClient.invalidateQueries({ queryKey });
