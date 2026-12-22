@@ -13,6 +13,7 @@ export const en = {
     sources: "Sources",
     review: "Board check",
     pipeline: "Applications",
+    dataGroup: "Behind the scenes",
     reviewCount: "{count} boards waiting for a check",
   },
   live: {
