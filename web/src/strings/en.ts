@@ -12,8 +12,8 @@ export const en = {
     settings: "Settings",
     sources: "Sources",
     review: "Review",
-    pipeline: "Pipeline",
     reviewCount: "{count} boards waiting for review",
+    pipeline: "Applications",
   },
   live: {
     live: "Live updates: connected",
@@ -311,7 +311,7 @@ export const en = {
     conflict: "This board was already decided or cannot be approved without its token.",
   },
   pipeline: {
-    title: "Pipeline",
+    title: "Applications",
     subtitle: "Roles you are working on, from saved to offer.",
     quota: "Messages today",
     quotaLabel: "{used} of {limit} messages sent today",
