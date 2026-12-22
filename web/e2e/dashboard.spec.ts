@@ -7,8 +7,8 @@ test("the dashboard shows the seeded numbers, feed and top companies", async ({ 
   const counts = {
     "New this week": "8",
     "Fit for you": "5",
-    "Open postings in Israel": "9",
-    "Approved boards": "4",
+    "Jobs found": "9",
+    "Job boards followed": "4",
     "Companies tracked": "6",
   };
   for (const [label, value] of Object.entries(counts)) {

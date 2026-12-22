@@ -19,8 +19,8 @@ test("the five counts come from the dashboard endpoint", async () => {
   const cards = [
     ["new_this_week", "New this week", "3"],
     ["fit_open", "Fit for you", "1"],
-    ["open_israel_postings", "Open postings in Israel", "1,234"],
-    ["approved_boards", "Approved boards", "56"],
+    ["open_israel_postings", "Jobs found", "1,234"],
+    ["approved_boards", "Job boards followed", "56"],
     ["companies", "Companies tracked", "789"],
   ] as const;
   for (const [field, label, value] of cards) {

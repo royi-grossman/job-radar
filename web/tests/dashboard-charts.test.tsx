@@ -42,12 +42,12 @@ test("the funnel shows the numbers the server counted", async () => {
   renderApp({ path: "/", api });
   const funnel = await screen.findByRole("list", { name: "Relevance funnel" });
   const stages = within(funnel).getAllByTestId("funnel-stage");
-  expect(stages[0]).toHaveTextContent("Open in Israel");
+  expect(stages[0]).toHaveTextContent("Jobs found");
   expect(stages[0]).toHaveTextContent("80");
   expect(stages[1]).toHaveTextContent("Software roles");
   expect(stages[1]).toHaveTextContent("20");
   expect(stages[1]).toHaveTextContent("25%");
-  expect(stages[2]).toHaveTextContent("Matches");
+  expect(stages[2]).toHaveTextContent("Fit or unclear");
   expect(stages[2]).toHaveTextContent("9");
 });
 
