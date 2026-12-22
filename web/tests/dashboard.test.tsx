@@ -8,8 +8,8 @@ test("the five counts come from the dashboard endpoint", async () => {
   const api = createFakeApi({
     "GET /api/v1/dashboard": () =>
       dashboard({
-        new_today: 3,
-        fit_today: 1,
+        new_this_week: 3,
+        fit_open: 1,
         open_israel_postings: 1234,
         approved_boards: 56,
         companies: 789,
@@ -17,8 +17,8 @@ test("the five counts come from the dashboard endpoint", async () => {
   });
   renderApp({ path: "/", api });
   const cards = [
-    ["new_today", "New today", "3"],
-    ["fit_today", "Fit today", "1"],
+    ["new_this_week", "New this week", "3"],
+    ["fit_open", "Fit for you", "1"],
     ["open_israel_postings", "Open postings in Israel", "1,234"],
     ["approved_boards", "Approved boards", "56"],
     ["companies", "Companies tracked", "789"],

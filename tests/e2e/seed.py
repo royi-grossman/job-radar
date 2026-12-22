@@ -108,7 +108,8 @@ def seed_database(engine: Engine, techmap: Path) -> None:
         lumen, lever, CV_MATCH_TITLE,
         family="frontend", years=1, seen=moment, phrase="1 year of experience",
     )  # fmt: skip
-    posting(lumen, lever, "DevOps Engineer", family="devops", seen=days_ago(4))
+    # Older than a week, so "New this week" differs from "Jobs found".
+    posting(lumen, lever, "DevOps Engineer", family="devops", seen=days_ago(10))
     posting(lumen, lever, "QA Engineer", family="qa", seen=moment)
     posting(
         quartz, comeet, HEBREW_TITLE,

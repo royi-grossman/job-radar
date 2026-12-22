@@ -6,7 +6,7 @@ export function CountCard(props: {
   label: string;
   value: number;
   icon: LucideIcon;
-  /** Shown beside a zero, so an empty day still reads as intended. */
+  /** Shown beside a zero, so an empty count still reads as intended. */
   zeroHint?: string;
 }) {
   const { icon: Icon } = props;
