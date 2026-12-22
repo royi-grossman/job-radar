@@ -24,7 +24,7 @@ def _events(session: Session, topic: str) -> list[Outbox]:
     return list(session.scalars(stmt))
 
 
-def test_discovered_once_per_new_israeli_posting_with_the_four_fields(
+def test_discovered_once_per_new_posting_with_the_four_fields_and_abroad_as_a_replay(
     session: Session, raw_store: LocalRawStore
 ) -> None:
     board = make_board(session)
@@ -39,7 +39,11 @@ def test_discovered_once_per_new_israeli_posting_with_the_four_fields(
     expected = (golden["1"].id, golden["3"].id)
     assert summary.discovered == expected
     events = _events(session, "posting.discovered")
-    assert [event.key for event in events] == [str(posting_id) for posting_id in expected]
+    assert [(event.key, event.payload["replay"]) for event in events] == [
+        (str(golden["1"].id), False),
+        (str(golden["3"].id), False),
+        (str(golden["2"].id), True),
+    ]
     assert events[0].payload == {
         "v": 1,
         "replay": False,
