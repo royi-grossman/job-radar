@@ -145,6 +145,7 @@ export function toJobsQuery(search: JobsSearch): JobsQuery {
   return compact<JobsQuery>({ ...filters, tab: tab ?? "for_me", company_id: company });
 }
 
+/** The API query for the companies view: those with the most open roles first. */
 export function toCompaniesQuery(search: CompaniesSearch): CompaniesQuery {
-  return compact<CompaniesQuery>({ ...search });
+  return compact<CompaniesQuery>({ ...search, sort: "roles" });
 }

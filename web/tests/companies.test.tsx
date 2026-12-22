@@ -26,6 +26,17 @@ test("typing sends one search after the pause", async () => {
   expect(router.state.location.search).toMatchObject({ q: "wix" });
 });
 
+test("the companies with the most open roles are asked for first", async () => {
+  const api = apiWith();
+  renderApp({ path: "/companies", api });
+  await screen.findByTestId("company-row");
+  expect(api.callsTo(LIST)[0]?.query.get("sort")).toBe("roles");
+  expect(screen.getByRole("columnheader", { name: "Open roles" })).toHaveAttribute(
+    "aria-sort",
+    "descending",
+  );
+});
+
 test("the filters go to the URL and the request", async () => {
   const api = apiWith();
   const { router, user } = renderApp({ path: "/companies", api });

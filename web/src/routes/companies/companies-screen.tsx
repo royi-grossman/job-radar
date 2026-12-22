@@ -140,6 +140,7 @@ export function CompaniesScreen() {
     {
       id: "postings",
       header: t("companies.columnPostings"),
+      sorted: "descending",
       cell: (row) =>
         row.open_israel_postings > 0 ? (
           <Link
