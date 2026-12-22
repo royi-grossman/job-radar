@@ -37,7 +37,9 @@ export interface paths {
         };
         /**
          * List Companies
-         * @description Companies by name (case-insensitive), with their approved boards and open postings.
+         * @description Companies with their approved boards and open postings.
+         *
+         *     Sorted by name (case-insensitive), or by most open postings first and then by name.
          */
         get: operations["list_companies_api_v1_companies_get"];
         put?: never;
@@ -624,6 +626,11 @@ export interface components {
             /** Watched */
             watched: boolean;
         };
+        /**
+         * CompanySort
+         * @enum {string}
+         */
+        CompanySort: "name" | "roles";
         /** Dashboard */
         Dashboard: {
             /** Approved Boards */
@@ -1221,6 +1228,7 @@ export interface operations {
                 ats?: components["schemas"]["Ats"][] | null;
                 size?: string[] | null;
                 category?: string[] | null;
+                sort?: components["schemas"]["CompanySort"];
                 limit?: number;
                 cursor?: string | null;
             };

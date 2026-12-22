@@ -11,7 +11,7 @@ from typing import Final
 __all__ = ["Cursor", "CursorError", "decode", "encode"]
 
 MAX_LENGTH: Final = 1000
-_SORTS: Final = frozenset({"score", "date", "company", "name"})
+_SORTS: Final = frozenset({"score", "date", "company", "name", "roles"})
 _ORDERS: Final = frozenset({"asc", "desc"})
 
 

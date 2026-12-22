@@ -509,6 +509,14 @@
         "title": "CompanyRow",
         "type": "object"
       },
+      "CompanySort": {
+        "enum": [
+          "name",
+          "roles"
+        ],
+        "title": "CompanySort",
+        "type": "string"
+      },
       "Dashboard": {
         "properties": {
           "approved_boards": {
@@ -2210,7 +2218,7 @@
     },
     "/api/v1/companies": {
       "get": {
-        "description": "Companies by name (case-insensitive), with their approved boards and open postings.",
+        "description": "Companies with their approved boards and open postings.\n\nSorted by name (case-insensitive), or by most open postings first and then by name.",
         "operationId": "list_companies_api_v1_companies_get",
         "parameters": [
           {
@@ -2319,6 +2327,15 @@
                 }
               ],
               "title": "Category"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/CompanySort",
+              "default": "name"
             }
           },
           {

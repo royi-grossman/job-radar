@@ -173,6 +173,11 @@ class CompanyRow(BaseModel):
     watched: bool
 
 
+class CompanySort(StrEnum):
+    NAME = "name"
+    ROLES = "roles"
+
+
 class CompaniesPage(BaseModel):
     items: list[CompanyRow]
     next_cursor: str | None
