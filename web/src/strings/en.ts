@@ -148,7 +148,6 @@ export const en = {
     classifiedAt: "Classified",
     notClassified: "Not classified yet",
     score: "Score",
-    notScored: "Not scored yet: {factors}",
     text: "Posting text",
     evidence: "Evidence",
     noEvidence: "No evidence recorded.",

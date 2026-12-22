@@ -85,12 +85,13 @@ test("a posting opens with its score breakdown and evidence, and closes again", 
   await expect(row(page, TITLES.cvMatch)).toBeVisible();
 });
 
-test("a posting without a CV match says the factor is not scored", async ({ page }) => {
+test("a posting without a CV match lists no line for it", async ({ page }) => {
   await page.goto("/jobs");
   await row(page, TITLES.junior).click();
   const drawer = page.getByRole("dialog");
   await expect(drawer.getByRole("heading", { name: TITLES.junior })).toBeVisible();
-  await expect(drawer.getByText(/Not scored yet:.*CV match/)).toBeVisible();
+  await expect(drawer.getByTestId("score-factor").filter({ hasText: "Verdict" })).toBeVisible();
+  await expect(drawer.getByText("CV match", { exact: true })).toHaveCount(0);
 });
 
 test("a Hebrew title is displayed right to left", async ({ page }) => {

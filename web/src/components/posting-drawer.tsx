@@ -81,8 +81,10 @@ function Posting({ job, onSelect }: { job: JobDrawer; onSelect?: (postingId: num
     () => splitSegments(title, buildMarks(title, "title", job.evidence)),
     [title, job.evidence],
   );
-  const scored = job.score_breakdown.factors.filter((factor) => factor.points !== 0);
-  const unscored = job.score_breakdown.factors.filter((factor) => factor.points === 0);
+  // The verdict always counts, also when it gives no points; the others only when they added any.
+  const scored = job.score_breakdown.factors.filter(
+    (factor) => factor.points !== 0 || factor.factor === "verdict",
+  );
   const maxPoints = Math.max(1, ...scored.map((factor) => factor.points));
   const bodyMarks = useMemo(() => buildMarks(body, "body", job.evidence), [body, job.evidence]);
 
@@ -161,13 +163,6 @@ function Posting({ job, onSelect }: { job: JobDrawer; onSelect?: (postingId: num
                 <ScoreBar value={factor.points} max={maxPoints} hideValue />
               </li>
             ))}
-            {unscored.length > 0 && (
-              <li data-testid="unscored-factors" className="text-xs text-muted-foreground">
-                {t("drawer.notScored", {
-                  factors: unscored.map((factor) => tValue("factors", factor.factor)).join(", "),
-                })}
-              </li>
-            )}
           </ul>
         </div>
       </section>
