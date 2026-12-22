@@ -196,12 +196,8 @@ export const en = {
     category: "Category",
     columnSize: "Size",
     columnCategory: "Category",
-    coverage: "Coverage",
-    coverageBoard: "Approved board",
-    coverageCareers: "Careers page only",
-    coverageNone: "No source yet",
-    coverageSummary: "{count} companies, {changed} changed in the last 7 days",
-    coverageTotal: "{count} companies",
+    subtitle:
+      "{count} companies, the ones hiring now first. Star a company to see its roles in your Watchlist.",
     openJobs: "Open postings of {name}",
   },
   company: {

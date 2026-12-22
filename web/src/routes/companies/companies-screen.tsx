@@ -21,7 +21,6 @@ import {
   parseCompaniesSearch,
   toCompaniesQuery,
 } from "../search";
-import { CoverageBar } from "./coverage-bar";
 
 const SEARCH_DELAY_MS = 250;
 const rowId = (row: CompanyRow) => row.id;
@@ -166,24 +165,9 @@ export function CompaniesScreen() {
         title={t("companies.title")}
         subtitle={
           summary.data &&
-          t(
-            summary.data.changed_last_7_days > 0
-              ? "companies.coverageSummary"
-              : "companies.coverageTotal",
-            {
-              count: summary.data.total.toLocaleString("en-US"),
-              changed: summary.data.changed_last_7_days,
-            },
-          )
+          t("companies.subtitle", { count: summary.data.total.toLocaleString("en-US") })
         }
       />
-      {summary.data && (
-        <CoverageBar
-          summary={summary.data}
-          boardSelected={search.has_boards ?? false}
-          onToggleBoard={() => change({ has_boards: search.has_boards ? undefined : true })}
-        />
-      )}
       <div className="surface flex flex-wrap items-center gap-x-6 gap-y-2.5 rounded-xl px-4 py-3 text-sm">
         <Input
           type="search"

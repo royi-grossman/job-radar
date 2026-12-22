@@ -118,13 +118,12 @@ test("sizes show as employee ranges and empty counts are muted", async () => {
   expect(within(sizes).getByRole("checkbox", { name: "1,001+" })).toBeInTheDocument();
 });
 
-test("every coverage part fills the bar in proportion", async () => {
+test("the subtitle says how many companies there are and how they are ordered", async () => {
   const api = apiWith({
-    "GET /api/v1/companies/summary": () =>
-      companiesSummary({ total: 100, coverage: { board: 2, careers_only: 18, none: 80 } }),
+    "GET /api/v1/companies/summary": () => companiesSummary({ total: 1234 }),
   });
   renderApp({ path: "/companies", api });
-  const section = await screen.findByRole("region", { name: "Coverage" });
-  const parts = section.querySelectorAll<HTMLElement>("div[aria-hidden='true'] > span");
-  expect(Array.from(parts, (part) => part.style.flex)).toEqual(["2 1 0%", "18 1 0%", "80 1 0%"]);
+  expect(
+    await screen.findByText(/^1,234 companies, the ones hiring now first\./),
+  ).toBeInTheDocument();
 });
