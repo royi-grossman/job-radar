@@ -37,15 +37,15 @@ test("the charts show their numbers as text", async () => {
 test("the funnel shows the numbers the server counted", async () => {
   const api = createFakeApi({
     "GET /api/v1/dashboard/charts": () =>
-      dashboardCharts({ funnel: { open: 80, software: 20, matches: 9 } }),
+      dashboardCharts({ funnel: { open: 8000, software: 2000, matches: 9 } }),
   });
   renderApp({ path: "/", api });
   const funnel = await screen.findByRole("list", { name: "Relevance funnel" });
   const stages = within(funnel).getAllByTestId("funnel-stage");
   expect(stages[0]).toHaveTextContent("Jobs found");
-  expect(stages[0]).toHaveTextContent("80");
+  expect(stages[0]).toHaveTextContent("8,000");
   expect(stages[1]).toHaveTextContent("Software roles");
-  expect(stages[1]).toHaveTextContent("20");
+  expect(stages[1]).toHaveTextContent("2,000");
   expect(stages[1]).toHaveTextContent("25%");
   expect(stages[2]).toHaveTextContent("Fit or unclear");
   expect(stages[2]).toHaveTextContent("9");
