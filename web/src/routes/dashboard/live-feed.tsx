@@ -1,5 +1,6 @@
 import { motion, useReducedMotion } from "motion/react";
 import { useSyncExternalStore } from "react";
+import { AbroadBadge } from "../../components/abroad-badge";
 import { AtsBadge } from "../../components/ats-badge";
 import { CompanyLogo } from "../../components/company-logo";
 import { Skeleton } from "../../components/ui/skeleton";
@@ -52,6 +53,7 @@ export function LiveFeed({
                   {posting.company?.name ?? t("common.none")}
                 </span>
               </span>
+              {posting.abroad && <AbroadBadge />}
               <AtsBadge ats={posting.ats} />
               <VerdictChip
                 verdict={posting.verdict}

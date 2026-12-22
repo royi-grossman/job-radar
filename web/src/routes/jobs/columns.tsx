@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { JobRow, Order, Sort } from "../../api/types";
+import { AbroadBadge } from "../../components/abroad-badge";
 import { AtsBadge } from "../../components/ats-badge";
 import { CompanyLogo } from "../../components/company-logo";
 import { ScoreBar } from "../../components/score-ring";
@@ -61,6 +62,7 @@ export function jobColumns(
           <span dir="auto" className="truncate">
             {row.title}
           </span>
+          {row.abroad && <AbroadBadge />}
           {row.closed && <Badge data-testid="closed-chip">{t("jobs.closed")}</Badge>}
         </span>
       ),

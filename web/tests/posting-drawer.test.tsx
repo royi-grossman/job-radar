@@ -168,6 +168,15 @@ test("the drawer shows links and each score factor", async () => {
   expect(factors[1]).toHaveTextContent("40");
 });
 
+test.each([true, false])("a posting with abroad %s is tagged only when true", async (abroad) => {
+  const api = apiWith(() => jobDrawer({ abroad }), { abroad });
+  const { dialog } = await openDrawer(api);
+  await within(dialog).findByTestId("drawer-title");
+  const chips = abroad ? 1 : 0;
+  expect(within(dialog).queryAllByTestId("abroad-chip")).toHaveLength(chips);
+  expect(within(screen.getByTestId("job-row")).queryAllByTestId("abroad-chip")).toHaveLength(chips);
+});
+
 test("a posting without facts is not classified yet", async () => {
   const facts = {
     facts_missing: true,

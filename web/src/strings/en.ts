@@ -31,6 +31,7 @@ export const en = {
     close: "Close",
     none: "—",
     newToday: "New today",
+    abroad: "Abroad",
     back: "Back",
     open: "Open",
     copy: "Copy",

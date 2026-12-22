@@ -7,6 +7,7 @@ import { formatDateTime } from "../lib/format";
 import { buildMarks, splitSegments } from "../lib/text";
 import { isWebUrl } from "../lib/url";
 import { t, tValue } from "../strings/t";
+import { AbroadBadge } from "./abroad-badge";
 import { AtsBadge } from "./ats-badge";
 import { CompanyLogo } from "./company-logo";
 import { ErrorBanner } from "./error-banner";
@@ -118,6 +119,7 @@ function Posting({ job, onSelect }: { job: JobDrawer; onSelect?: (postingId: num
               {job.department}
             </span>
           )}
+          {job.abroad && <AbroadBadge />}
           <AtsBadge ats={job.ats} />
           {job.closed && <Badge data-testid="closed-chip">{t("jobs.closed")}</Badge>}
         </div>

@@ -48,6 +48,16 @@ test("the feed starts with the most recently seen postings, without animation", 
   expect(query?.get("limit")).toBe("20");
 });
 
+test("only a posting abroad is tagged in the feed", async () => {
+  const api = createFakeApi({
+    "GET /api/v1/jobs": () => jobsPage([jobRow({ id: 2, abroad: true }), jobRow({ id: 1 })]),
+  });
+  renderApp({ path: "/", api });
+  const [abroad, local] = await screen.findAllByTestId("feed-item");
+  expect(within(abroad as HTMLElement).getByTestId("abroad-chip")).toHaveTextContent("Abroad");
+  expect(within(local as HTMLElement).queryByTestId("abroad-chip")).not.toBeInTheDocument();
+});
+
 test("clicking a feed item opens its drawer", async () => {
   const api = createFakeApi({
     "GET /api/v1/jobs": () => jobsPage([jobRow({ id: 4, title: "Data engineer" })]),
