@@ -168,7 +168,7 @@ export function reviewBoard(overrides: Partial<ReviewBoard> = {}): ReviewBoard {
     ats: "greenhouse",
     token: "acme",
     board_url: "https://boards.example/acme",
-    match_score: 0.91,
+    match_score: 91,
     found_by: "domain",
     last_error: null,
     ...overrides,

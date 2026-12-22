@@ -56,6 +56,7 @@ test("a rejected board stays out of the board check queue after a reload", async
   const company = page.getByTestId("review-company");
   const name = await company.innerText();
   await expect(page.getByText(`Does this job board belong to ${name}?`)).toBeVisible();
+  await expect(page.getByRole("img", { name: "Name match 93" })).toBeVisible();
 
   await page.getByRole("button", { name: "Reject" }).click();
   await expect(count).toHaveText(`${waiting - 1} waiting`);

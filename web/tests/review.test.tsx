@@ -36,6 +36,19 @@ test("the board and its company are shown side by side with the queue count", as
   expect(screen.getByText("1 of 2")).toBeInTheDocument();
 });
 
+test.each([
+  [93, "93"],
+  [92.6, "93"],
+  [100, "100"],
+])("a match score of %d shows as %s", async (match_score, shown) => {
+  const api = createFakeApi({
+    [LIST]: () => ({ items: [reviewBoard({ match_score })], total: 1 }),
+  });
+  renderApp({ path: "/review", api });
+  const ring = await screen.findByRole("img", { name: `Name match ${shown}` });
+  expect(ring.parentElement).toHaveTextContent(new RegExp(`^${shown}$`));
+});
+
 test("the question names the company, isolated from the sentence around it", async () => {
   const name = "חברה בע״מ (2020)";
   const api = createFakeApi({

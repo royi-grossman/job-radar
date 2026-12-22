@@ -56,8 +56,8 @@ def seed_database(engine: Engine, techmap: Path) -> None:
     comeet = board(quartz, "comeet")
     harbor_board = board(harbor, "greenhouse")
     # Two boards waiting for a decision, for the board check screen.
-    seed.board(willow, "greenhouse", status="pending_review", match_score=0.93)
-    seed.board(pine, "lever", status="pending_review", match_score=0.81)
+    seed.board(willow, "greenhouse", status="pending_review", match_score=93)
+    seed.board(pine, "lever", status="pending_review", match_score=81)
 
     def posting(
         company_id: int,

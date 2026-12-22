@@ -92,11 +92,7 @@ function Pair({ board }: { board: ReviewBoard }) {
         </h2>
         <div className="flex items-center gap-5">
           {board.match_score !== null && (
-            <ScoreRing
-              value={board.match_score * 100}
-              label={t("review.match")}
-              className="size-24"
-            />
+            <ScoreRing value={board.match_score} label={t("review.match")} className="size-24" />
           )}
           <dl className="grid min-w-0 flex-1 grid-cols-2 gap-3">
             <Fact label={t("sources.columnSource")}>{tValue("ats", board.ats)}</Fact>

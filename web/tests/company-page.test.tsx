@@ -24,7 +24,7 @@ test("the page shows the company, its open postings and its boards", async () =>
           status: "approved",
           tier: "A",
           found_by: "domain",
-          match_score: 0.93,
+          match_score: 92.6,
           last_polled_at: null,
           last_error: null,
         },
@@ -39,6 +39,7 @@ test("the page shows the company, its open postings and its boards", async () =>
   expect(card).toHaveTextContent("Greenhouse");
   expect(card).toHaveTextContent("Approved");
   expect(card).toHaveTextContent("Never");
+  expect(within(card).getByText("Name match").nextElementSibling).toHaveTextContent(/^93$/);
   expect(card).not.toHaveTextContent("token");
 });
 
