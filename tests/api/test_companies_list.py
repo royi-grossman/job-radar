@@ -1,5 +1,9 @@
 """The companies list: search, filters, counts and sort order."""
 
+import base64
+import json
+from typing import Any
+
 import pytest
 
 from tests.api.support import Api, walk
@@ -105,6 +109,36 @@ def test_paging_by_roles_has_no_gaps_or_repeats(api: Api, limit: int) -> None:
     expected = _roles_fixture(api)
     rows = walk(api, "/companies", sort="roles", limit=limit)
     assert [r["id"] for r in rows] == expected
+
+
+def _cursor(**changes: Any) -> str:
+    body = {"sort": "roles", "order": "desc", "value": "1:acme", "id": 1, "as_of": None, **changes}
+    return base64.urlsafe_b64encode(json.dumps(body).encode()).decode().rstrip("=")
+
+
+BAD_ROLES_CURSORS = [
+    "%%%",
+    _cursor(value="acme"),
+    _cursor(value=":acme"),
+    _cursor(value="-1:acme"),
+    _cursor(value="1.5:acme"),
+    _cursor(value="²:acme"),
+    _cursor(value="1234567890:acme"),
+    _cursor(value="1:a\x00b"),
+    _cursor(value="1:\ud800"),  # half of a character pair, which is not valid text
+    _cursor(value=1),
+    _cursor(sort=["roles"]),
+    _cursor(order={}),
+    _cursor(id="1"),
+]
+
+
+@pytest.mark.parametrize("cursor", BAD_ROLES_CURSORS)
+def test_a_bad_roles_cursor_gives_the_usual_error(api: Api, cursor: str) -> None:
+    usual = api.client.get("/api/v1/jobs", params={"cursor": "%%%"})
+    response = api.client.get("/api/v1/companies", params={"sort": "roles", "cursor": cursor})
+    assert response.status_code == usual.status_code == 400
+    assert response.json() == usual.json()
 
 
 def test_a_cursor_from_the_other_sort_gives_400(api: Api) -> None:
