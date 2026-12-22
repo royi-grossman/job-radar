@@ -65,6 +65,9 @@ def test_only_open_postings_with_undecided_rules_facts_are_sent_to_the_model(
     closed = make_undecided(migrated_db, body=SENIOR_BODY + " Closed copy.")
     with migrated_db.owner.begin() as conn:
         conn.execute(text("UPDATE core.posting SET closed_at = now() WHERE id = :i"), {"i": closed})
+    abroad = make_undecided(migrated_db, body=SENIOR_BODY + " Abroad copy.")
+    with migrated_db.owner.begin() as conn:
+        conn.execute(text("UPDATE core.posting SET in_israel = false WHERE id = :i"), {"i": abroad})
     decided_by_rules = add_posting(
         migrated_db.owner, "Senior Backend Engineer", "5+ years of experience in Python."
     )
@@ -75,6 +78,7 @@ def test_only_open_postings_with_undecided_rules_facts_are_sent_to_the_model(
     assert len(model.calls) == 1
     assert facts_row(migrated_db.core, open_one)["method"] == "llm"
     assert facts_row(migrated_db.core, closed)["method"] == "none"
+    assert facts_row(migrated_db.core, abroad)["method"] == "none"
     assert facts_row(migrated_db.core, decided_by_rules)["method"] == "rules"
     with migrated_db.core.connect() as conn:
         assert not conn.execute(

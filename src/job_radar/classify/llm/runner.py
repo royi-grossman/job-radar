@@ -1,5 +1,8 @@
 """``job-radar classify-llm``: a language model reads the postings the rules left undecided.
 
+Only postings that are not known to be abroad are sent, so a paid model never reads roles the
+lists hide by default.
+
 Every posting is its own short transaction, and no model call is made inside one.
 """
 
@@ -80,7 +83,7 @@ def _candidate(session: Session, posting_id: int, *, lock: bool = False) -> _Can
 
 
 def _ids(engine: Engine, model: str | None, limit: int | None) -> Iterator[int]:
-    """Ids of open postings whose facts have method none, in order, without those this model did."""
+    """Ids of open postings not abroad with facts of method none, without those this model did."""
     last = 0
     produced = 0
     version = None if model is None else model_version(model)
@@ -91,6 +94,7 @@ def _ids(engine: Engine, model: str | None, limit: int | None) -> Iterator[int]:
             .join(_FACTS, _FACTS.c.posting_id == Posting.id)
             .where(
                 Posting.closed_at.is_(None),
+                Posting.in_israel.is_not(False),
                 Posting.id > last,
                 _FACTS.c.method == Method.NONE.value,
             )
