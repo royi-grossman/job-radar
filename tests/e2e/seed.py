@@ -29,7 +29,7 @@ def _body(phrase: str) -> tuple[str, int, int]:
 
 
 def seed_database(engine: Engine, techmap: Path) -> None:
-    """Fill a migrated database: 6 companies, 9 open postings in Israel, 2 boards to review."""
+    """Fill a migrated database: 6 companies, 9 open postings in Israel, 2 boards to check."""
     seed = Seed(engine)
     started = days_ago(6)
 
@@ -55,7 +55,7 @@ def seed_database(engine: Engine, techmap: Path) -> None:
     lever = board(lumen, "lever")
     comeet = board(quartz, "comeet")
     harbor_board = board(harbor, "greenhouse")
-    # Two boards waiting for a decision, for the review screen.
+    # Two boards waiting for a decision, for the board check screen.
     seed.board(willow, "greenhouse", status="pending_review", match_score=0.93)
     seed.board(pine, "lever", status="pending_review", match_score=0.81)
 

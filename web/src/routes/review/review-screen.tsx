@@ -12,7 +12,7 @@ import { ScoreRing } from "../../components/score-ring";
 import { Button } from "../../components/ui/button";
 import { Skeleton } from "../../components/ui/skeleton";
 import { isWebUrl } from "../../lib/url";
-import { t, tValue } from "../../strings/t";
+import { t, tNode, tValue } from "../../strings/t";
 
 /** Inputs that take typing, where the shortcut keys must stay out of the way. */
 const UNTYPED: ReadonlySet<string> = new Set(["radio", "checkbox", "button", "submit"]);
@@ -240,6 +240,11 @@ export function ReviewScreen() {
       )}
       {current && (
         <>
+          <p data-testid="review-question" className="text-lg font-medium">
+            {tNode("review.question", {
+              company: <bdi key="company">{current.company_name}</bdi>,
+            })}
+          </p>
           <Pair key={current.id} board={current} />
           <div className="flex flex-wrap items-center gap-3">
             <Button

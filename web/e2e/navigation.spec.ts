@@ -5,7 +5,7 @@ const SCREENS = [
   { link: "Jobs", heading: "Jobs", ready: "Junior Backend Engineer" },
   { link: "Companies", heading: "Companies", ready: "Northwind Labs" },
   { link: "Applications", heading: "Applications", ready: "Messages today" },
-  { link: "Review", heading: "Review", ready: /\d+ waiting/ },
+  { link: "Board check", heading: "Board check", ready: /\d+ waiting/ },
   { link: "Sources", heading: "Sources", ready: "Company dataset" },
   { link: "Label", heading: "Label", ready: "Labelled" },
   { link: "Settings", heading: "Settings", ready: "Appearance" },

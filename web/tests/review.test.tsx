@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { createFakeApi, json } from "./support/fake-api";
 import { reviewBoard } from "./support/fixtures";
@@ -36,6 +36,17 @@ test("the board and its company are shown side by side with the queue count", as
   expect(screen.getByText("1 of 2")).toBeInTheDocument();
 });
 
+test("the question names the company, isolated from the sentence around it", async () => {
+  const name = "חברה בע״מ (2020)";
+  const api = createFakeApi({
+    [LIST]: () => ({ items: [reviewBoard({ company_name: name })], total: 1 }),
+  });
+  renderApp({ path: "/review", api });
+  const question = await screen.findByTestId("review-question");
+  expect(question).toHaveTextContent(`Does this job board belong to ${name}?`);
+  expect(within(question).getByText(name).tagName).toBe("BDI");
+});
+
 test("A approves and R rejects, then the next board shows", async () => {
   const api = apiWith();
   const { user } = renderApp({ path: "/review", api });
@@ -45,7 +56,7 @@ test("A approves and R rejects, then the next board shows", async () => {
   expect(api.callsTo(DECIDE)[0]?.body).toEqual({ decision: "approve" });
   expect(api.callsTo(DECIDE)[0]?.params.id).toBe("1");
   await user.keyboard("r");
-  expect(await screen.findByText(/Nothing to review/)).toBeInTheDocument();
+  expect(await screen.findByText(/Nothing to check/)).toBeInTheDocument();
   expect(api.callsTo(DECIDE)[1]?.body).toEqual({ decision: "reject" });
 });
 
@@ -160,7 +171,7 @@ test("a board link is offered only for http and https", async () => {
 
 test("an empty queue says so and the navigation has no count", async () => {
   renderApp({ path: "/review" });
-  expect(await screen.findByText(/Nothing to review/)).toBeInTheDocument();
+  expect(await screen.findByText(/Nothing to check/)).toBeInTheDocument();
   expect(screen.queryByTestId("review-nav-count")).not.toBeInTheDocument();
 });
 
