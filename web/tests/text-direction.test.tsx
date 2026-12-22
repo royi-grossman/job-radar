@@ -48,16 +48,15 @@ test("feed items set automatic direction on title and company", async () => {
   expectAutoDirection(feedItem, COMPANY);
 });
 
-test("company rows set automatic direction on both names", async () => {
+test("company rows set automatic direction on the name", async () => {
   const api = createFakeApi({
     "GET /api/v1/companies": () => ({
-      items: [companyRow({ name: "Wix", name_he: COMPANY })],
+      items: [companyRow({ name: COMPANY })],
       next_cursor: null,
     }),
   });
   renderApp({ path: "/companies", api });
   const row = await screen.findByTestId("company-row");
-  expectAutoDirection(row, "Wix");
   expectAutoDirection(row, COMPANY);
 });
 

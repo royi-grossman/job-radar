@@ -27,7 +27,9 @@ export function Funnel({ stages, label }: { stages: readonly FunnelStage[]; labe
                     {Math.round((stage.value / previous) * 100)}%
                   </span>
                 )}
-                <span className="text-lg font-semibold tabular-nums">{stage.value}</span>
+                <span className="text-lg font-semibold tabular-nums">
+                  {stage.value.toLocaleString("en-US")}
+                </span>
               </span>
             </span>
             <span aria-hidden="true" className="h-3 overflow-hidden rounded-full bg-muted">

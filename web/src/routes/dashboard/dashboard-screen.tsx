@@ -16,8 +16,8 @@ import { LiveFeed } from "./live-feed";
 import { useFeedSeed } from "./use-feed-seed";
 
 const CARDS = [
-  ["new_today", "dashboard.newToday", Sparkles],
-  ["fit_today", "dashboard.fitToday", CircleCheck],
+  ["new_this_week", "dashboard.newThisWeek", Sparkles],
+  ["fit_open", "dashboard.fitOpen", CircleCheck],
   ["open_israel_postings", "dashboard.openPostings", Briefcase],
   ["approved_boards", "dashboard.approvedBoards", Plug],
   ["companies", "dashboard.companies", Building2],
@@ -55,8 +55,8 @@ export function DashboardScreen() {
                   value={data[field]}
                   icon={icon}
                   zeroHint={
-                    field === "new_today" || field === "fit_today"
-                      ? t("dashboard.noneToday")
+                    field === "new_this_week" || field === "fit_open"
+                      ? t("dashboard.noneYet")
                       : undefined
                   }
                 />

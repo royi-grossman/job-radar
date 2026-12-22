@@ -8,8 +8,8 @@ test("the five counts come from the dashboard endpoint", async () => {
   const api = createFakeApi({
     "GET /api/v1/dashboard": () =>
       dashboard({
-        new_today: 3,
-        fit_today: 1,
+        new_this_week: 3,
+        fit_open: 1,
         open_israel_postings: 1234,
         approved_boards: 56,
         companies: 789,
@@ -17,10 +17,10 @@ test("the five counts come from the dashboard endpoint", async () => {
   });
   renderApp({ path: "/", api });
   const cards = [
-    ["new_today", "New today", "3"],
-    ["fit_today", "Fit today", "1"],
-    ["open_israel_postings", "Open postings in Israel", "1,234"],
-    ["approved_boards", "Approved boards", "56"],
+    ["new_this_week", "New this week", "3"],
+    ["fit_open", "Fit for you", "1"],
+    ["open_israel_postings", "Jobs found", "1,234"],
+    ["approved_boards", "Job boards followed", "56"],
     ["companies", "Companies tracked", "789"],
   ] as const;
   for (const [field, label, value] of cards) {
@@ -46,6 +46,16 @@ test("the feed starts with the most recently seen postings, without animation", 
   expect(query?.get("tab")).toBe("all");
   expect(query?.get("sort")).toBe("date");
   expect(query?.get("limit")).toBe("20");
+});
+
+test("only a posting abroad is tagged in the feed", async () => {
+  const api = createFakeApi({
+    "GET /api/v1/jobs": () => jobsPage([jobRow({ id: 2, abroad: true }), jobRow({ id: 1 })]),
+  });
+  renderApp({ path: "/", api });
+  const [abroad, local] = await screen.findAllByTestId("feed-item");
+  expect(within(abroad as HTMLElement).getByTestId("abroad-chip")).toHaveTextContent("Abroad");
+  expect(within(local as HTMLElement).queryByTestId("abroad-chip")).not.toBeInTheDocument();
 });
 
 test("clicking a feed item opens its drawer", async () => {

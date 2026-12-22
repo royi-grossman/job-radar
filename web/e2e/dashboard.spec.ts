@@ -5,10 +5,10 @@ test("the dashboard shows the seeded numbers, feed and top companies", async ({ 
   await expect(page.getByRole("heading", { level: 1, name: "Dashboard" })).toBeVisible();
 
   const counts = {
-    "New today": "3",
-    "Fit today": "2",
-    "Open postings in Israel": "9",
-    "Approved boards": "4",
+    "New this week": "8",
+    "Fit for you": "5",
+    "Jobs found": "9",
+    "Job boards followed": "4",
     "Companies tracked": "6",
   };
   for (const [label, value] of Object.entries(counts)) {

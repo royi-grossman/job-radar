@@ -37,7 +37,9 @@ export interface paths {
         };
         /**
          * List Companies
-         * @description Companies by name (case-insensitive), with their approved boards and open postings.
+         * @description Companies with their approved boards and open postings.
+         *
+         *     Sorted by name (case-insensitive), or by most open postings first and then by name.
          */
         get: operations["list_companies_api_v1_companies_get"];
         put?: never;
@@ -134,7 +136,10 @@ export interface paths {
         };
         /**
          * Get Dashboard
-         * @description Totals for the top of the dashboard; "today" is the Israel calendar day.
+         * @description Totals for the top of the dashboard.
+         *
+         *     "Today" is the Israel calendar day and "this week" is it and the six before it. Both leave out
+         *     the postings a board already had when it was first read.
          */
         get: operations["get_dashboard_api_v1_dashboard_get"];
         put?: never;
@@ -624,6 +629,11 @@ export interface components {
             /** Watched */
             watched: boolean;
         };
+        /**
+         * CompanySort
+         * @enum {string}
+         */
+        CompanySort: "name" | "roles";
         /** Dashboard */
         Dashboard: {
             /** Approved Boards */
@@ -635,8 +645,12 @@ export interface components {
             as_of: string;
             /** Companies */
             companies: number;
+            /** Fit Open */
+            fit_open: number;
             /** Fit Today */
             fit_today: number;
+            /** New This Week */
+            new_this_week: number;
             /** New Today */
             new_today: number;
             /** Open Israel Postings */
@@ -722,6 +736,8 @@ export interface components {
          * @description Everything about one posting, scored at ``as_of``.
          */
         JobDrawer: {
+            /** Abroad */
+            abroad: boolean;
             /** Apply Url */
             apply_url: string | null;
             /**
@@ -792,6 +808,8 @@ export interface components {
          * @description One posting in a list (and the top of the drawer).
          */
         JobRow: {
+            /** Abroad */
+            abroad: boolean;
             /** Ats */
             ats: string | null;
             /** Closed */
@@ -1221,6 +1239,7 @@ export interface operations {
                 ats?: components["schemas"]["Ats"][] | null;
                 size?: string[] | null;
                 category?: string[] | null;
+                sort?: components["schemas"]["CompanySort"];
                 limit?: number;
                 cursor?: string | null;
             };

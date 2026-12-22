@@ -112,7 +112,4 @@ test("the drawer lists the model verdict first and the posting text last", async
     "Posting text",
   ]);
   expect(within(dialog).getAllByTestId("score-factor")).toHaveLength(1);
-  expect(within(dialog).getByTestId("unscored-factors")).toHaveTextContent(
-    "Not scored yet: CV match, Funding",
-  );
 });

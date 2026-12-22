@@ -152,7 +152,6 @@ function SourceCard({
         ) : (
           <>
             <Counter label={t("sources.openPostings")} value={source.postings_open} />
-            <Counter label={t("sources.inIsrael")} value={source.postings_israel} />
             <Counter label={t("sources.runs")} value={source.runs} />
             <Counter label={t("sources.failures")} value={source.failures} />
           </>

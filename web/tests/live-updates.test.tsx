@@ -152,7 +152,7 @@ test("a burst of posting events refreshes the lists and dashboard once", () => {
     vi.advanceTimersByTime(10);
   }
   vi.advanceTimersByTime(20_000);
-  expect(invalidated()).toEqual(["dashboard", "jobs"]);
+  expect(invalidated()).toEqual(["dashboard", "dashboard-charts", "jobs"]);
   expect(add).toHaveBeenCalledTimes(50);
 });
 
@@ -169,7 +169,7 @@ test("a source run refreshes only the dashboard", () => {
   const { controller, invalidated } = controllerWithSpies();
   controller.onEvent("source.run", "{}");
   vi.advanceTimersByTime(20_000);
-  expect(invalidated()).toEqual(["dashboard"]);
+  expect(invalidated()).toEqual(["dashboard", "dashboard-charts"]);
 });
 
 test("a company change refreshes only companies", () => {
@@ -187,7 +187,13 @@ test("reconnecting after an error refreshes everything, a first connection nothi
   expect(controller.status()).toBe("reconnecting");
   controller.onOpen();
   expect(controller.status()).toBe("live");
-  expect(invalidated()).toEqual(["companies", "dashboard", "feed-seed", "jobs"]);
+  expect(invalidated()).toEqual([
+    "companies",
+    "dashboard",
+    "dashboard-charts",
+    "feed-seed",
+    "jobs",
+  ]);
 });
 
 test("unknown topics and bad data change nothing and warn once", () => {
@@ -243,7 +249,7 @@ test("a discovered posting enters the feed and changes chip once classified", as
   expect(item).toHaveTextContent("Fresh posting");
   expect(item).toHaveTextContent("Acme");
   expect(within(item).getByTestId("ats-badge")).toHaveTextContent("Greenhouse");
-  expect(within(item).getByTestId("verdict-chip")).toHaveTextContent("Unclassified");
+  expect(within(item).getByTestId("verdict-chip")).toHaveTextContent("Checking…");
 
   classified = true;
   act(() => events.current().emit("posting.classified", { posting_id: 7 }));
@@ -269,5 +275,5 @@ test("a profile change refreshes the profile query along with the other screens"
   const { controller, invalidated } = controllerWithSpies();
   controller.onEvent("profile.changed", "{}");
   vi.advanceTimersByTime(20_000);
-  expect(invalidated()).toEqual(["companies", "dashboard", "jobs", "profile"]);
+  expect(invalidated()).toEqual(["companies", "dashboard", "dashboard-charts", "jobs", "profile"]);
 });

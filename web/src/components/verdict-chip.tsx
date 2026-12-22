@@ -3,7 +3,7 @@ import { Badge } from "./ui/badge";
 
 export interface VerdictChipProps {
   verdict: string;
-  /** True shows "Unclassified" instead of the verdict. */
+  /** True shows "Checking…" until the classifier has answered. */
   factsMissing: boolean;
   /** "none" adds "Needs a look". */
   method?: string | null;
@@ -17,7 +17,7 @@ const LABELS = {
 
 export function VerdictChip({ verdict, factsMissing, method }: VerdictChipProps) {
   const label = Object.hasOwn(LABELS, verdict) ? LABELS[verdict as keyof typeof LABELS] : null;
-  const text = factsMissing ? t("verdict.unclassified") : label ? t(label.key) : verdict;
+  const text = factsMissing ? t("verdict.checking") : label ? t(label.key) : verdict;
   return (
     <span className="inline-flex gap-1">
       <Badge

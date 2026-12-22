@@ -90,6 +90,7 @@ The source in `src/` is mounted into the containers, so after a code change run
 | Command | What it does |
 |---|---|
 | `make classify-up` | Starts only the relay and the classifier, which stores facts for the `posting.discovered` events already waiting (no polling) |
+| `make classify-missing` | Queues the open postings that were never classified, such as roles abroad stored by an older version; the relay and the classifier must be running |
 | `make classify-down` | Stops the relay and the classifier |
 | `make scheduler-logs` | Follows the logs of the scheduler services; pick one with `S=worker-lever` |
 | `make scheduler-restart` | Restarts the scheduler services (optionally one, `S=beat`) |
@@ -103,7 +104,7 @@ The source in `src/` is mounted into the containers, so after a code change run
 | `make web-e2e` | Builds the web app and drives it in a real browser, served by the API over a throwaway PostgreSQL (needs Docker) |
 | `make types` | Rewrites `openapi.json` and the web app's types from it |
 | `make embed` | Embeds your CV (`RADAR_CV_PATH` in `.env`) and the open roles with a local model, so the score shows a CV match; `uv sync --extra embed` and `job-radar embed --download` come first |
-| `make classify-llm` | Asks a language model about the open roles the rules left undecided; set `RADAR_LLM_BASE_URL`, `RADAR_LLM_MODEL` and `RADAR_LLM_API_KEY` in `.env` first |
+| `make classify-llm` | Asks a language model about the open roles in Israel the rules left undecided; set `RADAR_LLM_BASE_URL`, `RADAR_LLM_MODEL` and `RADAR_LLM_API_KEY` in `.env` first |
 | `make mcp` | Runs the MCP server over stdio |
 | `make obs-up` | Starts Prometheus, Jaeger and Grafana (`127.0.0.1:3000`) |
 | `make obs-down` | Stops them |

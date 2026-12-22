@@ -29,7 +29,7 @@ def _body(phrase: str) -> tuple[str, int, int]:
 
 
 def seed_database(engine: Engine, techmap: Path) -> None:
-    """Fill a migrated database: 6 companies, 9 open postings in Israel, 2 boards to review."""
+    """Fill a migrated database: 6 companies, 9 open postings in Israel, 2 boards to check."""
     seed = Seed(engine)
     started = days_ago(6)
 
@@ -55,9 +55,9 @@ def seed_database(engine: Engine, techmap: Path) -> None:
     lever = board(lumen, "lever")
     comeet = board(quartz, "comeet")
     harbor_board = board(harbor, "greenhouse")
-    # Two boards waiting for a decision, for the review screen.
-    seed.board(willow, "greenhouse", status="pending_review", match_score=0.93)
-    seed.board(pine, "lever", status="pending_review", match_score=0.81)
+    # Two boards waiting for a decision, for the board check screen.
+    seed.board(willow, "greenhouse", status="pending_review", match_score=93)
+    seed.board(pine, "lever", status="pending_review", match_score=81)
 
     def posting(
         company_id: int,
@@ -108,7 +108,8 @@ def seed_database(engine: Engine, techmap: Path) -> None:
         lumen, lever, CV_MATCH_TITLE,
         family="frontend", years=1, seen=moment, phrase="1 year of experience",
     )  # fmt: skip
-    posting(lumen, lever, "DevOps Engineer", family="devops", seen=days_ago(4))
+    # Older than a week, so "New this week" differs from "Jobs found".
+    posting(lumen, lever, "DevOps Engineer", family="devops", seen=days_ago(10))
     posting(lumen, lever, "QA Engineer", family="qa", seen=moment)
     posting(
         quartz, comeet, HEBREW_TITLE,

@@ -12,7 +12,7 @@ import { ScoreRing } from "../../components/score-ring";
 import { Button } from "../../components/ui/button";
 import { Skeleton } from "../../components/ui/skeleton";
 import { isWebUrl } from "../../lib/url";
-import { t, tValue } from "../../strings/t";
+import { t, tNode, tValue } from "../../strings/t";
 
 /** Inputs that take typing, where the shortcut keys must stay out of the way. */
 const UNTYPED: ReadonlySet<string> = new Set(["radio", "checkbox", "button", "submit"]);
@@ -77,7 +77,11 @@ function Pair({ board }: { board: ReviewBoard }) {
             size="xl"
           />
           <div className="flex min-w-0 flex-col gap-1">
-            <p data-testid="review-company" dir="auto" className="truncate text-xl font-semibold">
+            <p
+              data-testid="review-company"
+              dir="auto"
+              className="max-w-full self-start truncate text-xl font-semibold"
+            >
               {board.company_name}
             </p>
             {website && isWebUrl(website) && (
@@ -92,11 +96,7 @@ function Pair({ board }: { board: ReviewBoard }) {
         </h2>
         <div className="flex items-center gap-5">
           {board.match_score !== null && (
-            <ScoreRing
-              value={board.match_score * 100}
-              label={t("review.match")}
-              className="size-24"
-            />
+            <ScoreRing value={board.match_score} label={t("review.match")} className="size-24" />
           )}
           <dl className="grid min-w-0 flex-1 grid-cols-2 gap-3">
             <Fact label={t("sources.columnSource")}>{tValue("ats", board.ats)}</Fact>
@@ -151,8 +151,10 @@ function Queue({
                 hasLogo={item.has_logo}
                 size="sm"
               />
-              <span dir="auto" className="min-w-0 flex-1 truncate text-sm font-medium">
-                {item.company_name}
+              <span className="flex min-w-0 flex-1">
+                <span dir="auto" className="truncate text-sm font-medium">
+                  {item.company_name}
+                </span>
               </span>
               <span className="text-xs text-muted-foreground">{tValue("ats", item.ats)}</span>
             </button>
@@ -240,6 +242,11 @@ export function ReviewScreen() {
       )}
       {current && (
         <>
+          <p data-testid="review-question" className="text-lg font-medium">
+            {tNode("review.question", {
+              company: <bdi key="company">{current.company_name}</bdi>,
+            })}
+          </p>
           <Pair key={current.id} board={current} />
           <div className="flex flex-wrap items-center gap-3">
             <Button

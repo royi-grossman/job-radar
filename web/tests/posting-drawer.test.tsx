@@ -146,7 +146,7 @@ test("the drawer shows links and each score factor", async () => {
       score_breakdown: {
         total: 47,
         factors: [
-          { factor: "freshness", points: 7, reason: "seen today" },
+          { factor: "freshness", points: 7.47, reason: "seen today" },
           { factor: "moon_phase", points: 40, reason: "waxing" },
         ],
       },
@@ -164,8 +164,40 @@ test("the drawer shows links and each score factor", async () => {
   const factors = within(dialog).getAllByTestId("score-factor");
   expect(factors[0]).toHaveTextContent("Freshness");
   expect(factors[0]).toHaveTextContent("seen today");
+  expect(factors[0]).not.toHaveTextContent("7.47");
   expect(factors[1]).toHaveTextContent("moon_phase");
   expect(factors[1]).toHaveTextContent("40");
+});
+
+test("a verdict without points is listed, other factors without points are not", async () => {
+  const api = apiWith(() =>
+    jobDrawer({
+      score_breakdown: {
+        total: 7,
+        factors: [
+          { factor: "verdict", points: 0, reason: "unfit" },
+          { factor: "freshness", points: 7, reason: "seen today" },
+          { factor: "cv_match", points: 0, reason: "" },
+          { factor: "funding", points: 0, reason: "" },
+        ],
+      },
+    }),
+  );
+  const { dialog } = await openDrawer(api);
+  const factors = await within(dialog).findAllByTestId("score-factor");
+  expect(factors).toHaveLength(2);
+  expect(factors[0]).toHaveTextContent("Verdict0unfit");
+  expect(factors[1]).toHaveTextContent("Freshness");
+  expect(dialog).not.toHaveTextContent(/CV match|Funding|Not scored/);
+});
+
+test.each([true, false])("a posting with abroad %s is tagged only when true", async (abroad) => {
+  const api = apiWith(() => jobDrawer({ abroad }), { abroad });
+  const { dialog } = await openDrawer(api);
+  await within(dialog).findByTestId("drawer-title");
+  const chips = abroad ? 1 : 0;
+  expect(within(dialog).queryAllByTestId("abroad-chip")).toHaveLength(chips);
+  expect(within(screen.getByTestId("job-row")).queryAllByTestId("abroad-chip")).toHaveLength(chips);
 });
 
 test("a posting without facts is not classified yet", async () => {

@@ -7,6 +7,7 @@ import { formatDateTime } from "../lib/format";
 import { buildMarks, splitSegments } from "../lib/text";
 import { isWebUrl } from "../lib/url";
 import { t, tValue } from "../strings/t";
+import { AbroadBadge } from "./abroad-badge";
 import { AtsBadge } from "./ats-badge";
 import { CompanyLogo } from "./company-logo";
 import { ErrorBanner } from "./error-banner";
@@ -80,8 +81,10 @@ function Posting({ job, onSelect }: { job: JobDrawer; onSelect?: (postingId: num
     () => splitSegments(title, buildMarks(title, "title", job.evidence)),
     [title, job.evidence],
   );
-  const scored = job.score_breakdown.factors.filter((factor) => factor.points !== 0);
-  const unscored = job.score_breakdown.factors.filter((factor) => factor.points === 0);
+  // The verdict always counts, also when it gives no points; the others only when they added any.
+  const scored = job.score_breakdown.factors.filter(
+    (factor) => factor.points !== 0 || factor.factor === "verdict",
+  );
   const maxPoints = Math.max(1, ...scored.map((factor) => factor.points));
   const bodyMarks = useMemo(() => buildMarks(body, "body", job.evidence), [body, job.evidence]);
 
@@ -118,6 +121,7 @@ function Posting({ job, onSelect }: { job: JobDrawer; onSelect?: (postingId: num
               {job.department}
             </span>
           )}
+          {job.abroad && <AbroadBadge />}
           <AtsBadge ats={job.ats} />
           {job.closed && <Badge data-testid="closed-chip">{t("jobs.closed")}</Badge>}
         </div>
@@ -151,7 +155,7 @@ function Posting({ job, onSelect }: { job: JobDrawer; onSelect?: (postingId: num
               <li key={factor.factor} data-testid="score-factor" className="flex flex-col gap-1">
                 <span className="flex items-baseline gap-3">
                   <span className="font-medium">{tValue("factors", factor.factor)}</span>
-                  <span className="tabular-nums">{factor.points}</span>
+                  <span className="tabular-nums">{Math.round(factor.points)}</span>
                   <span dir="auto" className="truncate text-muted-foreground">
                     {factor.reason}
                   </span>
@@ -159,13 +163,6 @@ function Posting({ job, onSelect }: { job: JobDrawer; onSelect?: (postingId: num
                 <ScoreBar value={factor.points} max={maxPoints} hideValue />
               </li>
             ))}
-            {unscored.length > 0 && (
-              <li data-testid="unscored-factors" className="text-xs text-muted-foreground">
-                {t("drawer.notScored", {
-                  factors: unscored.map((factor) => tValue("factors", factor.factor)).join(", "),
-                })}
-              </li>
-            )}
           </ul>
         </div>
       </section>

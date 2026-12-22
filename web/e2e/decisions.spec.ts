@@ -47,7 +47,7 @@ test("a saved label is still counted after a reload", async ({ page }) => {
   await expect(page.getByTestId("label-title")).not.toHaveText(title);
 });
 
-test("a rejected board stays out of the review queue after a reload", async ({ page }) => {
+test("a rejected board stays out of the board check queue after a reload", async ({ page }) => {
   await page.goto("/review");
   const count = page.getByTestId("review-count");
   await expect(count).toHaveText(/\d+ waiting/);
@@ -55,6 +55,8 @@ test("a rejected board stays out of the review queue after a reload", async ({ p
   expect(waiting).toBeGreaterThan(0);
   const company = page.getByTestId("review-company");
   const name = await company.innerText();
+  await expect(page.getByText(`Does this job board belong to ${name}?`)).toBeVisible();
+  await expect(page.getByRole("img", { name: "Name match 93" })).toBeVisible();
 
   await page.getByRole("button", { name: "Reject" }).click();
   await expect(count).toHaveText(`${waiting - 1} waiting`);

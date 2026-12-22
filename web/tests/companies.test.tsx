@@ -26,22 +26,34 @@ test("typing sends one search after the pause", async () => {
   expect(router.state.location.search).toMatchObject({ q: "wix" });
 });
 
-test("the filters go to the URL and the request", async () => {
+test("the companies with the most open roles are asked for first", async () => {
   const api = apiWith();
+  renderApp({ path: "/companies", api });
+  await screen.findByTestId("company-row");
+  expect(api.callsTo(LIST)[0]?.query.get("sort")).toBe("roles");
+  expect(screen.getByRole("columnheader", { name: "Open roles" })).toHaveAttribute(
+    "aria-sort",
+    "descending",
+  );
+});
+
+test("the filters go to the URL and the request", async () => {
+  const api = apiWith({
+    "GET /api/v1/companies/summary": () => companiesSummary({ sizes: [{ value: "m", count: 2 }] }),
+  });
   const { router, user } = renderApp({ path: "/companies", api });
   await screen.findByTestId("company-row");
   await user.click(screen.getByRole("checkbox", { name: "Watched" }));
-  await user.click(screen.getByRole("checkbox", { name: "Has boards" }));
-  const systems = screen.getByRole("group", { name: "Hiring system" });
-  await user.click(within(systems).getByRole("checkbox", { name: "Lever" }));
+  const sizes = screen.getByRole("group", { name: "Size" });
+  await user.click(within(sizes).getByRole("checkbox", { name: "51-200" }));
   await waitFor(() => {
     const query = api.callsTo(LIST).at(-1)?.query;
     expect(query?.get("watched")).toBe("true");
-    expect(query?.get("has_boards")).toBe("true");
-    expect(query?.getAll("ats")).toEqual(["lever"]);
+    expect(query?.getAll("size")).toEqual(["m"]);
+    expect(query?.get("sort")).toBe("roles");
     expect(query?.has("cursor")).toBe(false);
   });
-  expect(router.state.location.search).toMatchObject({ watched: true, has_boards: true });
+  expect(router.state.location.search).toMatchObject({ watched: true, size: ["m"] });
 });
 
 test("the star changes at once", async () => {
@@ -90,10 +102,10 @@ test("clicking the postings count opens all of that company's jobs", async () =>
   expect(screen.getByTestId("company-filter-chip")).toHaveTextContent("Company: Acme");
 });
 
-test("sizes show as employee ranges and empty counts are muted", async () => {
+test("sizes show as employee ranges and no open roles as a dash", async () => {
   const api = apiWith({
     [LIST]: () => ({
-      items: [companyRow({ size: "m", boards: 0, open_israel_postings: 0 })],
+      items: [companyRow({ size: "m", category: "Fintech", open_israel_postings: 0 })],
       next_cursor: null,
     }),
     "GET /api/v1/companies/summary": () =>
@@ -103,17 +115,17 @@ test("sizes show as employee ranges and empty counts are muted", async () => {
   const row = await screen.findByTestId("company-row");
   expect(row).toHaveTextContent("51-200");
   expect(row).not.toHaveTextContent("Medium");
+  expect(within(row).getAllByRole("cell").at(-1)).toHaveTextContent(/^—$/);
   const sizes = await screen.findByRole("group", { name: "Size" });
   expect(within(sizes).getByRole("checkbox", { name: "1,001+" })).toBeInTheDocument();
 });
 
-test("every coverage part fills the bar in proportion", async () => {
+test("the subtitle says how many companies there are and how they are ordered", async () => {
   const api = apiWith({
-    "GET /api/v1/companies/summary": () =>
-      companiesSummary({ total: 100, coverage: { board: 2, careers_only: 18, none: 80 } }),
+    "GET /api/v1/companies/summary": () => companiesSummary({ total: 1234 }),
   });
   renderApp({ path: "/companies", api });
-  const section = await screen.findByRole("region", { name: "Coverage" });
-  const parts = section.querySelectorAll<HTMLElement>("div[aria-hidden='true'] > span");
-  expect(Array.from(parts, (part) => part.style.flex)).toEqual(["2 1 0%", "18 1 0%", "80 1 0%"]);
+  expect(
+    await screen.findByText(/^1,234 companies, the ones hiring now first\./),
+  ).toBeInTheDocument();
 });

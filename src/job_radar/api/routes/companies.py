@@ -5,7 +5,7 @@ from typing import Annotated, Final
 
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import FileResponse, Response
-from sqlalchemy import Select, Text, exists, func, literal, or_, select, tuple_
+from sqlalchemy import Select, Text, and_, exists, func, literal, or_, select, tuple_
 from sqlalchemy.orm import InstrumentedAttribute
 
 from job_radar.api import cursor as cursors
@@ -19,6 +19,7 @@ from job_radar.api.schemas import (
     CompanyCoverage,
     CompanyDetail,
     CompanyRow,
+    CompanySort,
     ValueCount,
     WatchBody,
     WatchResult,
@@ -65,6 +66,14 @@ def _like_pattern(text: str) -> str:
     return f"%{escaped}%"
 
 
+def _roles_position(value: str) -> tuple[int, str]:
+    """The posting count and the name in the cursor of a list sorted by open postings."""
+    count, separator, name = value.partition(":")
+    if not separator or not count.isascii() or not count.isdigit() or len(count) > 9:
+        raise cursors.CursorError("bad cursor")
+    return int(count), name
+
+
 @router.get("/companies", response_model=CompaniesPage)
 def list_companies(
     session: SessionDep,
@@ -76,26 +85,28 @@ def list_companies(
     ats: Annotated[list[Ats] | None, Query()] = None,
     size: Annotated[list[str] | None, Query(max_length=20)] = None,
     category: Annotated[list[str] | None, Query(max_length=50)] = None,
+    sort: CompanySort = CompanySort.NAME,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
     cursor: str | None = None,
 ) -> CompaniesPage:
-    """Companies by name (case-insensitive), with their approved boards and open postings."""
-    after = None if cursor is None else cursors.decode(cursor, sort="name", order="asc")
+    """Companies with their approved boards and open postings.
+
+    Sorted by name (case-insensitive), or by most open postings first and then by name.
+    """
+    by_roles = sort is CompanySort.ROLES
+    order = "desc" if by_roles else "asc"
+    after = None if cursor is None else cursors.decode(cursor, sort=sort.value, order=order)
     approved = AtsBoard.company_id == Company.id, AtsBoard.status.in_(APPROVED_STATUSES)
     boards = (
         select(func.count()).where(*approved).correlate(Company).scalar_subquery().label("boards")
     )
-    postings = (
-        select(func.count())
-        .where(
-            Posting.company_id == Company.id,
-            Posting.closed_at.is_(None),
-            Posting.in_israel.is_(True),
-        )
-        .correlate(Company)
-        .scalar_subquery()
-        .label("open_israel_postings")
+    per_company = (
+        select(Posting.company_id, func.count().label("n"))
+        .where(Posting.closed_at.is_(None), Posting.in_israel.is_(True))
+        .group_by(Posting.company_id)
+        .subquery()
     )
+    postings = func.coalesce(per_company.c.n, 0)
     watching = exists().where(
         WatchedCompany.user_id == user_id, WatchedCompany.company_id == Company.id
     )
@@ -109,9 +120,9 @@ def list_companies(
         Company.company_number,
         _SORT_NAME.label("sort_name"),
         boards,
-        postings,
+        postings.label("open_israel_postings"),
         watching.label("watched"),
-    )
+    ).outerjoin(per_company, per_company.c.company_id == Company.id)
     if q:
         pattern = _like_pattern(q)
         stmt = stmt.where(
@@ -132,15 +143,19 @@ def list_companies(
     if category:
         stmt = stmt.where(Company.category.in_(category))
     if after is not None:
+        count, name = _roles_position(str(after.value)) if by_roles else (0, str(after.value))
+        later_name = tuple_(_SORT_NAME, Company.id) > tuple_(literal(name, type_=Text), after.id)
         stmt = stmt.where(
-            tuple_(_SORT_NAME, Company.id) > tuple_(literal(after.value, type_=Text), after.id)
+            or_(postings < count, and_(postings == count, later_name)) if by_roles else later_name
         )
-    found = session.execute(stmt.order_by(_SORT_NAME, Company.id).limit(limit + 1)).all()
+    ordering = (postings.desc(), _SORT_NAME, Company.id) if by_roles else (_SORT_NAME, Company.id)
+    found = session.execute(stmt.order_by(*ordering).limit(limit + 1)).all()
     page = found[:limit]
     next_cursor = None
     if len(found) > limit:
         tail = page[-1]
-        next_cursor = cursors.encode(cursors.Cursor("name", "asc", tail.sort_name, tail.id))
+        value = f"{tail.open_israel_postings}:{tail.sort_name}" if by_roles else tail.sort_name
+        next_cursor = cursors.encode(cursors.Cursor(sort.value, order, value, tail.id))
     return CompaniesPage(
         items=[
             CompanyRow(

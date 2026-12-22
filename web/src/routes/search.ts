@@ -37,8 +37,6 @@ export interface JobsSearch {
 export interface CompaniesSearch {
   q?: string;
   watched?: boolean;
-  has_boards?: boolean;
-  ats?: Ats[];
   size?: string[];
   category?: string[];
 }
@@ -128,8 +126,6 @@ export function parseCompaniesSearch(raw: Raw): CompaniesSearch {
   return compact<CompaniesSearch>({
     q: typeof q === "string" && q !== "" ? q.slice(0, 200) : undefined,
     watched: flag(raw.watched),
-    has_boards: flag(raw.has_boards),
-    ats: manyOf(raw.ats, ATS_VALUES),
     size: texts(raw.size),
     category: texts(raw.category),
   });
@@ -145,6 +141,7 @@ export function toJobsQuery(search: JobsSearch): JobsQuery {
   return compact<JobsQuery>({ ...filters, tab: tab ?? "for_me", company_id: company });
 }
 
+/** The API query for the companies view: those with the most open roles first. */
 export function toCompaniesQuery(search: CompaniesSearch): CompaniesQuery {
-  return compact<CompaniesQuery>({ ...search });
+  return compact<CompaniesQuery>({ ...search, sort: "roles" });
 }

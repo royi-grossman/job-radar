@@ -33,7 +33,9 @@ FOUR_FIELDS = {"posting_id", "company_id", "board_id", "source_key"}
 
 
 @pytest.mark.parametrize("ats", ALL_ATS)
-def test_one_discovered_event_per_new_israeli_posting(env: Env, ats: Ats) -> None:
+def test_one_discovered_event_per_new_posting_and_abroad_ones_are_replays(
+    env: Env, ats: Ats
+) -> None:
     board_id = env.new_board(ats)
     body = fixture_body(ats)
     expected = parse(ats, body)
@@ -49,8 +51,11 @@ def test_one_discovered_event_per_new_israeli_posting(env: Env, ats: Ats) -> Non
     israeli_ids = {sources[e]["posting_id"] for e in israeli}
     abroad_ids = {sources[e]["posting_id"] for e in abroad}
     events = env.events("posting.discovered")
-    assert len(events) == len(israeli)
-    assert {event["key"] for event in events} == {str(i) for i in israeli_ids}
+    assert len(events) == len(expected)
+    live = {event["key"] for event in events if event["payload"]["replay"] is False}
+    quiet = {event["key"] for event in events if event["payload"]["replay"] is True}
+    assert live == {str(i) for i in israeli_ids}
+    assert quiet == {str(i) for i in abroad_ids}
     assert set(summary.discovered) == israeli_ids
     assert len(summary.discovered) == len(israeli_ids)
     assert isinstance(summary.discovered, tuple)
@@ -63,7 +68,7 @@ def test_one_discovered_event_per_new_israeli_posting(env: Env, ats: Ats) -> Non
         assert payload["board_id"] == board_id
         assert payload["source_key"] == ats.value
         assert set(payload) - {"v", "replay"} == FOUR_FIELDS
-    # Postings outside Israel are stored (and flagged), just not announced.
+    # Postings outside Israel are stored, flagged and classified, but not announced live.
     for ext_id in abroad:
         assert env.golden_of(ext_id)["in_israel"] is False
     for ext_id in israeli:
@@ -91,7 +96,9 @@ def test_blank_hebrew_and_us_state_locations(env: Env) -> None:
 
     assert summary.new == 3
     assert env.count("core.posting") == 3
-    announced = {event["key"] for event in env.events("posting.discovered")}
+    announced = {
+        event["key"] for event in env.events("posting.discovered") if not event["payload"]["replay"]
+    }
     assert announced == {str(env.golden_of(postings[0].external_id)["id"])}
     assert summary.discovered == (env.golden_of(postings[0].external_id)["id"],)
 
@@ -200,7 +207,7 @@ def test_rolling_back_the_callers_transaction_leaves_nothing(env: Env) -> None:
         assert summary.discovered
         assert session.get(SourceRun, summary.run_id) is not None
         in_flight = session.execute(text("SELECT count(*) FROM ops.outbox")).scalar_one()
-        assert in_flight == len(summary.discovered) + 1
+        assert in_flight == summary.new + 1
         session.rollback()
 
     assert env.row_counts() == {

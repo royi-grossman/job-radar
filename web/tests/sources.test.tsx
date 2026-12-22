@@ -73,7 +73,7 @@ test("each source gets a card with its health, counts and board statuses", async
   ]);
   expect(cards[0]).toHaveTextContent("Greenhouse");
   expect(cards[0]).toHaveTextContent("Approved 4");
-  expect(cards[0]).toHaveTextContent("Waiting for review 2");
+  expect(cards[0]).toHaveTextContent("Waiting for a check 2");
   expect(cards[2]).toHaveTextContent("HTTP 429");
 });
 

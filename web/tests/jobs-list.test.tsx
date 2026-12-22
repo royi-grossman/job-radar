@@ -197,7 +197,7 @@ test("watchlist rows say why they are listed", async () => {
   ]);
 });
 
-test("verdict chips name the verdict, or say the posting is unclassified", async () => {
+test("verdict chips name the verdict, or say it is still being checked", async () => {
   const api = apiWith([
     jobRow({ id: 1, verdict: "unknown", facts_missing: true, method: null, min_years: null }),
     jobRow({ id: 2, verdict: "unknown" }),
@@ -207,13 +207,13 @@ test("verdict chips name the verdict, or say the posting is unclassified", async
   renderApp({ path: "/jobs?tab=all", api });
   const rows = await screen.findAllByTestId("job-row");
   const chips = rows.map((row) => within(row).getByTestId("verdict-chip").textContent);
-  expect(chips).toEqual(["Unclassified", "Unclear", "Not a fit", "Fit"]);
-  const [unclassified, , , closed] = rows as [HTMLElement, HTMLElement, HTMLElement, HTMLElement];
-  expect(unclassified).not.toHaveTextContent("Unclear");
-  expect(unclassified).toHaveTextContent("—");
+  expect(chips).toEqual(["Checking…", "Unclear", "Not a fit", "Fit"]);
+  const [unchecked, , , closed] = rows as [HTMLElement, HTMLElement, HTMLElement, HTMLElement];
+  expect(unchecked).not.toHaveTextContent("Unclear");
+  expect(unchecked).toHaveTextContent("—");
   expect(within(closed).getByTestId("needs-look-chip")).toHaveTextContent("Needs a look");
   expect(within(closed).getByTestId("closed-chip")).toHaveTextContent("Closed");
-  expect(within(unclassified).queryByTestId("closed-chip")).toBeNull();
+  expect(within(unchecked).queryByTestId("closed-chip")).toBeNull();
 });
 
 test("an empty list says so", async () => {

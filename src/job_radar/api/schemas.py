@@ -52,6 +52,7 @@ class JobRow(BaseModel):
     title: str
     company: CompanyRef | None
     location: str
+    abroad: bool
     ats: str | None
     url: str
     first_seen_at: Moment
@@ -173,6 +174,11 @@ class CompanyRow(BaseModel):
     watched: bool
 
 
+class CompanySort(StrEnum):
+    NAME = "name"
+    ROLES = "roles"
+
+
 class CompaniesPage(BaseModel):
     items: list[CompanyRow]
     next_cursor: str | None
@@ -184,6 +190,8 @@ class Dashboard(BaseModel):
     open_israel_postings: int
     new_today: int
     fit_today: int
+    new_this_week: int
+    fit_open: int
     as_of: Moment
 
 

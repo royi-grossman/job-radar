@@ -11,7 +11,7 @@ from typing import Final
 __all__ = ["Cursor", "CursorError", "decode", "encode"]
 
 MAX_LENGTH: Final = 1000
-_SORTS: Final = frozenset({"score", "date", "company", "name"})
+_SORTS: Final = frozenset({"score", "date", "company", "name", "roles"})
 _ORDERS: Final = frozenset({"asc", "desc"})
 
 
@@ -58,6 +58,11 @@ def _aware(value: object) -> datetime:
     return moment
 
 
+def _storable(text: str) -> bool:
+    """Whether Postgres can take this text: no NUL and no half of a surrogate pair."""
+    return "\x00" not in text and not any("\ud800" <= char <= "\udfff" for char in text)
+
+
 def decode(token: str, *, sort: str, order: str) -> Cursor:
     """Read a cursor for the list with this sort and order; anything else raises ``CursorError``."""
     if not token or len(token) > MAX_LENGTH:
@@ -69,9 +74,12 @@ def decode(token: str, *, sort: str, order: str) -> Cursor:
         raise CursorError("bad cursor") from None
     if not isinstance(body, dict):
         raise CursorError("bad cursor")
-    if body.get("sort") not in _SORTS or body.get("order") not in _ORDERS:
+    found_sort, found_order = body.get("sort"), body.get("order")
+    if not isinstance(found_sort, str) or not isinstance(found_order, str):
         raise CursorError("bad cursor")
-    if body["sort"] != sort or body["order"] != order:
+    if found_sort not in _SORTS or found_order not in _ORDERS:
+        raise CursorError("bad cursor")
+    if found_sort != sort or found_order != order:
         raise CursorError("the cursor belongs to a list sorted another way")
     posting_id = body.get("id")
     if isinstance(posting_id, bool) or not isinstance(posting_id, int):
@@ -90,7 +98,7 @@ def decode(token: str, *, sort: str, order: str) -> Cursor:
             raise CursorError("bad cursor")
     elif sort == "date":
         value = _aware(value)
-    elif not isinstance(value, str) or "\x00" in value:
+    elif not isinstance(value, str) or not _storable(value):
         raise CursorError("bad cursor")
     as_of = None if body.get("as_of") is None else _aware(body["as_of"])
     return Cursor(sort, order, value, posting_id, as_of)

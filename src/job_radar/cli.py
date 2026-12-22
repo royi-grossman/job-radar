@@ -62,7 +62,7 @@ from job_radar.poller.api import (
     check_pending_boards,
     poll_boards,
 )
-from job_radar.postings.api import PollSummary
+from job_radar.postings.api import PollSummary, announce_unclassified
 from job_radar.rawstore.api import RawStore, S3RawStore, make_s3_client
 from job_radar.scheduler.api import RESUME_EVERY, ScheduleSettings, due_summary
 from job_radar.settings import (
@@ -337,6 +337,13 @@ def _embed(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _classify_missing(args: argparse.Namespace) -> int:
+    with _database() as session_factory, session_factory() as session, session.begin():
+        queued = announce_unclassified(session)
+    print(f"classify-missing: queued={queued}; the relay and the classifier read them next")
+    return EXIT_OK
+
+
 def _classify_llm(args: argparse.Namespace) -> int:
     if args.export and args.import_path:
         print("classify-llm: use --export or --import, not both", file=sys.stderr)
@@ -461,6 +468,11 @@ def build_parser() -> argparse.ArgumentParser:
     embed.add_argument("--cv", type=Path, help="the CV file (default: RADAR_CV_PATH)")
     embed.add_argument("--model-dir", type=Path, default=DEFAULT_MODEL_DIR, help=argparse.SUPPRESS)
     embed.set_defaults(handler=_embed)
+
+    classify_missing = commands.add_parser(
+        "classify-missing", help="queue the open postings that were never classified"
+    )
+    classify_missing.set_defaults(handler=_classify_missing)
 
     classify_llm = commands.add_parser(
         "classify-llm", help="let a language model read the postings the rules left undecided"

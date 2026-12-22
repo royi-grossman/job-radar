@@ -10,7 +10,7 @@ from tests.api.support import Api, days_ago
 pytestmark = pytest.mark.integration
 
 ROW_KEYS = {
-    "id", "title", "company", "location", "ats", "url", "first_seen_at", "published_at",
+    "id", "title", "company", "location", "abroad", "ats", "url", "first_seen_at", "published_at",
     "closed", "role_family", "min_years", "seniority", "method", "verdict", "score",
     "new_today", "watch_reasons", "facts_missing",
 }  # fmt: skip
@@ -275,3 +275,16 @@ def test_timestamps_carry_a_utc_offset(api: Api) -> None:
     page = api.jobs(tab="all")
     assert datetime.fromisoformat(page["as_of"]).utcoffset() == timedelta(0)
     assert datetime.fromisoformat(page["items"][0]["first_seen_at"]).utcoffset() == timedelta(0)
+
+
+def test_abroad_is_true_only_when_the_posting_is_known_to_be_outside_israel(api: Api) -> None:
+    company = api.seed.company()
+    board = api.seed.board(company)
+    expected = {
+        _posting(api, company, board, family="backend", in_israel=in_israel): in_israel is False
+        for in_israel in (True, False, None)
+    }
+    rows = api.jobs(tab="all", include_abroad="true")["items"]
+    assert {r["id"]: r["abroad"] for r in rows} == expected
+    for posting, abroad in expected.items():
+        assert api.get(f"/jobs/{posting}")["abroad"] is abroad

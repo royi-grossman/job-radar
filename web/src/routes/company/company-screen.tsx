@@ -254,7 +254,7 @@ function Company({ company }: { company: CompanyDetail }) {
                   <Fact label={t("company.tier")}>{board.tier}</Fact>
                   <Fact label={t("company.foundBy")}>{board.found_by}</Fact>
                   <Fact label={t("company.match")}>
-                    {board.match_score === null ? t("common.none") : board.match_score.toFixed(2)}
+                    {board.match_score === null ? t("common.none") : Math.round(board.match_score)}
                   </Fact>
                   <Fact label={t("company.lastPolled")}>
                     {board.last_polled_at

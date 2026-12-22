@@ -82,6 +82,7 @@ def job_row(row: Row[Any]) -> dict[str, Any]:
         if row.company_id is None
         else {"id": row.company_id, "name": row.company_name},
         "location": row.location,
+        "abroad": row.in_israel is False,
         "ats": row.ats,
         "url": row.url,
         "first_seen_at": row.first_seen_at,

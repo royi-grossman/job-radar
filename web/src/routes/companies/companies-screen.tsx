@@ -15,13 +15,7 @@ import { Skeleton } from "../../components/ui/skeleton";
 import { type Column, VirtualTable } from "../../components/virtual-table";
 import { t, tValue } from "../../strings/t";
 import { CheckGroup } from "../jobs/filters";
-import {
-  ATS_VALUES,
-  type CompaniesSearch,
-  parseCompaniesSearch,
-  toCompaniesQuery,
-} from "../search";
-import { CoverageBar } from "./coverage-bar";
+import { type CompaniesSearch, parseCompaniesSearch, toCompaniesQuery } from "../search";
 
 const SEARCH_DELAY_MS = 250;
 const rowId = (row: CompanyRow) => row.id;
@@ -94,15 +88,6 @@ export function CompaniesScreen() {
       ),
     },
     {
-      id: "name_he",
-      header: t("companies.columnNameHe"),
-      cell: (row) => (
-        <span data-testid="company-name-he" dir="auto">
-          {row.name_he}
-        </span>
-      ),
-    },
-    {
       id: "category",
       header: t("companies.columnCategory"),
       cell: (row) =>
@@ -126,20 +111,14 @@ export function CompaniesScreen() {
     {
       id: "domain",
       header: t("companies.columnDomain"),
-      cell: (row) => <span className="text-muted-foreground">{row.domain}</span>,
-    },
-    {
-      id: "boards",
-      header: t("companies.columnBoards"),
       cell: (row) => (
-        <span className={row.boards > 0 ? "tabular-nums" : "tabular-nums text-muted-foreground/60"}>
-          {row.boards}
-        </span>
+        <span className="text-muted-foreground">{row.domain ?? t("common.none")}</span>
       ),
     },
     {
       id: "postings",
       header: t("companies.columnPostings"),
+      sorted: "descending",
       cell: (row) =>
         row.open_israel_postings > 0 ? (
           <Link
@@ -151,7 +130,7 @@ export function CompaniesScreen() {
             {row.open_israel_postings}
           </Link>
         ) : (
-          <span className="tabular-nums text-muted-foreground/60">0</span>
+          <span className="text-muted-foreground/60">{t("common.none")}</span>
         ),
     },
   ];
@@ -165,24 +144,9 @@ export function CompaniesScreen() {
         title={t("companies.title")}
         subtitle={
           summary.data &&
-          t(
-            summary.data.changed_last_7_days > 0
-              ? "companies.coverageSummary"
-              : "companies.coverageTotal",
-            {
-              count: summary.data.total.toLocaleString("en-US"),
-              changed: summary.data.changed_last_7_days,
-            },
-          )
+          t("companies.subtitle", { count: summary.data.total.toLocaleString("en-US") })
         }
       />
-      {summary.data && (
-        <CoverageBar
-          summary={summary.data}
-          boardSelected={search.has_boards ?? false}
-          onToggleBoard={() => change({ has_boards: search.has_boards ? undefined : true })}
-        />
-      )}
       <div className="surface flex flex-wrap items-center gap-x-6 gap-y-2.5 rounded-xl px-4 py-3 text-sm">
         <Input
           type="search"
@@ -198,13 +162,6 @@ export function CompaniesScreen() {
             onChange={(event) => change({ watched: event.target.checked || undefined })}
           />
           {t("companies.watched")}
-        </label>
-        <label className="flex items-center gap-1.5">
-          <Checkbox
-            checked={search.has_boards ?? false}
-            onChange={(event) => change({ has_boards: event.target.checked || undefined })}
-          />
-          {t("companies.hasBoards")}
         </label>
         {summary.data && summary.data.sizes.length > 0 && (
           <CheckGroup
@@ -230,13 +187,6 @@ export function CompaniesScreen() {
             />
           </details>
         )}
-        <CheckGroup
-          legend={t("companies.hiringSystem")}
-          values={ATS_VALUES}
-          selected={search.ats}
-          label={(value) => tValue("ats", value)}
-          onChange={(ats) => change({ ats })}
-        />
       </div>
       <ErrorBanner error={list.error} onRetry={() => void list.refetch()} />
       <div className="flex min-h-80 flex-1 flex-col">
