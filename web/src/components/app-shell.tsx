@@ -40,6 +40,9 @@ const DATA_LINKS: readonly NavLink[] = [
   { to: "/label", key: "nav.label", icon: Tags },
 ];
 
+/** Operator tasks a build can leave out of the menu; their addresses keep working. */
+const OPERATOR_PATHS: ReadonlySet<string> = new Set(["/review", "/label"]);
+
 const SETTINGS_LINKS: readonly NavLink[] = [
   { to: "/settings", key: "nav.settings", icon: Settings },
 ];
@@ -55,6 +58,10 @@ export function AppShell() {
   const status = useLiveEvents();
   useEffect(() => applyTheme(loadTheme()), []);
   const waiting = useReviewBoards().data?.total ?? 0;
+  const dataLinks =
+    import.meta.env.VITE_HIDE_OPERATOR_LINKS === "true"
+      ? DATA_LINKS.filter(({ to }) => !OPERATOR_PATHS.has(to))
+      : DATA_LINKS;
   const renderLink = ({ to, key, icon: Icon }: NavLink) => (
     <Link
       key={to}
@@ -96,7 +103,7 @@ export function AppShell() {
         <nav aria-label={t("nav.main")} className="flex flex-col gap-1">
           {LINKS.map(renderLink)}
           <p className="mt-4 px-3 pb-1 text-xs text-muted-foreground">{t("nav.dataGroup")}</p>
-          {DATA_LINKS.map(renderLink)}
+          {dataLinks.map(renderLink)}
           <div className="mt-4 flex flex-col">{SETTINGS_LINKS.map(renderLink)}</div>
         </nav>
       </aside>

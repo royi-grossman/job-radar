@@ -1,6 +1,10 @@
 import { screen, within } from "@testing-library/react";
-import { expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { renderApp } from "./support/render";
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 test("the data screens are grouped after the main links, and Settings comes last", async () => {
   renderApp({ path: "/pipeline" });
@@ -25,4 +29,16 @@ test("the data screens are grouped after the main links, and Settings comes last
     "href",
     "/pipeline",
   );
+});
+
+test("a build can leave the operator screens out of the menu, not out of the app", async () => {
+  vi.stubEnv("VITE_HIDE_OPERATOR_LINKS", "true");
+  renderApp({ path: "/review" });
+  const nav = await screen.findByRole("navigation", { name: "Main" });
+  expect(
+    within(nav)
+      .getAllByRole("link")
+      .map((link) => link.textContent),
+  ).toEqual(["Dashboard", "Jobs", "Companies", "Applications", "Sources", "Settings"]);
+  expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Board check");
 });
