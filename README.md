@@ -38,10 +38,6 @@ https://github.com/user-attachments/assets/d5c2b719-08eb-4e8d-aa7e-445860c9a8ee
 - **Answers questions from an AI assistant.** An MCP server lets Claude and other clients search
   the same data.
 
-<p align="center">
-  <img src=".github/assets/posting.png" width="640" alt="A software role with its verdict, CV match, evidence and score">
-</p>
-
 ## Architecture
 
 ```mermaid
