@@ -9,8 +9,6 @@ TypeScript.
 [![CI](https://github.com/royi-grossman/job-radar/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/royi-grossman/job-radar/actions/workflows/ci.yml)
 [![Kubernetes](https://github.com/royi-grossman/job-radar/actions/workflows/k8s.yml/badge.svg?branch=main)](https://github.com/royi-grossman/job-radar/actions/workflows/k8s.yml)
 
-![Dashboard with live counts, hiring charts and the feed of new roles]
-
 https://github.com/user-attachments/assets/d5c2b719-08eb-4e8d-aa7e-445860c9a8ee
 
 
